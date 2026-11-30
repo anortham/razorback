@@ -63,3 +63,24 @@ test('agy-cli cleans up raw PAYLOAD_FILE before artifact preparation', () => {
   assert.match(skill, /echo "outbound redaction failed" >&2\s+exit 1\s+fi\s+rm -f -- "\$PAYLOAD_FILE"/);
 });
 
+
+test('agy-cli blocks the file write tool on second opinion and review', () => {
+  const skill = read('skills/agy-cli/SKILL.md');
+  const denyRule = /--settings '\{"permissions":\{"deny":\["write_file\(\/\)"\]\}\}'/g;
+  assert.equal(skill.match(denyRule)?.length, 3);
+  const delegate = skill.split('## Delegate a Task')[1].split('## Sessions')[0];
+  assert.doesNotMatch(delegate, /write_file/);
+});
+
+test('agy-cli states that the sandbox does not enforce read-only', () => {
+  const skill = read('skills/agy-cli/SKILL.md');
+  assert.match(skill, /Read-only is not enforced/);
+  assert.match(skill, /`--mode plan` did not stop writes/);
+  assert.match(skill, /git status --short/);
+});
+
+test('agy-cli documents the resume aliases and the zero exit status on a denied run', () => {
+  const skill = read('skills/agy-cli/SKILL.md');
+  assert.match(skill, /`-r` and `--resume` are aliases for `--conversation`/);
+  assert.match(skill, /exit status of 0 does not prove that a reply exists/);
+});
