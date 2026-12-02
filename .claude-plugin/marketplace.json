@@ -11,7 +11,7 @@
       "name": "razorback",
       "source": "./",
       "description": "Development workflow skills that match process to the task. Diverged from Superpowers.",
-      "version": "0.54.1",
+      "version": "0.55.0",
       "category": "productivity"
     }
   ]
