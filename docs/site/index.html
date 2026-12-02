@@ -53,7 +53,7 @@
       </p>
       <dl class="facts">
         <div><dt>Harnesses</dt><dd>Claude Code, Codex, OpenCode, Antigravity</dd></div>
-        <div><dt>Skills</dt><dd data-skill-count>32</dd></div>
+        <div><dt>Skills</dt><dd data-skill-count>35</dd></div>
         <div><dt>License</dt><dd>MIT</dd></div>
         <div><dt>Build step</dt><dd>None</dd></div>
       </dl>
@@ -374,6 +374,17 @@
           <a class="skill-ref" href="https://github.com/anortham/razorback/blob/main/skills/managing-review-campaigns/SKILL.md">managing-review-campaigns</a>
         </li>
         <li>
+          <h3>Ask for a deeper review when the work needs one</h3>
+          <p>A council puts several reviewers on one diff or one subsystem, each with one topic: security, audit and logging, a hostile user, performance, test quality, or maintainability. It writes one findings file in <code>docs/reviews/</code> and changes no code, so you can start it before you leave for the night. A later session works through the file.</p>
+          <p class="say"><span class="say-label">Say</span> <code>run a council on this branch</code> <code>try to break it</code></p>
+          <a class="skill-ref" href="https://github.com/anortham/razorback/blob/main/skills/running-review-councils/SKILL.md">running-review-councils</a>
+        </li>
+        <li>
+          <h3>Read the suggestion line</h3>
+          <p>When a change touches a login, sensitive records, public input, or slow tests, the final report ends with one line that names a skill worth a run. A suggestion never stops or delays the work. Ignore it or act on it.</p>
+          <a class="skill-ref" href="https://github.com/anortham/razorback/blob/main/skills/using-razorback/SKILL.md">using-razorback</a>
+        </li>
+        <li>
           <h3>Ask for a digest only if you want one</h3>
           <p>A digest is a single-file HTML view of a design, a plan, or a morning report. The agent writes one only when you ask in the session or in your project instructions.</p>
           <a class="skill-ref" href="https://github.com/anortham/razorback/blob/main/skills/writing-plans/SKILL.md">writing-plans</a>
@@ -395,7 +406,7 @@
     <section id="skills" class="section" aria-labelledby="skills-title">
       <h2 id="skills-title">The skills</h2>
       <p class="intro">
-        Razorback ships <span data-skill-count>32</span> skills. The agent picks most of them from their
+        Razorback ships <span data-skill-count>35</span> skills. The agent picks most of them from their
         descriptions; you trigger the second-opinion skills by name.
       </p>
 
@@ -441,6 +452,8 @@
             <li id="skill-requesting-code-review"><a href="https://github.com/anortham/razorback/blob/main/skills/requesting-code-review/SKILL.md"><code data-skill="requesting-code-review">requesting-code-review</code></a> The checklist the lead applies to each task, plus standalone review for ad-hoc work.</li>
             <li id="skill-receiving-code-review"><a href="https://github.com/anortham/razorback/blob/main/skills/receiving-code-review/SKILL.md"><code data-skill="receiving-code-review">receiving-code-review</code></a> Checks each review item against the code before acting, and pushes back with reasons.</li>
             <li id="skill-security-review"><a href="https://github.com/anortham/razorback/blob/main/skills/security-review/SKILL.md"><code data-skill="security-review">security-review</code></a> Secrets scan and dependency audit at the branch gate, the external-model policy check, and outbound redaction.</li>
+            <li id="skill-logging-and-auditing"><a href="https://github.com/anortham/razorback/blob/main/skills/logging-and-auditing/SKILL.md"><code data-skill="logging-and-auditing">logging-and-auditing</code></a> Sets what the app records about who did what, keeps sensitive values out of the logs, and adds tests that prove both.</li>
+            <li id="skill-hostile-user-testing"><a href="https://github.com/anortham/razorback/blob/main/skills/hostile-user-testing/SKILL.md"><code data-skill="hostile-user-testing">hostile-user-testing</code></a> Runs the app and attacks it as a user who wants to break it. Each confirmed break stays in the repo as a test.</li>
           </ul>
         </div>
 
@@ -448,6 +461,7 @@
           <h3>Review and ship</h3>
           <ul>
             <li id="skill-pre-merge-review"><a href="https://github.com/anortham/razorback/blob/main/skills/pre-merge-review/SKILL.md"><code data-skill="pre-merge-review">pre-merge-review</code></a> Optional review by codex or claude after the branch is green: one general pass and one security pass.</li>
+            <li id="skill-running-review-councils"><a href="https://github.com/anortham/razorback/blob/main/skills/running-review-councils/SKILL.md"><code data-skill="running-review-councils">running-review-councils</code></a> On request: several reviewers, one topic each, over a diff or a subsystem. Writes one findings file for a later fix session.</li>
             <li id="skill-managing-review-campaigns"><a href="https://github.com/anortham/razorback/blob/main/skills/managing-review-campaigns/SKILL.md"><code data-skill="managing-review-campaigns">managing-review-campaigns</code></a> Caps repeated or multi-reviewer reviews with a fixed setup, a round limit, and a call budget.</li>
             <li id="skill-finishing-a-development-branch"><a href="https://github.com/anortham/razorback/blob/main/skills/finishing-a-development-branch/SKILL.md"><code data-skill="finishing-a-development-branch">finishing-a-development-branch</code></a> Runs the branch gate, writes the morning report, pushes, and opens a pull request. Stops before merge.</li>
             <li id="skill-harvesting-debt"><a href="https://github.com/anortham/razorback/blob/main/skills/harvesting-debt/SKILL.md"><code data-skill="harvesting-debt">harvesting-debt</code></a> Lists every <code>razorback:</code> shortcut marker with its ceiling, upgrade trigger, and owner.</li>

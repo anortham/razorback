@@ -124,6 +124,8 @@ In **subagent-facing prompt files** (implementer/fix/reviewer prompts), state th
 - **Ad-hoc parallel:** `dispatching-parallel-agents` (independent agent dispatch outside plans)
 - **Small, local, reversible fixes:** `fixing-small-issues` (quick-fix tier: objective triage criteria, fix on current checkout, affected-scope verification; no worktree, no baseline suite run; returns to brainstorming triage when the fix outgrows the criteria)
 - The agent reviews its completed changes (spec compliance + code quality) — no separate reviewer subagents
+- **Deeper review, on request only:** `running-review-councils` (several reviewers, one topic each, one findings file in `docs/reviews/`, no fixes), `hostile-user-testing` (runs the app and attacks it), and `logging-and-auditing` (audit trail and log rules). None of them is a gate.
+- **Suggestions:** `using-razorback` carries a short table of triggers (a login, sensitive records, public input, slow tests, a release). A match adds one line to the final report that names the skill. A suggestion never stops, delays, or gates the work.
 
 **Per-harness bootstrap mechanics:**
 - **Claude Code:** `hooks/session-start` reads `skills/using-razorback/SKILL.md` verbatim and injects it via the SessionStart hook.
@@ -159,4 +161,5 @@ The `.version-bump.json` config drives the script. `.memories/` and `docs/plans/
 - Safeguards: explicit file ownership for parallel edits, source-control hygiene, secret scanning, and approval before push, publish, or release
 - Single-repo marketplace layout (Claude Code reads `.claude-plugin/marketplace.json` from this repo; Codex reads `.agents/plugins/marketplace.json`)
 - Autonomous-by-default execution (blocker-gated, not task-gated) with optional pre-merge external review
+- Deeper review stays opt-in: councils, hostile-user runs, and the suggestion line are never gates on ordinary work
 - These conventions are intentionally chosen for token efficiency and quality. `docs/plans/2026-09-24-workflow-comparison.md` records the comparison that tests the proportionate defaults against `v0.44.4`.

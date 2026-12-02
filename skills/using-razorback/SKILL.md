@@ -74,6 +74,21 @@ Skills use Claude Code tool names; substitute your platform's equivalent.
 
 The agent reviews its completed changes (spec compliance + code quality) on every path. When a process skill (brainstorming, debugging) applies, it sets HOW and runs before domain skills. Rigid skills (TDD, debugging) are followed exactly once loaded. A bug fix still finds the root cause.
 
+## Suggestions
+
+A suggestion is one line in the final report that names a skill worth a run. It never stops, delays, or gates the work. Give each one once, and never for something the task already did.
+
+A row matches only when this task's own change did what the row says. What the rest of the repo holds does not count: a wording fix in a hospital app gets no suggestion.
+
+| This task's change | Suggest |
+|---|---|
+| Added or changed a login, a permission check, or code that reads or writes sensitive records (patient, personal, or financial data) | `razorback:logging-and-auditing`, and a council with the security and audit seats (`razorback:running-review-councils`) |
+| Added or changed a path that takes input from people outside the team | `razorback:hostile-user-testing` |
+| Added tests to a file that has fixed waits or repeats its setup for each test, or ran a suite longer than a few minutes, or met a rule that forces a full run for each change | `razorback:refactoring-test-suites` |
+| Prepared a release, or a handoff to people who will maintain the code | A full council (`razorback:running-review-councils`) |
+
+No row matches: no suggestion.
+
 ## Evidence Rules
 
 These rules apply to the lead and to every native implementer, reviewer, and fix worker. They name the evidence, not the tool: use the search, file read, and code navigation tools your host provides.

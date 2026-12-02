@@ -298,12 +298,12 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 
 | Skill | Purpose |
 |-------|---------|
-| using-razorback | Entry point: skill routing, execution model, evidence rules |
+| using-razorback | Entry point: skill routing, execution model, evidence rules, and the one-line suggestions that never stop the work |
 | brainstorming | Requirements exploration, design, approach selection |
 | prototyping | Throwaway-code off-ramp from brainstorming for empirical design questions: logic TUIs or UI variants, captured on a `prototype/<slug>` branch |
 | fixing-small-issues | Quick-fix tier: triage small defects/tweaks by objective criteria, fix in place, affected-scope verification |
 | harvesting-debt | Debt ledger: collects the `razorback:` shortcut markers left by deliberate corner-cuts, flagging any that name no upgrade trigger |
-| architecture-quality | Architecture and interface quality checks for planning, review, and test surface decisions |
+| architecture-quality | Architecture and interface quality checks for planning, review, and test surface decisions; `design-principles.md` maps SOLID, KISS, YAGNI, and DRY to the checklist questions |
 | writing-plans | Implementation plans that bind outcomes and contracts, not steps, with MCP-verified file paths |
 | executing-plans | Default plan runner: the current agent runs a written plan |
 | test-driven-development | Red-green-refactor with MCP-powered test discovery; `writing-good-tests.md` is the test-design reference (name the break, exercise the real thing, mutation check) |
@@ -313,6 +313,9 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | requesting-code-review | Inline review (during plan execution) or standalone review (ad-hoc) with per-harness dispatch |
 | receiving-code-review | Process for acting on review feedback |
 | managing-review-campaigns | Canonical bounded-review contract for repeated, multi-reviewer, and clean-only campaigns |
+| running-review-councils | On-request council: several reviewers, one topic each (security, audit and logging, hostile user, performance, test quality, maintainability), over a diff or a subsystem; the lead checks each finding and writes one findings file in `docs/reviews/` for a later fix session |
+| logging-and-auditing | The audit trail (who did what to which record, when, with what outcome) kept apart from the operational log, no sensitive values in logs, and tests that prove both |
+| hostile-user-testing | Runs the app and attacks it as a user who wants to break it; each confirmed break stays in the repo as a known-failure test, and nothing is fixed unasked |
 | verification-before-completion | Evidence-before-claims verification |
 | building-feedback-loops | Self-validation: runs the changed behavior for real (browser, CLI, TUI, local fake upstream) and commits the loop when the repo has none |
 | finishing-a-development-branch | Branch gate, then autonomous push + PR with the morning report and its opt-in digest (forge-ladder fallback, never merges), or the interactive 4-option menu plus worktree cleanup |

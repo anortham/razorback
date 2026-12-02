@@ -9,7 +9,7 @@ Three modes: **Gate Mode** before non-trivial planning and during review; **Cand
 
 **Core principle:** The interface is the test surface. Tests prove behavior through the caller-facing interface, not private plumbing.
 
-Supporting files: `architecture-language.md` (vocabulary); `analysis-heuristics.md` (Gate Mode finds structural signals, or Audit Mode sweeps); `interface-design.md` (more than one plausible interface lane, or blast radius medium/high); `deepening.md` (a candidate is accepted: classify dependencies, choose the test strategy across the seam).
+Supporting files: `architecture-language.md` (vocabulary); `analysis-heuristics.md` (Gate Mode finds structural signals, or Audit Mode sweeps); `interface-design.md` (more than one plausible interface lane, or blast radius medium/high); `deepening.md` (a candidate is accepted: classify dependencies, choose the test strategy across the seam); `design-principles.md` (SOLID, KISS, YAGNI, and DRY mapped to the checklist questions).
 
 ## Fast Exit
 
