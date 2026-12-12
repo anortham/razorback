@@ -310,7 +310,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | systematic-debugging | Root cause investigation with MCP-powered tracing |
 | diagnosing-performance | Measure-first diagnosis when the output is right but late; `bottleneck-catalog.md` names the recurring causes by layer and `measurement-playbook.md` carries the per-stack tools |
 | refactoring-test-suites | Cuts a slow, bloated suite's time and test count while it keeps every bug the suite catches: speed fixes first, duplicates merged across layers, a planted bug for each deleted test, and the repo rules that grow the suite |
-| requesting-code-review | Inline review (during plan execution) or standalone review (ad-hoc) with per-harness dispatch |
+| requesting-code-review | Read-only project, subsystem, local change or commit review. Also covers inline plan reviews and standalone reviewer dispatch. |
 | receiving-code-review | Process for acting on review feedback |
 | managing-review-campaigns | Canonical bounded-review contract for repeated, multi-reviewer, and clean-only campaigns |
 | running-review-councils | On-request council: several reviewers, one topic each (security, audit and logging, hostile user, performance, test quality, maintainability), over a diff or a subsystem; the lead checks each finding and writes one findings file in `docs/reviews/` for a later fix session |
@@ -343,9 +343,18 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | subagent-driven-development/fix-prompt.md | Fix-round prompt with reviewer findings and reframed-context guidance |
 | subagent-driven-development/spec-reviewer-prompt.md | Review guide: spec compliance criteria |
 | subagent-driven-development/code-quality-reviewer-prompt.md | Review guide: code quality criteria |
-| subagent-driven-development/scripts/sdd-workspace | Resolves and creates one plan's artifact directory at `.razorback/sdd/<plan>/` — self-ignoring, escape-checked, single source of the location for the two scripts below |
+| subagent-driven-development/scripts/sdd-workspace | Creates a separate directory for each plan. Use `--cleanup PLAN_FILE` after completion. The helper checks the ledger and refuses links or unknown files. |
 | subagent-driven-development/scripts/task-brief | Extracts one task's full text from the plan into a brief file, so task text never passes through the lead's context |
 | subagent-driven-development/scripts/review-package | Writes the commit list, stat summary, and `BASE..HEAD` diff to one file the reviewer reads in a single call |
+
+## Test razorback
+
+Install Node.js 22 or later and Git. On Windows, install Git for Windows with Git Bash.
+Run `npm ci --ignore-scripts`, then `npm test` from the repository root.
+The test command selects Git Bash automatically on Windows, including from PowerShell.
+For one file, run `npm test -- tests/workflow-eval.test.mjs`.
+
+To test a real agent decision, use the [blind probe](docs/workflow-evaluation.md#test-one-decision-with-a-fresh-agent).
 
 ## Version management
 

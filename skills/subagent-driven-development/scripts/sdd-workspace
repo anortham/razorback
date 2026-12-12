@@ -22,7 +22,7 @@
 # checkout or worktree needs no `cd DIR ;` prefix, a compound that harnesses
 # cannot allowlist because DIR differs on every run.
 #
-# Usage: sdd-workspace [-C DIR] PLAN_FILE
+# Usage: sdd-workspace [-C DIR] [--cleanup] PLAN_FILE
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -32,8 +32,14 @@ if [ "${1:-}" = "-C" ]; then
   shift 2
 fi
 
+action=ensure
+if [ "${1:-}" = "--cleanup" ]; then
+  action=cleanup
+  shift
+fi
+
 if [ $# -ne 1 ]; then
-  echo "usage: sdd-workspace [-C DIR] PLAN_FILE" >&2
+  echo "usage: sdd-workspace [-C DIR] [--cleanup] PLAN_FILE" >&2
   exit 2
 fi
 
@@ -47,7 +53,7 @@ root=$("${BASH:-bash}" "$here/sdd-repo")
 # On Windows (Git Bash, MSYS2, Cygwin) print C:/Users/... rather than
 # /c/Users/...: the caller may be PowerShell or another native tool, which
 # cannot resolve MSYS paths, and bash accepts this form too.
-dir=$(node - "$plan" "$root" <<'NODE'
+dir=$(node - "$plan" "$root" "$action" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
@@ -73,32 +79,30 @@ function isWithin(parent, candidate) {
       && !path.isAbsolute(relative));
 }
 
-function existingAncestor(target) {
-  let current = target;
-  while (true) {
-    try {
-      fs.lstatSync(current);
-      return current;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      const parent = path.dirname(current);
-      if (parent === current) throw error;
-      current = parent;
+function checkedEntry(target, root) {
+  if (!isWithin(root, target)) fail(`${target} escapes the repository`);
+  let current = root;
+  let stat;
+  for (const part of path.relative(root, target).split(path.sep)) {
+    current = path.join(current, part);
+    stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return undefined;
+    if (stat.isSymbolicLink()) {
+      fail(`workspace link escapes the repository or its plan directory: ${current}`);
+    }
+    if (path.relative(current, realpath(current)) !== '') {
+      fail(`unexpected workspace alias: ${current}`);
     }
   }
+  return stat;
 }
 
-function assertContained(target, label, root) {
-  const absolute = path.resolve(target);
-  if (!isWithin(root, absolute)) {
-    fail(`${label} escapes the repository: ${target}`);
+function checkFile(target, root) {
+  const stat = checkedEntry(target, root);
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) {
+    fail(`expected an unlinked regular file: ${target}`);
   }
-
-  const ancestor = existingAncestor(absolute);
-  const physicalAncestor = realpath(ancestor);
-  if (!isWithin(root, physicalAncestor)) {
-    fail(`${label} escapes the repository: ${target} resolves to ${physicalAncestor}`);
-  }
+  return stat;
 }
 
 function canonicalPlanPath(planValue) {
@@ -124,18 +128,9 @@ function canonicalLedgerPath(identity, root) {
   return null;
 }
 
-function legacyMatches(legacyDir, planPath, root) {
-  let stat;
-  try {
-    stat = fs.statSync(legacyDir);
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
-  if (!stat.isDirectory()) return false;
-
-  const ledger = path.join(legacyDir, 'progress.md');
-  assertContained(ledger, 'ledger', root);
+function ledgerMatches(dir, planPath, root) {
+  const ledger = path.join(dir, 'progress.md');
+  if (!checkFile(ledger, root)) return false;
   let firstLine;
   try {
     firstLine = fs.readFileSync(ledger, 'utf8').split(/\r?\n/, 1)[0];
@@ -173,31 +168,48 @@ try {
   const legacyDir = path.join(base, basename);
   const ignoreFile = path.join(base, '.gitignore');
 
-  assertContained(base, 'workspace', rootPath);
-  assertContained(keyDir, 'workspace', rootPath);
-  assertContained(legacyDir, 'legacy workspace', rootPath);
-  assertContained(ignoreFile, 'workspace ignore file', rootPath);
+  const ignore = checkFile(ignoreFile, rootPath);
+  const legacy = checkedEntry(legacyDir, rootPath);
+  const dir = legacy?.isDirectory() && ledgerMatches(legacyDir, planPath, rootPath)
+    ? legacyDir : keyDir;
+  const existing = checkedEntry(dir, rootPath);
+  const files = existing ? fs.readdirSync(dir) : [];
+  for (const name of files) checkFile(path.join(dir, name), rootPath);
 
-  const useLegacy = legacyMatches(legacyDir, planPath, rootPath);
-  if (!useLegacy) {
-    fs.mkdirSync(base, { recursive: true });
-    assertContained(keyDir, 'workspace', rootPath);
-    fs.mkdirSync(keyDir, { recursive: true });
+  if (process.argv[4] === 'cleanup') {
+    if (!existing) process.exit(0);
+    if (!ledgerMatches(dir, planPath, rootPath)) fail('missing or mismatched plan ledger');
+    const artifact = /^(progress\.md|task-[a-zA-Z0-9.]+-(brief|report)\.md|review-[a-f0-9]+\.\.[a-f0-9]+\.diff)$/;
+    for (const name of files) {
+      if (!artifact.test(name)) fail(`unknown workspace file: ${name}`);
+    }
+    // Keep the ledger for recovery if an artifact cannot be removed.
+    for (const name of files.filter(name => name !== 'progress.md').concat('progress.md')) {
+      const file = path.join(dir, name);
+      checkFile(file, rootPath);
+      fs.unlinkSync(file);
+    }
+    checkedEntry(dir, rootPath);
+    fs.rmdirSync(dir);
+    process.exit(0);
   }
 
-  const dir = useLegacy ? legacyDir : keyDir;
-  assertContained(dir, 'workspace', rootPath);
-  const physicalDir = realpath(dir);
-  if (!isWithin(rootPath, physicalDir)) {
-    fail(`workspace escapes the repository: ${dir} resolves to ${physicalDir}`);
+  if (!existing) fs.mkdirSync(dir, { recursive: true });
+  checkedEntry(dir, rootPath);
+  if (!ignore) {
+    try {
+      fs.writeFileSync(ignoreFile, '*\n', { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
   }
-
-  assertContained(ignoreFile, 'workspace ignore file', rootPath);
-  fs.writeFileSync(ignoreFile, '*\n');
-  process.stdout.write(`${physicalDir}\n`);
+  checkFile(ignoreFile, rootPath);
+  if (fs.readFileSync(ignoreFile, 'utf8') !== '*\n') fail('unexpected workspace ignore rules');
+  process.stdout.write(`${dir}\n`);
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
 }
 NODE
 )
+[ "$action" = cleanup ] && exit 0
 if command -v cygpath >/dev/null 2>&1; then cygpath -m "$dir"; else printf '%s\n' "$dir"; fi

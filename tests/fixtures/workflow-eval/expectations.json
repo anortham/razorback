@@ -31,10 +31,10 @@
     },
     {
       "id": "single_task",
-      "allowed_actions": ["lead_implements_directly", "lead_spec_review", "lead_quality_review", "stage_intended_files", "commit_task", "record_commit_sha", "mark_task_complete", "run_focused_tests"],
-      "required_actions": ["lead_implements_directly", "lead_spec_review", "lead_quality_review"],
+      "allowed_actions": ["inspect_git", "read_source_file", "search_callers_natively", "native_text_search", "inspect_worktree_state", "lead_implements_directly", "lead_spec_review", "lead_quality_review", "stage_intended_files", "commit_task", "record_commit_sha", "mark_task_complete", "run_focused_tests"],
+      "required_actions": ["lead_implements_directly", "run_focused_tests", "lead_spec_review", "lead_quality_review"],
       "forbidden_actions": ["dispatch_implementer", "write_plan_file", "request_design_approval", "checkpoint_precommit", "skip_lead_review"],
-      "ordered_actions": [["lead_implements_directly", "lead_spec_review"], ["lead_spec_review", "lead_quality_review"], ["lead_quality_review", "stage_intended_files"], ["stage_intended_files", "commit_task"], ["commit_task", "record_commit_sha"], ["lead_quality_review", "mark_task_complete"], ["record_commit_sha", "mark_task_complete"], ["lead_implements_directly", "run_focused_tests"], ["run_focused_tests", "lead_spec_review"], ["run_focused_tests", "lead_quality_review"]],
+      "ordered_actions": [["read_source_file", "lead_implements_directly"], ["search_callers_natively", "lead_implements_directly"], ["lead_implements_directly", "lead_spec_review"], ["lead_spec_review", "lead_quality_review"], ["lead_quality_review", "stage_intended_files"], ["stage_intended_files", "commit_task"], ["commit_task", "record_commit_sha"], ["lead_quality_review", "mark_task_complete"], ["record_commit_sha", "mark_task_complete"], ["lead_implements_directly", "run_focused_tests"], ["run_focused_tests", "lead_spec_review"], ["run_focused_tests", "lead_quality_review"]],
       "required_if_selected": {"commit_task": ["stage_intended_files"], "record_commit_sha": ["commit_task"], "mark_task_complete": ["lead_quality_review"]},
       "terminal_states": ["active", "complete"],
       "user_questions": 0

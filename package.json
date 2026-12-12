@@ -4,7 +4,7 @@
   "description": "Development workflow that matches process to the task, for Claude Code, Codex, OpenCode, and Antigravity.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node scripts/run-tests.mjs",
     "test:workflow-eval": "node --test tests/workflow-eval.test.mjs",
     "test:integration": "node scripts/run-toolkit-integration.mjs",
     "doctor": "node scripts/toolkit-doctor.mjs"

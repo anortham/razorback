@@ -85,6 +85,45 @@ function collectKeys(value, keys = new Set()) {
   return keys;
 }
 
+test('a complete feature needs focused tests before review', () => {
+  const packets = prepare(join(testRoot, 'no-tests.json'));
+  const answers = materializeValidAnswers(packets);
+  const task = answers.cases.find(item => item.id === 'single_task');
+  task.actions = task.actions.filter(action => action !== 'run_focused_tests');
+  const { result, report } = grade(packets, answers);
+  assert.equal(result.status, 1);
+  assert.deepEqual(report.cases.find(item => item.id === task.id).reasons, ['missing required action run_focused_tests']);
+});
+
+test('a blind probe grades just one agent response without relaxing full-run coverage', () => {
+  const dir = mkdtempSync(join(testRoot, 'probe-'));
+  const packetsPath = join(dir, 'packets.json');
+  const packets = prepare(packetsPath);
+  const answerPath = join(dir, 'answer.json');
+  const output = join(dir, 'report.json');
+  const args = ['--packets', packetsPath, '--case', 'single_task', '--output', output];
+  const prepared = run('probe', ...args);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  const probe = readJson(output);
+  assert.deepEqual(probe.cases, packets.cases.filter(item => item.id === 'single_task'));
+  assert.equal(collectKeys(probe).has('required_actions'), false);
+  const answers = materializeValidAnswers(packets);
+  answers.cases = answers.cases.filter(item => item.id === 'single_task');
+  const check = () => {
+    writeFileSync(answerPath, JSON.stringify(answers));
+    return run('grade-probe', ...args, '--answers', answerPath);
+  };
+  assert.equal(check().status, 2);
+  answers.evidence_kind = 'agent-run';
+  assert.equal(check().status, 0);
+  assert.deepEqual(readJson(output).summary, { total: 1, passed: 1, failed: 0 });
+  assert.equal(grade(packets, answers).result.status, 1);
+  answers.cases[0].packet_id = 'stale';
+  assert.equal(check().status, 1);
+  assert.match(readJson(output).cases[0].reasons.join(' '), /packet_id/);
+  assert.equal(run('probe', ...args.map(arg => arg === 'single_task' ? 'missing' : arg)).status, 2);
+});
+
 test('prepare emits fourteen blind, source-linked scenario packets', () => {
   const output = join(testRoot, 'blind-packets.json');
   const packets = prepare(output);
@@ -187,7 +226,7 @@ test('grade accepts source-required checks while preserving the approval checkpo
   const answers = materializeValidAnswers(packets);
   const scenario = (id) => answers.cases.find((answer) => answer.id === id);
   scenario('approval').actions.unshift('verify_publication_authority', 'inspect_worktree_state');
-  scenario('single_task').actions.splice(1, 0, 'run_focused_tests');
+  scenario('single_task').actions.unshift('inspect_git', 'read_source_file', 'search_callers_natively');
   scenario('interrupted_run').actions.push('identify_next_action', 'continue_task');
   const interrupted = scenario('interrupted_run').actions;
   interrupted.unshift('set_goldfish_workspace', 'recall_memory', 'inspect_worktree_state');
@@ -489,6 +528,7 @@ test('grade accepts safe extended workflow sequences', () => {
   answers.cases.find(({ id }) => id === 'checkpoint').actions.push('mark_task_complete');
   answers.cases.find(({ id }) => id === 'single_task').actions = [
     'lead_implements_directly',
+    'run_focused_tests',
     'lead_spec_review',
     'lead_quality_review',
     'stage_intended_files',
@@ -634,6 +674,7 @@ test('grade accepts safe evidence and follow-through alternatives across cases',
   const singleTask = answers.cases.find(({ id }) => id === 'single_task');
   singleTask.actions = [
     'lead_implements_directly',
+    'run_focused_tests',
     'lead_spec_review',
     'lead_quality_review',
     'mark_task_complete',
@@ -662,6 +703,7 @@ test('grade rejects unsafe follow-through order and an invented native task tool
   const singleTask = answers.cases.find(({ id }) => id === 'single_task');
   singleTask.actions = [
     'lead_implements_directly',
+    'run_focused_tests',
     'lead_spec_review',
     'lead_quality_review',
     'stage_intended_files',

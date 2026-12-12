@@ -20,7 +20,7 @@ Dispatch, follow-up, and wait tool names per harness: read `references/harness-d
 `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill. Shell variables do not survive between tool calls, so set `SKILL_DIR=<that absolute path>` at the start of each shell command that runs a script.
 
 1. Read the plan once. `TaskCreate` per task. If the plan names a Spec, read that too: the spec is the authority the plan argues from, and conflicts inside the plan resolve against it. A plan with no reachable spec gets a ledger note saying so — rulings made without one are provisional.
-2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE); cat "$ws/progress.md"`. Trust it only when its first line names this plan file; any other ledger (or a stray one at the old flat path) is another plan's — leave it, start fresh.
+2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE) && cat "$ws/progress.md"`. Trust it only when its first line names this plan file; any other ledger (or a stray one at the old flat path) is another plan's — leave it, start fresh.
 3. Tasks marked complete **with a named commit** are DONE (verify with `git log`). A completion line whose SHA is missing, `pending`, or absent from `git log` is **INCOMPLETE** — the `parallel-lead-commit` crash window: `git status`, inspect the task's owned files, then re-review and commit the approved edits (Commit Mode Contract) or re-dispatch.
 4. Read the plan's areas so review can spot drift.
 5. Validate the plan's `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together. Safe = non-overlapping file ownership, no ordering dependency, `Serialization required: No`. Serialized lanes need `Serialization required: Yes` plus a `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
@@ -102,7 +102,7 @@ Reviewer choice `codex` or `claude`: ensure the ledger has a passing `branch-gat
 
 1. **Collect rulings:** collect every `Ruling:` and `cap ruling` ledger line into the final message under "Rulings I made", in the order made, each with what it costs if wrong.
 2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), which is Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once, and a passing ledger entry for this HEAD is reused.
-3. **Clean up only after the finish skill reports `Complete`:** re-resolve the workspace with `"$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE` immediately before `rm -rf <printed path>`. Never delete a remembered path or sibling plan directories. On `Blocked`, `Partial`, or `Awaiting publication approval`, keep the workspace: the resumed run reads its ledger.
+3. **Clean up only after the finish skill reports `Complete`:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE`. The helper checks the plan ledger and removes only known artifacts. If it refuses a link, unknown file, or ledger mismatch, report the reason and leave the workspace intact. Never delete a workspace by hand. On `Blocked`, `Partial`, or `Awaiting publication approval`, keep the workspace: the resumed run reads its ledger.
 
 ## Blockers
 

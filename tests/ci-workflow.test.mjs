@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { removeTree } from './helpers/git-fixture.mjs';
 import assert from 'node:assert/strict';
 import { read, readJson, root } from './helpers/repo.mjs';
 
@@ -85,5 +88,26 @@ test('package.json exposes a test script that runs the node:test suite', () => {
     'string',
     'package.json must define a `test` script so CI and contributors can run `npm test`'
   );
-  assert.equal(pkg.scripts.test, 'node --test tests/*.test.mjs');
+  assert.equal(pkg.scripts.test, 'node scripts/run-tests.mjs');
+  assert.match(read('scripts/run-tests.mjs'), /tests\/\*\.test\.mjs/);
+});
+
+test('the test runner finds Git Bash and forwards test failures', t => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'test runner '));
+  t.after(() => removeTree(dir));
+  const file = path.join(dir, 'probe.test.mjs');
+  fs.writeFileSync(file, `
+    import { execFileSync } from 'node:child_process';
+    import test from 'node:test';
+    test('shell probe', () => {
+      const system = execFileSync('bash', ['-c', 'uname -s'], {encoding: 'utf8'});
+      if (process.platform === 'win32' && !/^MINGW|^MSYS/.test(system)) throw Error(system);
+      throw Error('shell probe reached');
+    });
+  `);
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['scripts/run-tests.mjs', file], { cwd: root, env, encoding: 'utf8' });
+  assert.match(result.stdout, /shell probe reached/, result.stderr);
+  assert.equal(result.status, 1);
 });

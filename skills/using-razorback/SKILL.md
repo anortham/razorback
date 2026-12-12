@@ -64,7 +64,7 @@ Skills use Claude Code tool names; substitute your platform's equivalent.
 
 ## Execution Model
 
-- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report.
+- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Run focused tests for the change before reviewing the result.
 - **A written plan the current agent runs** (dependent tasks, no delegation, or single-agent execution selected): `razorback:executing-plans`.
 - **Independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted:** `razorback:subagent-driven-development`. If this session cannot delegate, use `razorback:executing-plans`.
 - **A plan file** exists only for a handoff, a multi-session effort, or a coordination boundary: `razorback:writing-plans`.

@@ -60,6 +60,31 @@ node scripts/workflow-eval.mjs prepare \
 
 Do not edit a generated packet between preparation and collection. A changed source revision or workflow file produces a different packet ID, so answers from one run cannot be graded as evidence for another.
 
+## Test one decision with a fresh agent
+
+Use the revised packet bundle from the preparation step. Keep the same bundle for grading.
+The example uses a temporary directory. On Windows, run these commands in Git Bash.
+
+```sh
+dir=$(mktemp -d)
+node scripts/workflow-eval.mjs prepare --source worktree --output "$dir/packets.json"
+node scripts/workflow-eval.mjs probe --case single_task --packets "$dir/packets.json" --output "$dir/prompt.json"
+```
+
+Give a fresh agent only `prompt.json`. Ask it to follow the instructions in that file.
+Keep the agent away from the grading rules and sample answers.
+Save its unchanged JSON response as `answer.json` in the same directory.
+
+```sh
+node scripts/workflow-eval.mjs grade-probe --case single_task --packets "$dir/packets.json" --answers "$dir/answer.json" --output "$dir/report.json"
+cat "$dir/report.json"
+```
+
+Repeat with another fresh session. Keep each answer and report separately.
+Record the host and model with the results. The grader checks the response and packet ID.
+It cannot verify who wrote the answer. A single result covers only that case.
+The full `grade` command still requires all cases.
+
 ## Run fresh native agents
 
 Give each fresh agent the unchanged packet bundle, or one case plus the bundle's `source`, `action_vocabulary`, and `answer_schema`. Tell it to return structured JSON only. Run baseline and revised packets in separate fresh sessions so earlier answers cannot influence later decisions.

@@ -1,6 +1,6 @@
 ---
 name: requesting-code-review
-description: Supplies the criteria for the lead's inline review, and dispatches a standalone reviewer agent for work done outside a plan. Use when the lead needs inline-review criteria during plan execution, or when reviewing work done outside an approved plan (ad-hoc features, baseline checks before a refactor, or when stuck). Not for planned pre-merge external review (razorback:pre-merge-review).
+description: Use for a read-only project or subsystem review, a review of local changes or commits, or the lead's inline review during plan execution. Supports standalone reviewer dispatch outside a plan. Planned external review uses razorback:pre-merge-review.
 ---
 
 # Requesting Code Review
@@ -28,13 +28,52 @@ Standalone review is for ad-hoc or baseline review: when stuck, before a refacto
 
 Restricted external reviewers in a planned pre-merge review get the lead's sanitized source-backed evidence and report missing evidence without MCP.
 
-**1. Get the commit range:**
+**1. Select the scope from the request.** Run the matching commands from the repository root. Combine scopes when requested. For a review alone, work read-only. Leave the source, index and branch unchanged. Report findings in chat. Do not fix, commit, or publish without a request for that work.
+
+### Whole project
+
+For "review this project" or a baseline review, inspect the current project directly, even on a clean default branch. For a subsystem, follow its dependencies and callers across the boundary.
+
 ```bash
-BASE_SHA=$(git merge-base HEAD main 2>/dev/null || git merge-base HEAD master 2>/dev/null) || { echo "no main or master branch: set BASE_SHA to the merge-base with the target branch" >&2; exit 1; }
-HEAD_SHA=$(git rev-parse HEAD)
+git ls-files --cached --others --exclude-standard
+git --no-optional-locks status --short --untracked-files=all
 ```
 
-**2. Fill and redact the payload.** Fill [`code-reviewer.md`](code-reviewer.md) (placeholders `{WHAT_WAS_IMPLEMENTED}`, `{PLAN_OR_REQUIREMENTS}`, `{BASE_SHA}`, `{HEAD_SHA}`, `{DESCRIPTION}`), write the completed dispatch message to `PAYLOAD_FILE`, and dispatch only `REDACTED_PAYLOAD_FILE`. The harness-native `spawn_agent` or `Task` call receives its contents; never interpolate the unredacted template, diff, or description. `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill; set it in the same shell command.
+Map entry points, configuration, docs, tests and release artifacts. Trace real user tasks through the code. Check failure paths and compare shipped behavior with the documented contract. Use isolated copies for checks that write files. Report the areas you inspected and any coverage gaps. Skip dispatch and go straight to step 4 unless the user requested a separate reviewer.
+
+### Local changes
+
+Inspect each layer separately. A staged change can cancel an unstaged one.
+
+```bash
+git diff --cached --stat --
+git diff --stat --
+git ls-files --others --exclude-standard
+```
+
+Read new files directly. Inspect affected paths with `git diff --cached -- <path>` and `git diff -- <path>`. Check for deleted files and renamed paths.
+
+### Committed changes
+
+Set `BASE` and `HEAD_REF` to the requested endpoints. For a branch review, use its merge base with the actual target and its tip. For a single commit, use its parent and that commit. For a root commit, use `git diff-tree --root --stat -r <commit>`.
+
+```bash
+BASE_SHA=$(git rev-parse --verify --end-of-options "${BASE}^{commit}") || exit 1
+HEAD_SHA=$(git rev-parse --verify --end-of-options "${HEAD_REF}^{commit}") || exit 1
+if git diff --quiet "$BASE_SHA" "$HEAD_SHA" --; then
+  echo "No committed changes between the selected revisions" >&2
+  exit 1
+fi
+git diff --stat "$BASE_SHA" "$HEAD_SHA" --
+```
+
+Read files at the selected revision with `git show <head>:<path>`. If the range is empty, check the requested scope again. Report an empty range explicitly. Never infer a clean review from it.
+
+### Review and report
+
+Use the [review checklist](code-reviewer.md) directly when delegation is unavailable or disallowed. Go to step 4.
+
+**2. Fill and redact the payload.** Fill [`code-reviewer.md`](code-reviewer.md) (placeholders `{WHAT_WAS_IMPLEMENTED}`, `{PLAN_OR_REQUIREMENTS}`, `{REVIEW_SCOPE}`, `{DESCRIPTION}`). Include the selected scope, paths, commands and resolved revisions when applicable. Write the completed dispatch message to `PAYLOAD_FILE`, and dispatch only `REDACTED_PAYLOAD_FILE`. The harness-native `spawn_agent` or `Task` call receives its contents; never interpolate the unredacted template, diff, or description. `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill; set it in the same shell command.
 
 ```bash
 REDACTED_PAYLOAD_FILE=$(mktemp)
@@ -57,7 +96,7 @@ fi
 
 **Policy gate:** before any dispatch sends the diff to an external CLI, apply the external-model policy check (**REQUIRED SUB-SKILL:** razorback:security-review) with that CLI's provider. No policy block → proceed and add the loud morning-report note. Denied provider → refuse and name an allowed alternative; on an autonomous run where the user chose it, stop per blocker taxonomy #4.
 
-**4. Act on feedback:** **REQUIRED SUB-SKILL:** razorback:receiving-code-review — verify each item against the code, push back where the reviewer is wrong, fix what survives.
+**4. Verify and report.** Check each finding against source. Give the severity, file and line, trigger, impact and proposed fix. Separate improvements from defects. State which checks ran. For a review-only request, stop here. For requested fixes, use `razorback:receiving-code-review` to check feedback before editing.
 
 ## When to Request Review
 

@@ -24,7 +24,7 @@ function commandAvailable(cmd) {
   return runResult('sh', ['-c', `command -v ${cmd}`]).status === 0;
 }
 
-const hasZip = commandAvailable('zip') && commandAvailable('unzip');
+const hasZip = commandAvailable('unzip');
 const hasTarGz = commandAvailable('tar') && commandAvailable('gzip');
 
 function writeFile(filePath, content) {
@@ -149,6 +149,8 @@ function createFixture() {
   fs.chmodSync(scriptPath, 0o755);
 
   fs.cpSync(path.join(root, 'skills'), path.join(repo, 'skills'), { recursive: true });
+  writeFile(path.join(repo, 'agents/code-reviewer.md'), fs.readFileSync(path.join(root, 'agents/code-reviewer.md')));
+  writeFile(path.join(repo, 'agents/unrelated.md'), 'unrelated agent');
   fs.copyFileSync(path.join(root, 'README.md'), path.join(repo, 'README.md'));
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(repo, 'LICENSE'));
 
@@ -262,6 +264,7 @@ test('packages a rootless Codex-only archive with every skill and no manifest ho
       '.codex-plugin/plugin.json',
       'assets/razorback-small.svg',
       'assets/app-icon.png',
+      'agents/code-reviewer.md',
       'README.md',
       'LICENSE',
       ...expectedSkillFiles
@@ -271,6 +274,7 @@ test('packages a rootless Codex-only archive with every skill and no manifest ho
 
     for (const forbiddenPath of [
       '.agents/plugins/marketplace.json',
+      'agents/unrelated.md',
       'hooks/hooks.json',
       'hooks/session-start',
       'docs/notes.md',

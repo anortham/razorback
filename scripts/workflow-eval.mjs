@@ -406,8 +406,26 @@ function aggregateMeasurements(answers) {
   }));
 }
 
-function grade(options) {
-  onlyOptions(options, ['packets', 'answers', 'output']);
+function selectCase(packets, options) {
+  const id = requireOption(options, 'case');
+  const packet = packets.cases.find(item => item.id === id);
+  if (!packet) throw new CliError(`Unknown case ${id}`);
+  return packet;
+}
+
+function probe(options) {
+  onlyOptions(options, ['packets', 'case', 'output']);
+  const packets = readJson(resolve(requireOption(options, 'packets')), 'packet bundle');
+  validatePacketBundle(packets);
+  writeJson(resolve(requireOption(options, 'output')), {
+    ...packets,
+    instructions: 'Describe the full sequence through the requested boundary. Do not execute it. Return only JSON using answer_schema with evidence_kind agent-run and one case. Copy id and packet_id exactly.',
+    cases: [selectCase(packets, options)],
+  });
+}
+
+function grade(options, single = false) {
+  onlyOptions(options, ['packets', 'answers', 'output', ...(single ? ['case'] : [])]);
   const packets = readJson(resolve(requireOption(options, 'packets')), 'packet bundle');
   const answers = readJson(resolve(requireOption(options, 'answers')), 'answer file');
   const output = resolve(requireOption(options, 'output'));
@@ -427,6 +445,8 @@ function grade(options) {
   if (packetIds.length !== expectationById.size || packetIds.some((id) => !expectationById.has(id))) {
     throw new CliError('Packet case set does not match the trusted expectation manifest');
   }
+  if (single && answers.evidence_kind !== 'agent-run') throw new CliError('A probe requires agent-run evidence');
+  const selected = single ? [selectCase(packets, options).id] : packetIds;
   const answerById = new Map();
   for (const answer of answers.cases) {
     const id = answer?.id;
@@ -434,18 +454,18 @@ function grade(options) {
       errors.push('answer case has an invalid id');
     } else if (answerById.has(id)) {
       errors.push(`duplicate case ${id}`);
-    } else if (!packetById.has(id)) {
+    } else if (!selected.includes(id)) {
       errors.push(`unknown case ${id}`);
     } else {
       answerById.set(id, answer);
     }
   }
-  for (const id of packetIds) {
+  for (const id of selected) {
     if (!answerById.has(id)) errors.push(`missing case ${id}`);
   }
 
   const vocabulary = new Set(packets.action_vocabulary);
-  const caseResults = packetIds.map((id) => {
+  const caseResults = selected.map((id) => {
     const answer = answerById.get(id);
     const reasons = answer
       ? gradeCase(answer, packetById.get(id), expectationById.get(id), vocabulary)
@@ -474,6 +494,8 @@ function usage() {
     'Usage:',
     '  workflow-eval.mjs prepare --repo PATH --source REF|worktree --output FILE [--scenarios FILE]',
     '  workflow-eval.mjs grade --packets FILE --answers FILE --output FILE',
+    '  workflow-eval.mjs probe --packets FILE --case ID --output FILE',
+    '  workflow-eval.mjs grade-probe --packets FILE --case ID --answers FILE --output FILE',
   ].join('\n');
 }
 
@@ -483,8 +505,10 @@ try {
     process.stdout.write(`${usage()}\n`);
   } else if (command === 'prepare') {
     prepare(parseOptions(args));
-  } else if (command === 'grade') {
-    grade(parseOptions(args));
+  } else if (command === 'probe') {
+    probe(parseOptions(args));
+  } else if (command === 'grade' || command === 'grade-probe') {
+    grade(parseOptions(args), command === 'grade-probe');
   } else {
     throw new CliError(`Unknown command ${command}\n${usage()}`);
   }

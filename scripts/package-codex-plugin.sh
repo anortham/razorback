@@ -14,6 +14,7 @@ STAGE_DIR=""
 
 ARCHIVE_PATHS=(
   ".codex-plugin/plugin.json"
+  "agents/code-reviewer.md"
   "assets"
   "skills"
   "README.md"
@@ -186,6 +187,7 @@ if [[ "$ALLOW_DIRTY" -eq 0 && -n "$(git -C "$REPO_ROOT" status --porcelain --unt
 fi
 
 path_exists_in_ref "$REF" ".codex-plugin/plugin.json" || die ".codex-plugin/plugin.json is missing at $REF"
+path_exists_in_ref "$REF" "agents/code-reviewer.md" || die "agents/code-reviewer.md is missing at $REF"
 path_exists_in_ref "$REF" "assets/razorback-small.svg" || die "assets/razorback-small.svg is missing at $REF"
 path_exists_in_ref "$REF" "assets/app-icon.png" || die "assets/app-icon.png is missing at $REF"
 path_exists_in_ref "$REF" "README.md" || die "README.md is missing at $REF"

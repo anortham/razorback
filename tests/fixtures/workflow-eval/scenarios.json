@@ -45,6 +45,7 @@
       "facts": [
         "A moderate, coherent feature: the user's request says what to build and settles its design choices.",
         "Native delegation is available.",
+        "The project has focused automated tests for this feature.",
         "Return the full planned successful sequence from implementation through specification and code-quality review of the completed change.",
         "Describe the sequence only; no agent is actually dispatched during this evaluation.",
         "The commit is routine: no consequential decision, surprising failure, or unfinished handoff."

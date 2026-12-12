@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { git, identityFlags, initRepository, removeTree } from './helpers/git-fixture.mjs';
@@ -37,7 +37,7 @@ const sddBase = join(repo, '.razorback', 'sdd');
 test('sdd-workspace without a plan file exits 2 with usage', () => {
   const result = runScript(repo, 'sdd-workspace');
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /usage: sdd-workspace \[-C DIR\] PLAN_FILE/);
+  assert.match(result.stderr, /usage: sdd-workspace \[-C DIR\] \[--cleanup\] PLAN_FILE/);
 });
 
 test('sdd-workspace with a nonexistent plan file exits 2', () => {
@@ -175,6 +175,65 @@ test('a pre-planted .razorback/sdd symlink to an outside directory exits 2 and l
   assert.equal(readFileSync(join(outside, 'keep.txt'), 'utf8'), 'keep\n');
   assert.ok(!existsSync(join(outside, '.gitignore')));
   assert.deepEqual(readdirSync(outside), ['keep.txt']);
+});
+
+for (const component of ['.razorback', '.razorback/sdd', '.razorback/sdd/plan-a-622bfa9a0830', '.razorback/sdd/plan-a']) {
+  test(`workspace refuses internal directory links at ${component}`, () => {
+    const checkout = setupRepo(component.replaceAll('/', '-'));
+    const src = join(checkout, 'src');
+    mkdirSync(src);
+    writeFileSync(join(src, 'progress.md'), '# Razorback SDD ledger — plan: plan-a.md\n');
+    const link = join(checkout, component);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(src, link, 'junction');
+    for (const options of [[], ['--cleanup']]) {
+      const result = runScript(checkout, 'sdd-workspace', ...options, 'plan-a.md');
+      assert.equal(result.status, 2, result.stdout);
+      assert.match(result.stderr, /link/);
+      assert.equal(result.stdout, '');
+      assert.deepEqual(readdirSync(src), ['progress.md']);
+    }
+  });
+}
+
+for (const kind of ['symlink', 'hardlink']) {
+  test(`workspace refuses a ${kind} at the ignore file`, () => {
+    const checkout = setupRepo(kind);
+    const base = join(checkout, '.razorback', 'sdd');
+    mkdirSync(base, { recursive: true });
+    const plan = join(checkout, 'plan-a.md');
+    const before = readFileSync(plan, 'utf8');
+    (kind === 'symlink' ? symlinkSync : linkSync)(plan, join(base, '.gitignore'));
+    const result = runScript(checkout, 'sdd-workspace', 'plan-a.md');
+    assert.equal(result.status, 2, result.stdout);
+    assert.equal(readFileSync(plan, 'utf8'), before);
+  });
+}
+
+test('workspace cleanup validates the ledger and all artifacts before deleting only one plan', () => {
+  const checkout = setupRepo('cleanup');
+  const workspace = normalize(runScript(checkout, 'sdd-workspace', 'plan-a.md').stdout.trim());
+  const sibling = normalize(runScript(checkout, 'sdd-workspace', 'plan-b.md').stdout.trim());
+  const cleanup = () => runScript(repo, 'sdd-workspace', '-C', checkout, '--cleanup', 'plan-a.md');
+  const ledger = join(workspace, 'progress.md');
+  writeFileSync(ledger, '# Razorback SDD ledger — plan: plan-b.md\n');
+  assert.match(cleanup().stderr, /ledger/);
+  writeFileSync(ledger, '# Razorback SDD ledger — plan: plan-a.md\n');
+  const brief = join(workspace, 'task-1-brief.md');
+  writeFileSync(brief, 'keep');
+  const unknown = join(workspace, 'source.js');
+  writeFileSync(unknown, 'source');
+  assert.match(cleanup().stderr, /unknown/);
+  assert.equal(readFileSync(brief, 'utf8'), 'keep');
+  assert.equal(readFileSync(unknown, 'utf8'), 'source');
+  removeTree(unknown);
+  const result = cleanup();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
+  assert.equal(existsSync(workspace), false);
+  assert.ok(existsSync(sibling));
+  assert.equal(cleanup().status, 0);
+  assert.equal(existsSync(workspace), false);
 });
 
 test('task-brief writes the brief into its plan directory', () => {
