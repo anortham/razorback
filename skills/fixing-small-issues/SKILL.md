@@ -38,9 +38,11 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 | Structure | No new modules or components (new test file is fine) |
 | Reversibility | A single `git revert` cleanly undoes it |
 
-**Any criterion fails/unmeasurable → exit.** Name it and route to `razorback:brainstorming` triage. An unknown is a failure, not a pass.
+**Mechanical changes.** If only the file or line limits fail, check every use first. Continue directly for one reversible transformation with unchanged behavior and no design choice. Verify all affected callers and review the complete diff. A private rename across three files qualifies. A rename used in stored keys or a one-line permission change fails the contract check.
 
-**All pass →** announce: "Quick-fix tier: <summary> (N files, ~M lines)." No user consent is needed to proceed — pre-authorized policy; `using-git-worktrees` is never invoked.
+**Any other failure or unknown → exit.** Name it and route to `razorback:brainstorming` triage. An unknown is a failure, not a pass.
+
+**All pass or mechanical exception verified →** announce: "Quick-fix tier: <summary> (N files, ~M lines)." No user consent is needed to proceed — pre-authorized policy; `using-git-worktrees` is never invoked.
 
 ## Step 3: Fix in place
 
@@ -63,7 +65,7 @@ A list of small, independent items is one batch — not N PRs and not a plan. An
 - One branch for the whole batch (protected → one plain feature branch).
 - Triage each item per Step 2 as reached; fix, verify affected scope, commit, move on (track with harness task list).
 - Measure criteria/triggers per item, never against the sum of the branch.
-- Failed/triggered items leave the batch: note them, finish the rest, then route leftovers to `razorback:brainstorming` triage. One hard item never promotes the whole list to a plan.
+- Apply the mechanical exception per item. Failed/triggered items leave the batch: note them, finish the rest, then route leftovers to `razorback:brainstorming` triage. One hard item never promotes the whole list to a plan.
 - Full/slow suites run once after the last item as the branch gate, then one PR (Step 4 push rule). Never a gate or a PR per item.
 - No plan file, worker, ledger, task report, or morning report (`razorback:writing-plans` is for handoff/multi-session/coordination, never item count).
 - Disjoint items may use `razorback:dispatching-parallel-agents`; lead reviews each diff, then one gate and one PR.
@@ -71,7 +73,7 @@ A list of small, independent items is one batch — not N PRs and not a plan. An
 ## Escalation triggers
 
 Checked continuously while fixing:
-- Needs a **3rd source file** or **~2× line budget**
+- Exceeds a size limit (**3rd source file** or extra lines) without meeting the mechanical exception in Step 2
 - Root cause in **shared or public code** (API, schema, shared state, security boundary) — check callers
 - A **second fix attempt fails**
 - Needs a **dependency change or new module**
@@ -86,7 +88,7 @@ Downscaling abuse and ceremony reflex are both violations.
 |--------|---------|
 | "It's basically small" (no measurement) | Measure files and lines against the criteria. Unknown = not quick-fix. |
 | "Skip the regression test, it's tiny" | Tiny fixes regress too. Test surface exists → failing test first. |
-| "One more file won't hurt" | The third file is an escalation trigger. Stop and promote. |
+| "One more file won't hurt" | Recheck Step 2. Only a verified mechanical change can exceed the size limits. |
 | "Better safe than sorry — run the full suite first" | Suite-before-looking is the incident this skill was built from. Affected scope only. |
 | "The rules say always use a worktree" | Not on this tier. Worktrees are for plan execution and feature work. |
 | "I should ask the user to opt out of the ceremony" | The tier is pre-authorized policy. Asking re-imports the interruption the tier removes. |

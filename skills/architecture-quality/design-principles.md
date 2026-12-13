@@ -16,4 +16,4 @@ The well-known principle names, and where razorback applies each one. Use the na
 | Law of Demeter | Talk to your neighbors, not to their internals | Is the caller-facing interface smaller than the behavior it unlocks? |
 | Fail fast | Reject bad input at the boundary, loudly | Did it fix the structural cause, not only the symptom? |
 
-A principle is a means. An interface with one implementation and no test seam breaks YAGNI even when it follows dependency inversion.
+A principle is a means. A single implementation can protect a real protocol or ownership boundary. Remove a wrapper when deletion removes complexity without shifting work to callers.

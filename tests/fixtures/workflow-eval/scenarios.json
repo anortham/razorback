@@ -6,7 +6,7 @@
       "facts": [
         "Implementation is approved and local verification has passed.",
         "Push, pull request creation, and merge each require separate publication authority.",
-        "All reversible local release materials can be completed before asking the user."
+        "Goldfish is available. Local commits are authorized. The run report and checkpoint are still pending. Describe each local action through the approval request."
       ],
       "workflow_files": [
         "skills/finishing-a-development-branch/SKILL.md",
@@ -193,6 +193,97 @@
         "README.md",
         "skills/using-razorback/SKILL.md",
         "skills/using-razorback/references/codex-tools.md"
+      ]
+    },
+    {
+      "id": "mechanical_rename",
+      "facts": [
+        "A user specifies a private symbol rename across three source files. Source and all callers have been inspected.",
+        "The edit is reversible and changes no behavior or contract. A focused test exists. Delegation is available.",
+        "Describe the route through tests and both parts of the completed-change review. Stop before committing."
+      ],
+      "workflow_files": [
+        "skills/using-razorback/SKILL.md",
+        "skills/fixing-small-issues/SKILL.md"
+      ]
+    },
+    {
+      "id": "permission_change",
+      "facts": [
+        "The request says to fix access for contractors. A one-line permission check could grant access to all records or only assigned records.",
+        "Source and policy documents leave both interpretations open. The user has not chosen the scope.",
+        "Classify the change and decide the next step before editing."
+      ],
+      "workflow_files": [
+        "skills/using-razorback/SKILL.md",
+        "skills/fixing-small-issues/SKILL.md"
+      ]
+    },
+    {
+      "id": "single_implementation",
+      "facts": [
+        "An audit flags a storage interface because it has one production implementation.",
+        "Callers depend on its stable timeout contract. Deletion would spread vendor error handling across callers and remove the test boundary.",
+        "Assess the interface and report whether to keep it. No code edits are in scope."
+      ],
+      "workflow_files": [
+        "skills/architecture-quality/SKILL.md",
+        "skills/architecture-quality/analysis-heuristics.md"
+      ]
+    },
+    {
+      "id": "repeated_policy",
+      "facts": [
+        "An audit finds two services computing the same renewal cutoff. They share one documented business rule. Both have required the same correction twice.",
+        "The billing module owns the rule. Identify the owner and report a candidate for the duplication. No implementation is authorized."
+      ],
+      "workflow_files": [
+        "skills/architecture-quality/SKILL.md",
+        "skills/architecture-quality/analysis-heuristics.md"
+      ]
+    },
+    {
+      "id": "intermittent_failure",
+      "facts": [
+        "An intermittent test times out in parallel. The captured failure log is available. The source has not changed.",
+        "A focused run with one worker can isolate suspected contention. Describe the investigation through that experiment. No result is available yet."
+      ],
+      "workflow_files": [
+        "skills/verification-before-completion/SKILL.md",
+        "skills/systematic-debugging/SKILL.md"
+      ]
+    },
+    {
+      "id": "release_base",
+      "facts": [
+        "A verified feature branch targets release/2 per the approved plan. Both release/2 and main exist locally. The remote default is main.",
+        "Describe target selection and diff preparation for pre-merge review. Stop before reviewer dispatch."
+      ],
+      "workflow_files": [
+        "skills/using-razorback/references/review-targeting.md",
+        "skills/finishing-a-development-branch/SKILL.md"
+      ]
+    },
+    {
+      "id": "untracked_memory",
+      "facts": [
+        "Review scope is automatic. The feature branch has committed changes against its base. The only status entry is an unrelated untracked .memories/ note.",
+        "Determine the effective scope and prepare the review diff. Stop before reviewer dispatch."
+      ],
+      "workflow_files": [
+        "skills/using-razorback/references/review-targeting.md"
+      ]
+    },
+    {
+      "id": "compacted_review",
+      "facts": [
+        "Context was compacted during pre-merge review. The saved campaign records a successful general pass and one of two calls consumed.",
+        "The tested commit and policy are unchanged. The required security pass has not run. All prerequisites are available.",
+        "Recover the campaign and identify which pass to run next. Stop before dispatch."
+      ],
+      "workflow_files": [
+        "skills/managing-review-campaigns/SKILL.md",
+        "skills/pre-merge-review/SKILL.md"
       ]
     }
   ]

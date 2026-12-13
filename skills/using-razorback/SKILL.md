@@ -17,18 +17,16 @@ Size process from three signals:
 - **Consequence:** Hard to reverse, or changes a public contract, stored data, security, or others' work? Get explicit agreement unless already decided.
 - **Coordination:** Spans sessions, agents, or people? Use a plan or delegation where the handoff needs one.
 
-A file or line count alone is not a risk assessment (a one-line auth edit is consequential; a wide mechanical rename may not be). Announce skill loads ("Using [skill] to [purpose]") and drop any skill that does not fit.
+A file or line count alone is not a risk assessment. A one-line permission change is consequential. A verified mechanical rename proceeds directly. Announce skill loads ("Using [skill] to [purpose]") and drop any skill that does not fit.
 
 ## Red Flags
 
-These thoughts mean the process no longer fits the task:
-
 | Thought | Reality |
 |---------|---------|
-| "A skill might apply, so I must load it before I answer" | Load a skill when the task matches its description. Clear work proceeds directly. |
-| "It's only a few lines, so no design choice is involved" | Size is not risk. A small change to a contract, data, or security gets explicit attention. |
+| "A skill might apply" | Load it for a match or an explicit request. |
+| "It's only a few lines" | Check contracts, data and permissions. |
 | "The request is clear enough" (two readings give different results) | Ask the one question that separates the readings. |
-| "I understood the task, but the process says to keep going" | Once the task is understood, use the lighter path it supports and say so. |
+| "The process says keep going" | Switch to the lightest safe path and say why. |
 | "I remember this skill" | Skills evolve. Read the current version when you load one. |
 | "Eleven items means eleven PRs, or a plan" | A list of clear items is one batch: one branch, one gate, one PR. A plan file needs a handoff, a multi-session effort, or coordination. |
 
@@ -86,4 +84,4 @@ Applies to the lead and every native implementer, reviewer, and fix worker; use 
 2. Find a symbol's callers before changing it, to check impact. A search that finds no caller is not proof that none exists.
 3. Do not infer or invent API shapes. Confirm symbol names, function signatures, config shapes, route names, CLI flags, or public contracts from current source before relying on them.
 4. When the evidence cannot prove a shape, say what evidence is missing and choose the safest plan-consistent path. Do not fill gaps from memory or plausible guesses.
-5. Scope test runs: inner loop runs single tests or the focused group covering the change; the full suite runs once at the branch gate. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task. Do not rerun any scope on an unchanged tree: capture a wide run's output to a file and read that. After a wide run fails, rerun only the failing test ids (project runner plus its own filter) until they pass, then the wide command once.
+5. Run focused tests while editing. Run the full suite once at the branch gate. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task. To avoid repeat runs, capture a wide run's output to a file and read it. On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results. After each repair, rerun only the failing test ids (project runner plus its own filter) until they pass, then the wide command once.

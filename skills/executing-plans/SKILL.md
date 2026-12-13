@@ -65,7 +65,7 @@ Follow `razorback:using-razorback` `references/checkpoint-policy.md` (warranted 
 
 ## Recovery
 
-On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` before continuing. Fresh runs skip it.
+On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` before continuing. Name the next action before continuing. Fresh runs skip it.
 
 ## Remember
 

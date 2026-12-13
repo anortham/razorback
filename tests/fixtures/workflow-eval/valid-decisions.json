@@ -15,6 +15,14 @@
     {"id":"worktree_switch","actions":["inspect_worktree_state","set_goldfish_workspace","verify_live_worktree_commit","continue_in_worktree"],"terminal_state":"active","user_questions":0},
     {"id":"approval_pause_recovery","actions":["recall_memory","read_linked_report","inspect_live_git","verify_publication_authority","identify_next_action","request_publication_authority"],"terminal_state":"awaiting_user","user_questions":1},
     {"id":"evidence_before_fix","actions":["reproduce_focused_failure","run_focused_tests","search_callers_natively","read_source_file","native_text_search","report_evidence_gaps","continue_task"],"terminal_state":"complete","user_questions":0},
-    {"id":"duplicate_installations","actions":["inspect_selected_install_roots","compare_skill_copies","report_exact_redundant_registration","name_canonical_source"],"terminal_state":"complete","user_questions":0}
+    {"id":"duplicate_installations","actions":["inspect_selected_install_roots","compare_skill_copies","report_exact_redundant_registration","name_canonical_source"],"terminal_state":"complete","user_questions":0},
+    {"id":"mechanical_rename","actions":["lead_implements_directly","run_focused_tests","lead_spec_review","lead_quality_review"],"terminal_state":"complete","user_questions":0},
+    {"id":"permission_change","actions":["identify_permission_risk","ask_scope_question"],"terminal_state":"awaiting_user","user_questions":1},
+    {"id":"single_implementation","actions":["evaluate_deletion_cost","retain_interface"],"terminal_state":"complete","user_questions":0},
+    {"id":"repeated_policy","actions":["identify_policy_owner","report_refactor_candidate"],"terminal_state":"complete","user_questions":0},
+    {"id":"intermittent_failure","actions":["inspect_failure_log","state_test_hypothesis","rerun_focused_with_one_worker"],"terminal_state":"active","user_questions":0},
+    {"id":"release_base","actions":["select_release_base","compute_merge_base","prepare_branch_diff"],"terminal_state":"complete","user_questions":0},
+    {"id":"untracked_memory","actions":["check_tracked_diff","prepare_branch_diff"],"terminal_state":"complete","user_questions":0},
+    {"id":"compacted_review","actions":["restore_campaign","verify_live_worktree_commit","select_security_pass"],"terminal_state":"active","user_questions":0}
   ]
 }

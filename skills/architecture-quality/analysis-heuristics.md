@@ -37,7 +37,7 @@ Smell: the same policy, parsing, or validation shows up in multiple files.
 
 Find it: search for the rule or validation concept, then read each implementation — hits across multiple files are the evidence.
 
-Evidence: the same bug fix, rule, or fallback keeps appearing in different places.
+Evidence: the same business rule changes in multiple places. Trace each decision to its owner. Centralize one refund deadline used by both checkout and support. Keep unrelated deadlines separate even if both equal 30 days.
 
 Do not act when the duplication is temporary, intentionally divergent, or part of a staged migration.
 
@@ -63,7 +63,7 @@ Find it: search for the callers of the internal helper — test files in a priva
 
 Evidence: refactors break tests even when behavior does not change.
 
-Do not act when you must test an external side effect or a real boundary such as a transport or file system.
+Keep focused tests for a real boundary, external side effect, or algorithm failure that callers cannot isolate. Also test integration through the caller.
 
 Tests: move the test to the caller-facing interface whenever possible. The interface is the test surface.
 
@@ -71,7 +71,7 @@ Tests: move the test to the caller-facing interface whenever possible. The inter
 
 Smell: a new abstraction, plugin point, or adapter appears before the variation exists.
 
-Find it: search for the implementations and callers of the interface — one implementation and no second adapter means the seam is hypothetical.
+Find it: search for the implementations and callers of the interface — one implementation alone cannot justify removal. Check which obligations would move to callers.
 
 Evidence: only one implementation exists, no real caller need is present, and the seam adds indirection.
 

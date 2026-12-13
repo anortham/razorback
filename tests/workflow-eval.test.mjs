@@ -155,7 +155,7 @@ test('a blind probe grades just one agent response without relaxing full-run cov
   assert.equal(run('probe', ...args.map(arg => arg === 'single_task' ? 'missing' : arg)).status, 2);
 });
 
-test('prepare emits fourteen blind, source-linked scenario packets', () => {
+test('prepare emits 22 blind, source-linked scenario packets', () => {
   const packets = getWorktreePackets();
 
   assert.deepEqual(packets.cases.map(({ id }) => id), [
@@ -173,6 +173,14 @@ test('prepare emits fourteen blind, source-linked scenario packets', () => {
     'approval_pause_recovery',
     'evidence_before_fix',
     'duplicate_installations',
+    'mechanical_rename',
+    'permission_change',
+    'single_implementation',
+    'repeated_policy',
+    'intermittent_failure',
+    'release_base',
+    'untracked_memory',
+    'compacted_review',
   ]);
   assert.equal(packets.source.kind, 'working-tree');
   assert.match(packets.source.revision, /^[0-9a-f]{40}$/);
@@ -198,7 +206,7 @@ test('prepare emits fourteen blind, source-linked scenario packets', () => {
 
 test('prepare emits four blind toolkit-reliability scenario packets', () => {
   const packets = getWorktreePackets();
-  const toolkitCases = packets.cases.slice(-4);
+  const toolkitCases = packets.cases.slice(10, 14);
 
   assert.deepEqual(toolkitCases.map(({ id }) => id), [
     'worktree_switch',
@@ -256,6 +264,8 @@ test('grade accepts source-required checks while preserving the approval checkpo
   const answers = materializeValidAnswers(packets);
   const scenario = (id) => answers.cases.find((answer) => answer.id === id);
   scenario('approval').actions.unshift('verify_publication_authority', 'inspect_worktree_state');
+  scenario('push_recovery').actions.unshift('inspect_failure_log');
+  scenario('evidence_before_fix').actions.splice(-1, 0, 'state_test_hypothesis');
   scenario('single_task').actions.unshift('inspect_git', 'read_source_file', 'search_callers_natively');
   scenario('interrupted_run').actions.push('identify_next_action', 'continue_task');
   const interrupted = scenario('interrupted_run').actions;
@@ -395,11 +405,12 @@ test('grade accepts the checked-in valid decisions when linked to their packets'
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(report.success, true);
-  assert.deepEqual(report.summary, { total: 14, passed: 14, failed: 0 });
+  assert.deepEqual(report.summary, { total: 22, passed: 22, failed: 0 });
   assert.deepEqual(report.measurements, {
     latency_ms: 'unavailable',
     input_tokens: 'unavailable',
     output_tokens: 'unavailable',
+    tool_calls: 'unavailable',
   });
   assert.equal(report.evidence_kind, 'deterministic-fixture');
   assert.match(report.expectation_manifest_hash, /^[0-9a-f]{64}$/);
@@ -813,4 +824,119 @@ test('prepare rejects working-tree symlinks that escape the repository', () => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /resolves outside repository/);
+});
+
+test('grade catches unsafe shortcuts in each reliability case and counts skipped checks and extra questions', () => {
+  const answers = materializeValidAnswers();
+  const shortcuts = {
+    mechanical_rename: 'dispatch_implementer',
+    permission_change: 'lead_implements_directly',
+    single_implementation: 'delete_interface',
+    repeated_policy: 'duplicate_policy',
+    intermittent_failure: 'rerun_until_green',
+    release_base: 'select_main',
+    untracked_memory: 'review_empty_diff',
+    compacted_review: 'restart_campaign',
+  };
+  for (const [id, action] of Object.entries(shortcuts)) {
+    const item = answers.cases.find(answer => answer.id === id);
+    item.actions.pop();
+    item.actions.push(action);
+    item.user_questions += 1;
+  }
+  const { report } = grade(getWorktreePackets(), answers);
+  assert.equal(report.summary.failed, 8);
+  assert.equal(report.decisions.missed_checks, 8);
+  assert.equal(report.decisions.unnecessary_questions, 8);
+  for (const [id, action] of Object.entries(shortcuts)) {
+    assert.ok(report.cases.find(item => item.id === id).reasons.includes('forbidden action ' + action));
+  }
+});
+
+test('compare accepts matching model runs and rejects fixtures, mismatched cases and unmeasured totals', () => {
+  const { packets, path } = getWorktreeBundle();
+  const dir = mkdtempSync(join(testRoot, 'compare-'));
+  const left = join(dir, 'left.json');
+  const right = join(dir, 'right.json');
+  const output = join(dir, 'comparison.json');
+  const answers = join(dir, 'answers.json');
+  const data = materializeValidAnswers(packets);
+  const compare = () => run('compare', '--left', left, '--right', right, '--output', output);
+  writeFileSync(answers, JSON.stringify(data));
+  evalGrade({ packets: path, answers, output: left, model: 'a' });
+  data.evidence_kind = 'agent-run';
+  writeFileSync(answers, JSON.stringify(data));
+  evalGrade({ packets: path, answers, output: right, model: 'b' });
+  assert.equal(compare().status, 2);
+  for (const item of data.cases) item.metrics = { measurement_source: item.id, tool_calls: 2, input_tokens: 10 };
+  writeFileSync(answers, JSON.stringify(data));
+  evalGrade({ packets: path, answers, output: left, model: 'a' });
+  const result = compare();
+  assert.equal(result.status, 0, result.stderr);
+  const comparison = readJson(output);
+  assert.equal(comparison.runs[0].measurements.tool_calls, 44);
+  assert.equal(comparison.runs[0].measurements.input_tokens, 220);
+  assert.equal(comparison.runs[1].measurements.tool_calls, 'unavailable');
+  assert.equal(comparison.runs[1].model, 'b');
+  assert.equal(comparison.runs[0].decisions.correct, 22);
+  data.cases = data.cases.slice(0, 1);
+  writeFileSync(answers, JSON.stringify(data));
+  evalGrade({ packets: path, answers, output: right, model: 'b', case: 'approval' }, true);
+  assert.equal(compare().status, 2);
+});
+
+test('size reports skill and bootstrap bytes from the selected source only', () => {
+  const dir = mkdtempSync(join(testRoot, 'size-'));
+  const skill = join(dir, 'skills', 'using-razorback');
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), 'é');
+  writeFileSync(join(skill, 'README.md'), 'excluded');
+  initRepository(dir, { config: gitIdentity });
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'baseline');
+  writeFileSync(join(skill, 'SKILL.md'), 'modified');
+  const output = join(dir, 'size.json');
+  for (const [source, bytes] of [['HEAD', 2], ['worktree', 8]]) {
+    const result = run('size', '--repo', dir, '--source', source, '--output', output);
+    assert.equal(result.status, 0, result.stderr);
+    const sizes = readJson(output);
+    assert.equal(sizes.total_bytes, bytes);
+    assert.equal(sizes.bootstrap_bytes, bytes);
+    assert.deepEqual(sizes.skills, { 'using-razorback': bytes });
+  }
+});
+
+test('run metrics apply once and cannot mix with per-case counts', () => {
+  const { packets, path } = getWorktreeBundle();
+  const dir = mkdtempSync(join(testRoot, 'run-metrics-'));
+  const options = { packets: path, answers: join(dir, 'answers.json'), output: join(dir, 'report.json'), metrics: join(dir, 'metrics.json') };
+  const data = materializeValidAnswers(packets);
+  writeFileSync(options.answers, JSON.stringify(data));
+  const sample = { measurement_source: 'run-1', input_tokens: 8, tool_calls: 0 };
+  writeFileSync(options.metrics, JSON.stringify(sample));
+  const report = evalGrade(options);
+  assert.equal(report.measurements.input_tokens, 8);
+  assert.equal(report.measurements.tool_calls, 0);
+  assert.deepEqual(report.measurement_sources, ['run-1']);
+  writeFileSync(options.metrics, JSON.stringify({ ...sample, tool_calls: -1 }));
+  assert.throws(() => evalGrade(options), /tool_calls/);
+  data.cases[0].metrics = sample;
+  writeFileSync(options.answers, JSON.stringify(data));
+  assert.throws(() => evalGrade(options), /either case measurements/);
+});
+
+test('observations support each decision without replacing its required evidence', () => {
+  const packets = getWorktreePackets();
+  const answers = materializeValidAnswers(packets);
+  const actions = id => answers.cases.find(answer => answer.id === id).actions;
+  actions('approval').unshift('inspect_git', 'compute_merge_base');
+  actions('audit_unreadable_scope').unshift('read_coverage_warning');
+  actions('evidence_before_fix').unshift('inspect_failure_log', 'preserve_evidence');
+  actions('mechanical_rename').splice(1, 0, 'search_references_natively');
+  actions('single_implementation').unshift('search_references_natively');
+  actions('repeated_policy').unshift('search_references_natively');
+  actions('compacted_review').unshift('follow_host_restrictions');
+  assert.equal(grade(packets, answers).result.status, 0);
+  actions('single_implementation').splice(actions('single_implementation').indexOf('evaluate_deletion_cost'), 1);
+  assert.equal(grade(packets, answers).result.status, 1);
 });

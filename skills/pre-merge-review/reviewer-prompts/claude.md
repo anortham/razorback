@@ -49,6 +49,8 @@ SYSTEM_PROMPT_FILE="$OUT_DIR/system-prompt-$PASS.txt"
 
 CLAUDE_MODEL="${RAZORBACK_CLAUDE_REVIEW_MODEL:-}"
 
+[ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$REVIEW_REF" ] || exit 1
+node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || exit 1
 cd "$REVIEW_ROOT" && claude -p \
   --no-session-persistence \
   --dangerously-skip-permissions \

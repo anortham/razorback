@@ -29,6 +29,8 @@ Complete each phase before the next.
 
 1. **Read the error completely.** Full stack trace, line numbers, file paths, error codes.
 2. **Reproduce consistently.** Exact steps; every time? If not reproducible, gather more data — do not guess. A failing test run is already the reproduction: capture its full output to a file on the first run (long runs in the background), list every failing test id from that file, and reproduce with those ids only through the project runner's own filter (file, name pattern, or id). Never rerun the wide command to re-read output or to find the next failure.
+
+   On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results. Set a trial limit before checking an intermittent failure. A passing retry alone cannot prove a fix.
 3. **Check recent changes.** Git diff, recent commits, new dependencies, config, environment differences.
 4. **Gather evidence across component boundaries** (CI → build → signing, API → service → database). Before proposing fixes, log what enters and exits each component, verify env/config propagation, run once, and read which layer breaks. Show presence, never values:
    ```bash
@@ -63,7 +65,7 @@ Read the buggy function and search for every call site that can trigger it.
 
 1. **Failing test first** — simplest reproduction, automated when possible. **REQUIRED SUB-SKILL:** razorback:test-driven-development.
 2. **Single fix** — find the callers and the tests of the symbol you change first. ONE change; no "while I'm here" improvements, no bundled refactoring.
-3. **Verify** — rerun only the failing test ids until they pass, then the affected scope once; issue actually resolved. If a wider command failed, rerun that command once, on the changed tree, after every listed id passes; new failures → step 1 with the new ids. Only that final run is completion evidence.
+3. **Verify** — rerun only the failing test ids until they pass, then the affected scope once; issue actually resolved. If a wider command failed, rerun that command once after every listed id passes on the changed tree or repaired environment; new failures → step 1 with the new ids. Only that final run is completion evidence.
 4. **Fix failed?** STOP. Count attempts. Under 3 → Phase 1 with the new information. **3 or more → question the architecture. Do not attempt fix #4.**
 5. **3+ failures = architectural problem**, not a failed hypothesis. Signs: each fix reveals new shared state or coupling elsewhere, fixes need "massive refactoring", each fix creates new symptoms. In an approved autonomous run, route through the blocker taxonomy: take a plan-consistent architecture fix and log the decision, or stop as a real blocker when the plan is contradicted or tests are unresolvable. Outside a run, discuss the architecture before more fixes. Use razorback:architecture-quality.
 

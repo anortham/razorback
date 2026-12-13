@@ -69,8 +69,7 @@ Remove `PAYLOAD_FILE` and `REDACTED_PAYLOAD_FILE` after the call.
 
 Scope (`--scope auto|working-tree|branch`, `--base <ref>`) and the
 foreground/background sizing rule live in
-[`review-targeting.md`](../../using-razorback/references/review-targeting.md). It resolves `$DIFF`,
-`$TARGET`, and `$RANGE`. `--scope`/`--base` are skill arguments, never CLI
+[`review-targeting.md`](../../using-razorback/references/review-targeting.md). Set the directory, scope and base there. `--scope`/`--base` are skill arguments, never CLI
 flags.
 
 ## Review payload transport
@@ -79,7 +78,7 @@ Each reviewer skill's Code Review Step 2 delegates to
 `$SKILL_DIR/../security-review/scripts/prepare-review-bundle`, which enforces
 [`review-payload.md`](../../security-review/review-payload.md):
 
-- Exports the reviewed `HEAD` tree with `prepare-review-tree` into a `.git`-free
+- Exports the selected commit or tracked working tree with `prepare-review-tree` into a `.git`-free
   `$REVIEW_ROOT` (or reuses `--review-root`), builds the labelled payload
   (instruction, optional `Focus area:`, `Target:`, `File stat:`, `Commit log:`,
   `Diff:`), redacts it through `redact-outbound` (failing closed on any error),

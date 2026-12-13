@@ -29,22 +29,24 @@ A dispatch consumes its invocation even when output is unusable. A required revi
 
 `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill. Shell variables do not survive between tool calls, so set `SKILL_DIR=<that absolute path>` at the start of each shell command that runs a script. Run Steps 1-3 in one shell command, or carry each variable into the next.
 
-Inspect changed symbols, trace callers of changed public APIs, and identify relevant tests with native search and file reads; summarize that as `$SOURCE_EVIDENCE`. The external reviewer reads the bundle and the exported tree and reports missing evidence when they cannot support a conclusion.
+Set PLAN_BASE from the plan. Carry BASE_BRANCH and BASE_SHA into the finish handoff. Inspect changed symbols, trace callers of changed public APIs, and identify relevant tests with native search and file reads; summarize that as `$SOURCE_EVIDENCE`. The external reviewer reads the bundle and the exported tree and reports missing evidence when they cannot support a conclusion.
 
 ```bash
-BASE=$(git merge-base HEAD main 2>/dev/null || git merge-base HEAD master 2>/dev/null) || { echo "no main or master branch: set BASE to the merge-base with the target branch" >&2; exit 1; }
+BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
+eval "$BASE_RESULT"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 PROJECT_DIR=$(git rev-parse --show-toplevel)
-REVIEW_REF=HEAD
+REVIEW_REF=$(git rev-parse HEAD) || exit 1
+DIFF=$(git diff "$BASE_SHA".."$REVIEW_REF" --no-ext-diff --no-textconv) || exit 1
+[ -n "$DIFF" ] || { echo "No changes to review" >&2; exit 1; }
+FILE_STAT=$(git diff --stat "$BASE_SHA".."$REVIEW_REF") || exit 1
+COMMIT_LOG=$(git log --oneline "$BASE_SHA".."$REVIEW_REF") || exit 1
 REVIEW_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/razorback-review-tree.XXXXXX")
 if ! "$SKILL_DIR/scripts/prepare-review-tree" "$PROJECT_DIR" "$REVIEW_REF" "$REVIEW_ROOT" >/dev/null; then
   rm -rf -- "$REVIEW_ROOT"
   exit 1
 fi
 OUT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/razorback-review-out.XXXXXX")
-DIFF=$(git diff "$BASE"..HEAD --no-ext-diff)
-FILE_STAT=$(git diff --stat "$BASE"..HEAD)
-COMMIT_LOG=$(git log --oneline "$BASE"..HEAD)
 PLAN_PATH="docs/plans/<YYYY-MM-DD>-<feature>.md"
 SOURCE_EVIDENCE="<compact summary of changed symbols, public-API references, and likely tests>"
 ```
@@ -61,6 +63,15 @@ Apply the razorback:security-review policy check and re-read the policy immediat
 Follow [`reviewer-prompts/codex.md`](reviewer-prompts/codex.md) (`codex-exec … -s read-only`) or [`reviewer-prompts/claude.md`](reviewer-prompts/claude.md) (`claude -p --safe-mode --tools "Read,Grep,Glob" --strict-mcp-config`, no `--max-turns`, no `--max-budget-usd`). The reviewer never edits code.
 
 Count calls even when parsing later fails. Never dispatch a scope twice. If a dispatch fails, record its stderr log, then `rm -rf -- "$REVIEW_ROOT" "$OUT_DIR"` before returning the blocker.
+
+### Resume after compaction
+
+Save the output and review paths, commit, base, reviewer and campaign counters before dispatch.
+Restore that record and verify the live commit and policy before continuing.
+Reuse the same output directory. Each adapter reserves its pass once.
+After a validated general result, select only the security pass.
+If both results exist, continue with classification. If dispatch is uncertain, report the gap and stop.
+Never restart a campaign to replace missing evidence.
 
 ### Redact each pass payload
 

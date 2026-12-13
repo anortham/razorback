@@ -125,7 +125,7 @@ In `parallel-lead-commit`, workers neither checkpoint nor commit; the lead owns 
 
 ## Recovery
 
-On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` including "Delegated runs". Fresh runs enter at Step 1.
+On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` including "Delegated runs". After reconciliation, name the next action before continuing. Fresh runs enter at Step 1.
 
 ## Rationalizations
 

@@ -39,7 +39,7 @@ Tests:
 - Fixed sleeps, real timers, real network or database calls in unit tests, a build inside a test.
 - Setup done for each test that one file or one fixture could share.
 - New tests in the scope that add more than about a second each.
-- Project rules that force a full run for each change or each commit, and steps that run the same scope twice on an unchanged tree.
+- Project rules that force a full run for each change or each commit, and steps that run the same scope twice on an unchanged tree without a stated change in conditions or a diagnostic hypothesis.
 
 The fix for a slow suite belongs to razorback:refactoring-test-suites.
 

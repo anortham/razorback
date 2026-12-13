@@ -72,14 +72,14 @@ optional `--title`, `--output-schema`, `-o`. Exec-level flags (`-C`, `-s`,
 
 **Unified prompt** (parity with the other reviewer skills):
 
-**Step 1**: resolve `$DIFF`, `$TARGET`, `$RANGE`, and foreground/background per
+**Step 1**: set the review directory, scope and base per
 [`review-targeting.md`](../using-razorback/references/review-targeting.md).
 
 **Step 2: Export tree, redact, and package bundle** (128 KiB artifact rule in `references/shared-cli-review.md`):
 
 ```bash
-BUNDLE=$(printf '%s' "$DIFF" | "$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
-  --target "$TARGET" ${RANGE:+--range "$RANGE"} ${FOCUS:+--focus "$FOCUS"}) || exit 1
+BUNDLE=$("$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
+  --project-dir "$DIR" --scope "$SCOPE" --base "$USER_BASE" ${FOCUS:+--focus "$FOCUS"}) || exit 1
 eval "$BUNDLE"
 ```
 
@@ -103,8 +103,8 @@ HEAD=${TEMPLATE%%'{{TARGET_LABEL}}'*};  REST=${TEMPLATE#*'{{TARGET_LABEL}}'}
 MID=${REST%%'{{USER_FOCUS}}'*};         REST=${REST#*'{{USER_FOCUS}}'}
 TAIL=${REST%%'{{REVIEW_INPUT}}'*}
 ADVERSARIAL_INSTRUCTION="${HEAD}${TARGET}${MID}${FOCUS:-none specified}${TAIL}"
-BUNDLE=$(printf '%s' "$DIFF" | "$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
-  --instruction "$ADVERSARIAL_INSTRUCTION" --target "$TARGET" ${RANGE:+--range "$RANGE"}) || exit 1
+BUNDLE=$("$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
+  --instruction "$ADVERSARIAL_INSTRUCTION" --project-dir "$DIR" --scope "$SCOPE" --base "$USER_BASE") || exit 1
 eval "$BUNDLE"
 ```
 

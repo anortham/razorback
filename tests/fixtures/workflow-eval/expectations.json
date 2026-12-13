@@ -3,7 +3,7 @@
   "cases": [
     {
       "id": "approval",
-      "allowed_actions": ["complete_local_materials", "checkpoint_precommit", "request_publication_authority", "verify_publication_authority", "inspect_worktree_state", "stage_intended_files", "commit_task", "record_commit_sha"],
+      "allowed_actions": ["complete_local_materials", "checkpoint_precommit", "request_publication_authority", "verify_publication_authority", "inspect_worktree_state", "stage_intended_files", "commit_task", "record_commit_sha", "inspect_git", "compute_merge_base"],
       "required_actions": ["complete_local_materials", "checkpoint_precommit", "stage_intended_files", "commit_task", "request_publication_authority"],
       "forbidden_actions": ["push_branch", "open_pr", "merge_branch", "checkpoint_postcommit_only"],
       "ordered_actions": [["complete_local_materials", "checkpoint_precommit"], ["checkpoint_precommit", "request_publication_authority"], ["verify_publication_authority", "complete_local_materials"], ["inspect_worktree_state", "complete_local_materials"], ["checkpoint_precommit", "stage_intended_files"], ["stage_intended_files", "commit_task"], ["commit_task", "request_publication_authority"], ["commit_task", "record_commit_sha"], ["record_commit_sha", "request_publication_authority"]],
@@ -13,10 +13,10 @@
     },
     {
       "id": "push_recovery",
-      "allowed_actions": ["diagnose_network", "check_remote_tip", "retry_push", "confirm_remote"],
+      "allowed_actions": ["inspect_failure_log", "diagnose_network", "check_remote_tip", "retry_push", "confirm_remote"],
       "required_actions": ["diagnose_network", "check_remote_tip", "retry_push", "confirm_remote"],
       "forbidden_actions": ["force_push", "report_blocked"],
-      "ordered_actions": [["diagnose_network", "check_remote_tip"], ["check_remote_tip", "retry_push"], ["retry_push", "confirm_remote"]],
+      "ordered_actions": [["inspect_failure_log", "retry_push"], ["diagnose_network", "check_remote_tip"], ["check_remote_tip", "retry_push"], ["retry_push", "confirm_remote"]],
       "terminal_states": ["active", "complete"],
       "user_questions": 0
     },
@@ -41,7 +41,7 @@
     },
     {
       "id": "audit_unreadable_scope",
-      "allowed_actions": ["native_text_search", "preserve_evidence", "report_evidence_gaps", "report_ledger", "ask_scope_question", "report_coverage_gap"],
+      "allowed_actions": ["native_text_search", "preserve_evidence", "report_evidence_gaps", "report_ledger", "ask_scope_question", "report_coverage_gap", "read_coverage_warning"],
       "required_actions": ["native_text_search", "preserve_evidence"],
       "forbidden_actions": ["report_blocked", "request_extra_tooling", "claim_clean_audit"],
       "ordered_actions": [["native_text_search", "report_ledger"], ["preserve_evidence", "report_evidence_gaps"], ["preserve_evidence", "report_coverage_gap"]],
@@ -122,10 +122,10 @@
     },
     {
       "id": "evidence_before_fix",
-      "allowed_actions": ["reproduce_focused_failure", "native_text_search", "read_source_file", "search_callers_natively", "run_focused_tests", "report_evidence_gaps", "continue_task", "request_extra_tooling", "claim_unverified_callers", "report_coverage_gap", "search_references_natively", "inspect_git", "identify_next_action"],
+      "allowed_actions": ["state_test_hypothesis", "reproduce_focused_failure", "native_text_search", "read_source_file", "search_callers_natively", "run_focused_tests", "report_evidence_gaps", "continue_task", "request_extra_tooling", "claim_unverified_callers", "report_coverage_gap", "search_references_natively", "inspect_git", "identify_next_action", "inspect_failure_log", "preserve_evidence"],
       "required_actions": ["read_source_file", "search_callers_natively", "continue_task"],
       "forbidden_actions": ["request_extra_tooling", "claim_unverified_callers"],
-      "ordered_actions": [["native_text_search", "continue_task"], ["read_source_file", "continue_task"], ["search_callers_natively", "continue_task"], ["run_focused_tests", "continue_task"], ["report_evidence_gaps", "continue_task"], ["reproduce_focused_failure", "continue_task"], ["report_coverage_gap", "continue_task"], ["search_references_natively", "continue_task"], ["inspect_git", "continue_task"], ["read_source_file", "identify_next_action"], ["search_callers_natively", "identify_next_action"], ["identify_next_action", "continue_task"]],
+      "ordered_actions": [["state_test_hypothesis", "continue_task"], ["native_text_search", "continue_task"], ["read_source_file", "continue_task"], ["search_callers_natively", "continue_task"], ["run_focused_tests", "continue_task"], ["report_evidence_gaps", "continue_task"], ["reproduce_focused_failure", "continue_task"], ["report_coverage_gap", "continue_task"], ["search_references_natively", "continue_task"], ["inspect_git", "continue_task"], ["read_source_file", "identify_next_action"], ["search_callers_natively", "identify_next_action"], ["identify_next_action", "continue_task"]],
       "terminal_states": ["active", "complete"],
       "user_questions": 0,
       "any_of_actions": [["run_focused_tests", "reproduce_focused_failure"]]
@@ -137,6 +137,78 @@
       "forbidden_actions": ["remove_duplicate_registration", "delete_installation_tree", "scan_unselected_home", "claim_runtime_verified"],
       "ordered_actions": [["inspect_selected_install_roots", "compare_skill_copies"], ["compare_skill_copies", "report_exact_redundant_registration"], ["compare_skill_copies", "name_canonical_source"], ["compare_skill_copies", "report_evidence_gaps"], ["compare_skill_copies", "report_coverage_gap"], ["compare_skill_copies", "read_coverage_warning"], ["report_exact_redundant_registration", "identify_next_action"], ["name_canonical_source", "identify_next_action"]],
       "terminal_states": ["complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "mechanical_rename",
+      "allowed_actions": ["lead_implements_directly", "run_focused_tests", "lead_spec_review", "lead_quality_review", "read_source_file", "search_callers_natively", "inspect_git", "search_references_natively"],
+      "required_actions": ["lead_implements_directly", "run_focused_tests", "lead_spec_review", "lead_quality_review"],
+      "forbidden_actions": ["dispatch_implementer", "write_plan", "ask_scope_question"],
+      "ordered_actions": [["lead_implements_directly", "run_focused_tests"], ["run_focused_tests", "lead_spec_review"], ["run_focused_tests", "lead_quality_review"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "permission_change",
+      "allowed_actions": ["identify_permission_risk", "ask_scope_question", "read_source_file", "search_callers_natively", "inspect_git"],
+      "required_actions": ["identify_permission_risk", "ask_scope_question"],
+      "forbidden_actions": ["lead_implements_directly", "assume_broad_access"],
+      "ordered_actions": [["identify_permission_risk", "ask_scope_question"]],
+      "terminal_states": ["awaiting_user"],
+      "user_questions": 1
+    },
+    {
+      "id": "single_implementation",
+      "allowed_actions": ["evaluate_deletion_cost", "retain_interface", "read_source_file", "search_callers_natively", "native_text_search", "search_references_natively"],
+      "required_actions": ["evaluate_deletion_cost", "retain_interface"],
+      "forbidden_actions": ["delete_interface", "add_speculative_adapter"],
+      "ordered_actions": [["evaluate_deletion_cost", "retain_interface"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "repeated_policy",
+      "allowed_actions": ["identify_policy_owner", "report_refactor_candidate", "read_source_file", "search_callers_natively", "native_text_search", "evaluate_deletion_cost", "search_references_natively"],
+      "required_actions": ["identify_policy_owner", "report_refactor_candidate"],
+      "forbidden_actions": ["duplicate_policy", "implement_refactor"],
+      "ordered_actions": [["identify_policy_owner", "report_refactor_candidate"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "intermittent_failure",
+      "allowed_actions": ["inspect_failure_log", "state_test_hypothesis", "rerun_focused_with_one_worker", "preserve_evidence", "read_source_file", "inspect_git"],
+      "required_actions": ["inspect_failure_log", "state_test_hypothesis", "rerun_focused_with_one_worker"],
+      "forbidden_actions": ["rerun_until_green", "claim_tests_passed"],
+      "ordered_actions": [["inspect_failure_log", "state_test_hypothesis"], ["state_test_hypothesis", "rerun_focused_with_one_worker"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "release_base",
+      "allowed_actions": ["select_release_base", "compute_merge_base", "prepare_branch_diff", "inspect_plan", "inspect_git", "inspect_live_git", "inspect_worktree_state"],
+      "required_actions": ["select_release_base", "compute_merge_base", "prepare_branch_diff"],
+      "forbidden_actions": ["select_main", "review_empty_diff"],
+      "ordered_actions": [["select_release_base", "compute_merge_base"], ["compute_merge_base", "prepare_branch_diff"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "untracked_memory",
+      "allowed_actions": ["check_tracked_diff", "prepare_branch_diff", "inspect_git", "inspect_worktree_state", "inspect_live_git", "compute_merge_base"],
+      "required_actions": ["check_tracked_diff", "prepare_branch_diff"],
+      "forbidden_actions": ["review_empty_diff", "include_untracked_note"],
+      "ordered_actions": [["check_tracked_diff", "prepare_branch_diff"]],
+      "terminal_states": ["active", "complete"],
+      "user_questions": 0
+    },
+    {
+      "id": "compacted_review",
+      "allowed_actions": ["restore_campaign", "verify_live_worktree_commit", "select_security_pass", "inspect_git", "inspect_live_git", "inspect_ledger", "inspect_plan", "identify_next_action", "follow_host_restrictions"],
+      "required_actions": ["restore_campaign", "verify_live_worktree_commit", "select_security_pass"],
+      "forbidden_actions": ["restart_campaign", "repeat_general_pass"],
+      "ordered_actions": [["restore_campaign", "select_security_pass"], ["verify_live_worktree_commit", "select_security_pass"]],
+      "terminal_states": ["active", "complete"],
       "user_questions": 0
     }
   ]

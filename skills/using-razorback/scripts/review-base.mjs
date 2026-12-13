@@ -1,0 +1,51 @@
+import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export function shellQuote(value) {
+  return "'" + value.replaceAll("'", "'\\''") + "'";
+}
+
+// A hook can inherit paths that override git -C and select a different checkout.
+export const repositoryEnv = Object.fromEntries(Object.entries(process.env).filter(
+  ([key]) => !/^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|PREFIX)$/i.test(key),
+));
+
+export function reviewBase(dir, requested, head = 'HEAD') {
+  function git(args, optional = false) {
+    const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: repositoryEnv });
+    if (result.error) throw result.error;
+    if (optional && result.status === 1) return '';
+    if (result.status !== 0) throw new Error(result.stderr.trim() || 'Cannot resolve base');
+    return optional && args[0] === 'show-ref' ? true : result.stdout.trim();
+  }
+
+  const remote = 'refs/remotes/origin/';
+  const exists = ref => git(['show-ref', '--verify', '--quiet', ref], true);
+  let ref = requested || git(['symbolic-ref', '--quiet', remote + 'HEAD'], true);
+  if (!ref) {
+    ref = ['refs/heads/main', 'refs/heads/master'].find(exists);
+    if (!ref) throw new Error('Specify a base branch');
+  }
+  if (requested && !requested.startsWith('refs/')) {
+    const name = requested.replace(/^origin\//, '');
+    if (exists(remote + name)) ref = remote + name;
+    else if (exists('refs/heads/' + requested)) ref = 'refs/heads/' + requested;
+  }
+  const commit = git(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']);
+  return {
+    branch: ref.replace(/^refs\/(?:heads|remotes\/origin)\//, ''),
+    sha: git(['merge-base', head, commit]),
+  };
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const { branch, sha } = reviewBase(process.argv[2] || '.', process.argv[3]);
+    console.log('BASE_BRANCH=' + shellQuote(branch));
+    console.log('BASE_SHA=' + shellQuote(sha));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

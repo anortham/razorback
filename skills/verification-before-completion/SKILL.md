@@ -25,11 +25,19 @@ Before any status claim or expression of satisfaction:
 4. VERIFY the output confirms the claim. If not, state the actual status with evidence.
 5. Only then make the claim, with the evidence.
 
+## Repeated runs
+
+On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results.
+For a timing failure, specify the suspected race and a run limit before repeating the affected test.
+A later pass alone cannot resolve an intermittent failure. Report what remains uncertain.
+After restoring a failed database service, confirm connectivity and repeat the affected check.
+Run the required scope once after recovery. Cite the repair with the result.
+
 ## Evidence table
 
 | Claim | Requires | Not Sufficient | How to verify |
 |-------|----------|----------------|---------------|
-| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures | Stale run, wrong scope, "should pass", a rerun on an unchanged tree | Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
+| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures | Stale run, wrong scope, "should pass", an unexplained retry | Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
 | Linter clean | Linter output: 0 errors | Partial check | Read the output |
 | Build succeeds | Build exit 0 | Linter passing, logs look good | Long logs: capture to file, then search or read a bounded slice |
 | Bug fixed | Original symptom passes at worker scope | Code changed, assumed fixed | Run the original repro once after the fix; a regression test that reproduces the symptom is that repro |
@@ -68,7 +76,7 @@ Also prove API shapes from current source before claiming symbol names, signatur
 | "I'm tired" | Exhaustion ≠ excuse |
 | "Partial check is enough" | Less than the claim's scope proves nothing about the claim |
 | "The gate wants the full scope, so rerun it after every edit" | The gate applies to the claim, not to each edit. Between edits run the failing ids; the wide command runs once when they pass (razorback:systematic-debugging Phase 4). |
-| "Run it again to see the output" | Read the output you have; long output is captured to a file on the first run. A rerun on an unchanged tree is not fresh evidence. |
+| "Run it again to see the output" | Read the output you have; long output is captured to a file on the first run. A rerun to recover output adds no evidence. |
 | "The other worktree isn't my task" | Then name it in the report. Silence is the bug. |
 | "Tests pass, so the phase is done" | Passing tests is not integration. Landed is integration. |
 | "Different words so rule doesn't apply" | Spirit over letter |

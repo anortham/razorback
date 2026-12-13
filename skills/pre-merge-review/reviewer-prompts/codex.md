@@ -32,6 +32,8 @@ fi
 
 CODEX_MODEL="${RAZORBACK_CODEX_REVIEW_MODEL:-}"
 
+[ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$REVIEW_REF" ] || exit 1
+node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || exit 1
 cd "$REVIEW_ROOT" && cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/../codex-cli/scripts/codex-exec" \
   --ephemeral --color never \
   -s read-only \
@@ -60,7 +62,7 @@ Generic unavailability, timeout, and schema/completion failures follow `SKILL.md
 | Trigger | Blocker | Note |
 |---|---|---|
 | `codex login status` non-zero | #1 | Tell the user to run `codex login`. |
-| `codex-exec` preflight exits 2 before any model turn (stderr names the `pwsh` it could not spawn) | none | Not a consumed invocation. Fix the host (MSI PowerShell 7 or `RAZORBACK_PWSH_DIR`) and dispatch again. |
+| `codex-exec` preflight exits 2 before any model turn (stderr names the `pwsh` it could not spawn) | none | Not a consumed invocation. Fix the host (MSI PowerShell 7 or `RAZORBACK_PWSH_DIR`) and remove only that pass reservation after confirming the wrapper preflight diagnostic. Then dispatch again. |
 
 ## Security pass
 

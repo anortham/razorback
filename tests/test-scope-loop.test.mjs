@@ -9,7 +9,7 @@ test('systematic-debugging owns the after-failure loop: ids first, wide command 
   assert.match(skill, /reproduce with those ids only through the project runner's own filter/);
   assert.match(skill, /Never rerun the wide command to re-read output or to find the next failure/);
   assert.match(skill, /rerun only the failing test ids until they pass, then the affected scope once/);
-  assert.match(skill, /rerun that command once, on the changed tree, after every listed id passes/);
+  assert.match(skill, /rerun that command once after every listed id passes on the changed tree or repaired environment/);
   assert.match(skill, /Rerun the suite to see what is still failing/);
   assert.match(skill, /The wide test command ran at most twice/);
 });
@@ -27,7 +27,7 @@ test('failure points in the execution skills point at the loop instead of the wi
 
   const verification = read('skills/verification-before-completion/SKILL.md');
   assert.match(verification, /The gate applies to the claim, not to each edit/);
-  assert.match(verification, /A rerun on an unchanged tree is not fresh evidence/);
+  assert.match(verification, /Never rerun to re-read/);
 
   const quickFix = read('skills/fixing-small-issues/SKILL.md');
   assert.match(quickFix, /A failing test iterates on its own id until it passes; the impacted set runs once after/);
@@ -82,4 +82,14 @@ test('a slow suite is a branch-gate scope that runs once against the whole batch
 
   const site = read('docs/site/index.html');
   assert.match(site, /slow suites? .*once at the branch gate/i);
+});
+
+test('reruns need evidence and cannot erase an intermittent failure', () => {
+  for (const file of ['using-razorback/SKILL.md', 'using-razorback/references/subagent-rules.md',
+    'using-razorback/references/instruction-tier.md', 'verification-before-completion/SKILL.md',
+    'systematic-debugging/SKILL.md']) {
+    const text = read('skills/' + file);
+    assert.match(text, /changed condition or hypothesis/, file);
+    assert.match(text, /keep both results/i, file);
+  }
 });

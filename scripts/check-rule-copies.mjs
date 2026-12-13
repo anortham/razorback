@@ -37,7 +37,7 @@ export const INVARIANTS = [
   'A search that finds no caller is not proof that none exists',
   'Do not infer or invent API shapes',
   'choose the safest plan-consistent path', // evidence-gap rule
-  'Do not rerun any scope on an unchanged tree', // test-scope rule
+  'On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results.', // test-scope rule
   "capture a wide run's output to a file", // read captured output, never rerun to re-read
   'rerun only the failing test ids', // after-failure loop
   'A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task', // slow-tier rule

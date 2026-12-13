@@ -111,3 +111,12 @@ test('fixing-small-issues carries its own scoped verification policy', () => {
   assert.match(skill, /full suite never runs per fix\. It runs once, at the branch gate/);
   assert.match(skill, /otherwise ask once, after the gate/);
 });
+
+test('only a verified mechanical change can exceed the size limits on the direct path', () => {
+  const skill = read('skills/fixing-small-issues/SKILL.md');
+  assert.match(skill, /only the file or line limits fail/i);
+  assert.match(skill, /three files/);
+  assert.match(skill, /3rd source file.*mechanical/i);
+  assert.match(skill, /verify all affected callers/i);
+  assert.doesNotMatch(skill, /The third file is an escalation trigger/);
+});

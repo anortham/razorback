@@ -138,3 +138,23 @@ test('architecture language distinguishes internal seams from the caller-facing 
   assert.match(language, /internal seams/i);
   assert.match(language, /never part of the caller-facing interface/i);
 });
+
+test('audit identifies the current boundary and leaves design for an accepted candidate', () => {
+  const skill = read('skills/architecture-quality/SKILL.md');
+  assert.match(skill, /omit the proposed module\/interface field/i);
+  assert.match(skill, /changed assumptions/);
+  assert.match(skill, /boundary-checks\.md/);
+  const checks = read('skills/architecture-quality/boundary-checks.md');
+  for (const topic of ['Ownership', 'Dependency direction', 'Failure', 'Consistency', 'Compatibility', 'Operations']) {
+    assert.ok(checks.includes(topic), topic);
+  }
+});
+
+test('deletion and test advice preserves real boundaries and distinct failure coverage', () => {
+  const heuristics = read('skills/architecture-quality/analysis-heuristics.md');
+  assert.match(heuristics, /one implementation alone cannot justify removal/i);
+  assert.match(heuristics, /same business rule/);
+  const deepening = read('skills/architecture-quality/deepening.md');
+  assert.match(deepening, /keep focused algorithm tests/i);
+  assert.doesNotMatch(deepening, /always deepenable|at least two adapters are justified/i);
+});

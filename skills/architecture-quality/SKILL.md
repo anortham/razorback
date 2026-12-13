@@ -7,7 +7,9 @@ description: Evaluates module depth, coupling, and interfaces, producing a plan 
 
 Three modes: **Gate Mode** before non-trivial planning and during review; **Candidate Mode** when structural friction is real and a concrete refactor deserves review; **Audit Mode** when cleanup is itself the request ("reduce complexity," "find duplication") and no change is in flight.
 
-**Core principle:** The interface is the test surface. Tests prove behavior through the caller-facing interface, not private plumbing.
+**Core principle:** The interface is the test surface. Prove behavior through the caller-facing interface. Keep focused algorithm tests for failures callers cannot isolate.
+
+When a change affects ownership, dependencies, data, or operations, read [boundary checks](boundary-checks.md). Apply only the relevant checks.
 
 Supporting files: `architecture-language.md` (vocabulary); `analysis-heuristics.md` (Gate Mode finds structural signals, or Audit Mode sweeps); `interface-design.md` (more than one plausible interface lane, or blast radius medium/high); `deepening.md` (a candidate is accepted: classify dependencies, choose the test strategy across the seam); `design-principles.md` (SOLID, KISS, YAGNI, and DRY mapped to the checklist questions).
 
@@ -37,7 +39,9 @@ or
 **Architecture risk:** low / medium / high
 ```
 
-The full shape explains the module/interface, why the change stays local or does not, which tests prove it through the caller-facing interface, and which shortcuts were rejected.
+A private calculation fix within the existing contract can use the short form.
+A new failure mode for callers needs the full form, even for a one-line change.
+In the full form, name the owner, inputs, outputs, failure behavior and tests.
 
 ## Review Checklist
 
@@ -58,8 +62,8 @@ These six questions are the canonical compact checklist. They are duplicated ver
 **Files:** ...
 **Current friction:** ...
 **Deletion test:** ...
-**Proposed module/interface:** ...
-**Why this improves locality/leverage:** ...
+**Proposed module/interface:** ... (after acceptance only)
+**Why this improves locality/leverage:** ... (expected benefit)
 **Test surface:** ...
 **Risk:** low / medium / high
 **Strength:** strong / worth exploring / speculative
@@ -72,13 +76,19 @@ Candidates are approval-gated. Folding non-required candidates into the current 
 
 Finds friction and emits candidates; never implements during the sweep.
 
-1. **Read `docs/adr/` first.** Recorded decisions are not re-litigated; a candidate that contradicts an ADR must flag the conflict and justify reopening it. Absent or empty → note it and continue.
+1. **Read `docs/adr/` first.** Respect each architecture decision record (ADR). Reopen only with evidence of changed assumptions, a new requirement, or measured harm. Cite the decision and evidence. Keep the decision in force until replaced. If absent, note it and continue.
 2. **Scope the sweep.** List the files and top-level symbols of the named area. No area named → rank by recent churn (`git log --oneline` over a meaningful window) and caller count (a search for the callers of entry points) together; high-churn, high-caller first. State the scope — do not boil the whole repo.
 3. **Hunt by smell, not by file.** Walk `analysis-heuristics.md`; each heuristic's `Find it` line names the evidence to gather. Apply the deletion test to every shallow-looking module.
-4. **Do not design interfaces during the sweep.** Interface shape comes after acceptance, via `interface-design.md`.
+4. **Do not design interfaces during the sweep.** Describe the current owner, caller burden and desired outcome. Omit the proposed module/interface field until acceptance. Then use `interface-design.md` for design choices.
 5. **Emit ranked candidates** in the Candidate Mode template, ordered by strength, ending with the single top recommendation and why.
 
-Strength: **strong** = evidence in hand and the deletion test clearly favors the change; **worth exploring** = real smell, uncertain payoff; **speculative** = pattern matches, thin evidence. Stop when another pass adds no candidates; emit the few worth reviewing and say what was skipped. No real friction found is a valid result — do not manufacture candidates.
+Rank by strength.
+
+- **Strong** — The deletion test removes complexity. Two copies of one rule needed the same fix twice.
+- **Worth exploring** — The problem exists but the benefit is uncertain. Confirm whether two conflicting tax rates follow the same rule.
+- **Speculative** — Only a pattern matches. Similar names alone do not justify a change.
+
+Stop when another pass adds no candidates. Report what you skipped. An audit can find no useful changes.
 
 ## Durable Decisions
 
@@ -110,7 +120,7 @@ What agents should do or avoid when touching this area.
 | "This change is small, skip the gate" | Small diffs move boundaries too. If the work is not on the Fast Exit list, run Gate Mode. |
 | "I'll fold this refactor in while I'm here" | Candidates are approval-gated. Record the candidate; do not silently widen the plan. |
 | "The audit should just fix what it finds" | An audit sweeps and emits candidates. Implementation starts only after approval. |
-| "That ADR is old, ignore it" | Recorded decisions are not re-litigated. Flag the conflict on the candidate instead. |
+| "That ADR is old, ignore it" | Age alone proves nothing. Cite evidence before reopening the decision. |
 | "More candidates looks more thorough" | Manufactured findings bury the real ones. No friction found is a valid result. |
 
 ## It's working if

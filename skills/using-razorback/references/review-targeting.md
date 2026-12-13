@@ -1,66 +1,29 @@
 # Review Targeting
 
-Shared scope-selection and execution-mode rules for razorback's diff-based
-reviewer skills (`razorback:claude-cli`, `razorback:codex-cli`). Load this when
-selecting review scope. The reviewer CLI is referred to below as *the reviewer*;
-substitute the concrete CLI (`claude -p`, `codex exec`) from the skill that sent
-you here.
-
-For diff-based modes (Code Review, Adversarial Review), pick scope and execution
-mode before invoking the reviewer.
-
-**Scope** — these are *skill arguments* the user passes to the reviewer skill,
-NOT reviewer CLI flags (never append them to the `claude -p` / `codex exec`
-command). Default `--scope auto`:
-
-- `--scope auto`: working-tree if `git status --porcelain` is non-empty, else
-  branch-vs-base
-- `--scope working-tree`: staged + unstaged changes
-- `--scope branch`: current branch vs base ref
-- `--base <ref>`: explicit base for branch scope (default: `main`, fall back
-  to `master`)
-
-Resolve `$DIFF`, `$TARGET`, and `$RANGE` per scope:
-
-`$DIFF` is always the complete resolved diff for the selected scope. `$RANGE`
-and `$TARGET` describe that scope for labels and metadata; neither is a
-substitute for the full diff in a review payload.
+Use the same directory for the policy check, snapshot and diff. Set DIR to
+the selected repository. Set SCOPE from the skill argument and USER_BASE
+from the requested base. Run this before the provider recipe in the same shell.
 
 ```bash
-DIR="${DIR:-$(git rev-parse --show-toplevel)}"
-
-case "$SCOPE" in
-  branch)
-    BASE="${USER_BASE:-$(git -C "$DIR" merge-base HEAD main 2>/dev/null || git -C "$DIR" merge-base HEAD master 2>/dev/null)}"
-    DIFF=$(git -C "$DIR" diff "$BASE..HEAD" --no-ext-diff)
-    TARGET=$(git -C "$DIR" log --oneline "$BASE..HEAD")
-    RANGE="$BASE..HEAD"
-    ;;
-  working-tree)
-    DIFF=$(git -C "$DIR" diff --cached --no-ext-diff && git -C "$DIR" diff --no-ext-diff)
-    TARGET=$(git -C "$DIR" diff --stat HEAD)
-    RANGE=""
-    ;;
-  auto|*)
-    if [ -n "$(git -C "$DIR" status --porcelain)" ]; then
-      DIFF=$(git -C "$DIR" diff --cached --no-ext-diff && git -C "$DIR" diff --no-ext-diff)
-      TARGET=$(git -C "$DIR" diff --stat HEAD)
-      RANGE=""
-    else
-      BASE="${USER_BASE:-$(git -C "$DIR" merge-base HEAD main 2>/dev/null || git -C "$DIR" merge-base HEAD master 2>/dev/null)}"
-      DIFF=$(git -C "$DIR" diff "$BASE..HEAD" --no-ext-diff)
-      TARGET=$(git -C "$DIR" log --oneline "$BASE..HEAD")
-      RANGE="$BASE..HEAD"
-    fi
-    ;;
-esac
+DIR="${DIR:-$(git rev-parse --show-toplevel)}" || exit 1
+SCOPE="${SCOPE:-auto}"
+USER_BASE="${USER_BASE:-${PLAN_BASE:-}}"
+TARGET="see the snapshot label below"
 ```
 
-**Execution mode** — peek at diff size first:
+Pass these arguments to prepare-review-bundle, never to the reviewer CLI.
 
-```bash
-SHORTSTAT=$(git -C "$DIR" diff --shortstat $RANGE)
-```
+- --scope auto selects the working tree only for a net tracked change against HEAD.
+  Untracked files alone keep branch scope. Never stage them for a review.
+- --scope working-tree combines staged and unstaged changes in a temporary index.
+  The diff and exported files use that same tree. The user's index stays intact.
+- --scope branch compares the pinned HEAD with its merge base.
+- --base selects the target. Use the plan's release branch even if main exists.
+  Otherwise review-base.mjs uses origin/HEAD, then local main or master.
+  Pre-merge review and publication use the same resolver.
+- An empty diff stops dispatch. Report the empty scope. Do not claim a review.
+
+**Execution mode** — use SHORTSTAT and REVIEW_SCOPE returned by the bundle helper.
 
 Decide:
 

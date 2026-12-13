@@ -337,3 +337,102 @@ test('every CLI reviewer skill and pre-merge reviewer prompt delegates payload t
       `${relativePath} must not interpolate the unredacted instruction into the large wrapper`);
   }
 });
+
+function scopedReview(repo, scope, ...args) {
+  const temp = mkdtempSync(join(testRoot, 'scope-'));
+  const result = runBundle(['--project-dir', repo, '--scope', scope, ...args],
+    { env: { TEMP: temp, TMP: temp, TMPDIR: temp } });
+  assert.equal(result.status, 0, result.stderr);
+  const vars = parseShellAssignments(result.stdout);
+  return { root: vars.REVIEW_ROOT, prompt: readFileSync(vars.REVIEW_PROMPT_FILE, 'utf8'), vars };
+}
+
+test('auto ignores untracked files and reviews the selected repository against its release base', () => {
+  const repo = createSampleRepo();
+  git(repo, 'branch', 'release/1', 'HEAD~1');
+  writeFileSync(join(repo, 'private.md'), 'untracked');
+  const { root, prompt, vars } = scopedReview(repo, 'auto', '--base', 'release/1');
+  assert.equal(vars.REVIEW_SCOPE, 'branch');
+  assert.match(prompt, /update value/);
+  assert.match(prompt, /\+export const value = 2/);
+  assert.equal(existsSync(join(root, 'private.md')), false);
+  assert.match(readFileSync(join(root, 'app.js'), 'utf8'), /value = 2/);
+  assert.doesNotMatch(prompt, /private\.md/);
+});
+
+test('working review exports the final tracked state without changing the index', () => {
+  const repo = createSampleRepo();
+  writeFileSync(join(repo, 'new file.js'), 'staged\n');
+  git(repo, 'add', 'new file.js');
+  writeFileSync(join(repo, 'new file.js'), 'final\n');
+  rmSync(join(repo, 'app.js'));
+  writeFileSync(join(repo, 'private.md'), 'untracked');
+  const before = git(repo, 'diff', '--cached');
+  const { root, prompt, vars } = scopedReview(repo, 'auto');
+  assert.equal(vars.REVIEW_SCOPE, 'working-tree');
+  assert.equal(existsSync(join(root, 'app.js')), false);
+  assert.equal(existsSync(join(root, 'private.md')), false);
+  assert.equal(readFileSync(join(root, 'new file.js'), 'utf8'), 'final\n');
+  assert.match(prompt, /\+final/);
+  assert.doesNotMatch(prompt, /\+staged|private\.md/);
+  assert.equal(git(repo, 'diff', '--cached'), before);
+});
+
+test('empty and invalid scopes stop before reviewer dispatch', () => {
+  const repo = createSampleRepo();
+  for (const scope of ['auto', 'working-tree', 'branch', 'typo']) {
+    const result = runBundle(['--project-dir', repo, '--scope', scope]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /no changes|invalid scope/);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('review and publication resolve the same branch even without a local tracking branch', () => {
+  const repo = createSampleRepo();
+  git(repo, 'update-ref', 'refs/remotes/origin/develop', 'HEAD~1');
+  git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop');
+  const resolver = join(repositoryRoot, 'skills/using-razorback/scripts/review-base.mjs');
+  const result = spawnSync(process.execPath, [resolver, repo], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const vars = parseShellAssignments(result.stdout);
+  assert.equal(vars.BASE_BRANCH, 'develop');
+  assert.equal(vars.BASE_SHA, git(repo, 'rev-parse', 'HEAD~1').trim());
+  assert.match(scopedReview(repo, 'branch').prompt, /develop/);
+  for (const name of ['pre-merge-review', 'finishing-a-development-branch']) {
+    assert.match(read('skills/' + name + '/SKILL.md'), /review-base\.mjs.*PLAN_BASE/);
+  }
+  for (const path of REVIEWER_CLI_SKILLS) {
+    assert.match(read(path), /--project-dir "\$DIR" --scope/);
+  }
+});
+
+test('inherited Git paths cannot redirect a scoped review to another checkout', () => {
+  const repo = createSampleRepo();
+  const other = createSampleRepo();
+  writeFileSync(join(other, 'app.js'), 'unrelated\n');
+  writeFileSync(join(repo, 'app.js'), 'selected\n');
+  const temp = mkdtempSync(join(testRoot, 'inherited-'));
+  const result = runBundle(['--project-dir', repo, '--scope', 'working-tree'], {
+    env: { TEMP: temp, TMP: temp, TMPDIR: temp, GIT_DIR: join(other, '.git'), GIT_WORK_TREE: other },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const vars = parseShellAssignments(result.stdout);
+  assert.equal(readFileSync(join(vars.REVIEW_ROOT, 'app.js'), 'utf8'), 'selected\n');
+  assert.doesNotMatch(readFileSync(vars.REVIEW_PROMPT_FILE, 'utf8'), /unrelated/);
+});
+
+test('unresolved conflicts cannot be staged by the snapshot builder', () => {
+  const repo = createSampleRepo();
+  const blob = git(repo, 'rev-parse', 'HEAD:app.js').trim();
+  const result = spawnSync('git', ['update-index', '--index-info'], {
+    cwd: repo, input: '0 ' + '0'.repeat(blob.length) + '\tapp.js\n100644 ' + blob + ' 2\tapp.js\n',
+  });
+  assert.equal(result.status, 0);
+  const temp = mkdtempSync(join(testRoot, 'conflict-'));
+  const check = runBundle(['--project-dir', repo, '--scope', 'auto'],
+    { env: { TEMP: temp, TMP: temp, TMPDIR: temp } });
+  assert.notEqual(check.status, 0);
+  assert.match(check.stderr, /unmerged/);
+  assert.deepEqual(readdirSync(temp), []);
+});

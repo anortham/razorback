@@ -296,3 +296,20 @@ test('reviewer failures map to the environment blocker, never to the test-failur
     assert.doesNotMatch(errors, /\|[^|\n]*#5[^|\n]*\|/, `${rel}: blocker #5 means test failures that do not converge`);
   }
 });
+
+test('a resumed review cannot repeat a pass or switch the tested commit', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'pass-'));
+  t.after(() => removeTree(dir));
+  const reserve = (pass, commit = 'abc') => spawnSync(process.execPath,
+    [join(repositoryRoot, 'skills/pre-merge-review/scripts/reserve-pass.mjs'), dir, pass, commit],
+    { encoding: 'utf8' });
+  assert.notEqual(reserve('security').status, 0);
+  assert.equal(reserve('general').status, 0);
+  assert.notEqual(reserve('general').status, 0);
+  assert.notEqual(reserve('security').status, 0);
+  writeFileSync(join(dir, 'reviewer-normalized-general.json'), '{"review_completed":true}');
+  assert.notEqual(reserve('security', 'def').status, 0);
+  assert.equal(reserve('security').status, 0);
+  assert.notEqual(reserve('security').status, 0);
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) assert.match(read(rel), /reserve-pass\.mjs/);
+});

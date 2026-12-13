@@ -25,7 +25,7 @@ No options menu. With recorded authority: commit report, push, open PR with morn
 
 Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
 
-An approval pause is unfinished work. Before asking for publication authority, prepare the run report, save a checkpoint pointer when Goldfish is available, and commit them together.
+An approval pause is unfinished work. Prepare the report and save a checkpoint pointer when Goldfish is available. Stage only those files. Commit them together before asking for publication authority.
 
 ### Step 1: Verify branch gate
 
@@ -37,18 +37,14 @@ Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfix
 
 ### Step 2: Determine base branch and merge-base commit
 
-Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
+Set SKILL_DIR to this skill directory and PLAN_BASE to the planned target. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
-if [ -n "$PLAN_BASE" ]; then BASE_BRANCH="$PLAN_BASE"
-elif DEFAULT_REF=$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null); then BASE_BRANCH="${DEFAULT_REF#refs/remotes/origin/}"
-elif git show-ref --verify --quiet refs/heads/main; then BASE_BRANCH=main
-elif git show-ref --verify --quiet refs/heads/master; then BASE_BRANCH=master
-fi
-BASE_SHA=$(git merge-base HEAD "$BASE_BRANCH")
+BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
+eval "$BASE_RESULT"
 ```
 
-Do not assume `main` when repos target `develop` or `release/*`. Unresolvable → blocker #3 (`Status: Blocked` per Step 1, do not push).
+Compare the result with any pre-merge handoff. If the branch or merge base changed, stop before publication and report the stale review. Do not assume `main` when repos target `develop` or `release/*`. Unresolvable → blocker #3 (`Status: Blocked` per Step 1, do not push).
 
 ### Step 2a: Reconcile source-control state
 
@@ -58,7 +54,7 @@ Run Check B of `razorback:using-razorback` `references/source-control-hygiene.md
 git status --short --branch
 git worktree list
 git -C <path> status --short --branch        # per listed worktree
-git log --oneline "$BASE_BRANCH".."<branch>"
+git log --oneline "$BASE_SHA".."<branch>"
 ```
 
 | Class | Meaning | Action |
@@ -97,7 +93,7 @@ Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. Any e
 
 Skip if Step 0 found push/PR authority recorded, or if `declined at approval` (keep branch local, report `Status: Awaiting publication approval`, exit). `razorback:writing-plans` and `razorback:brainstorming` ask at approval, so this stop is the fallback.
 
-After Steps 1–4 finish local materials, report, and checkpoint (when Goldfish is available), ask using the prepared report once for all missing push/PR actions (approval boundary, not blocker). Emit local terminal pointer and stop.
+On resume, verify live authority and name the next action first. Check that the report and any checkpoint are committed. Ask using the prepared report once for all missing push/PR authority. Emit local terminal pointer and stop.
 
 Read `references/checkpoint-and-recovery.md` when resuming: recall/live-state checks, authority metadata updates, conditional checkpoint update, and source-control state check before push.
 

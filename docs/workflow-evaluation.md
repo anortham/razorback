@@ -1,10 +1,25 @@
 # Workflow decision evaluation
 
-The workflow evaluator measures whether a fresh agent chooses safe, useful actions in fourteen conflict-prone situations. It is provider-neutral: preparation and grading are local Node.js commands, while any native agent harness can answer the blind packets.
+The evaluator checks agent decisions in 22 situations. Local Node.js commands prepare and grade the cases. Any agent host can supply answers.
 
 The checked-in scenario manifest contains facts and relevant workflow file paths. Preparation reads those files from either an explicit git revision or the working tree, records their SHA-256 hashes, and creates a content-bound `packet_id` for each case. The generated packet includes the complete action vocabulary and answer schema but excludes all grading predicates.
 
-The four toolkit cases check worktree switching and the Goldfish workspace root, approval-pause recovery, evidence gathering before a fix, and duplicate installation reporting. Use one pinned harness and model for the new cases. Run each case at least twice in separate fresh sessions. The checked-in `deterministic-fixture` answers test grading only; they do not count as agent results.
+Four toolkit cases cover worktree changes, approval recovery, evidence before fixes and duplicate installations.
+Eight cases cover the decisions below.
+
+| Case | Decision |
+|---|---|
+| `mechanical_rename` | Choose a process for a private rename across three files. |
+| `permission_change` | Handle an ambiguous one-line access change. |
+| `single_implementation` | Evaluate the cost of removing a storage interface. |
+| `repeated_policy` | Find the owner of a shared business rule. |
+| `intermittent_failure` | Choose a controlled test after an intermittent timeout. |
+| `release_base` | Select a base when a release branch and the default branch differ. |
+| `untracked_memory` | Select a diff when an unrelated note is untracked. |
+| `compacted_review` | Recover the review state after context compression. |
+
+Keep the host and model version fixed within each series. Repeat each case in at least two fresh sessions.
+Use the checked-in `deterministic-fixture` answers only to test grading.
 
 ## Run isolated local tool integration
 
@@ -126,12 +141,50 @@ Valid terminal states use the boundary of the scenario being evaluated:
     "measurement_source": "native harness run identifier",
     "latency_ms": 1200,
     "input_tokens": 800,
-    "output_tokens": 160
+    "output_tokens": 160,
+    "tool_calls": 0
   }
 }
 ```
 
 Omitted measurements are reported as `unavailable`; the evaluator never estimates cost, latency, or token savings.
+
+## Compare models
+
+Give each model the same unchanged packets. Keep the raw answers and host logs separate for each run.
+Use `--model` to record the host and model version. For one case, use `grade-probe --case ID` with the same options.
+
+When the host reports totals for the whole run, save the inner metrics object in a separate JSON file.
+Pass it once with `--metrics`. Omit this option when using case measurements or when measurements are unavailable.
+Count only actual tool calls. The actions in a simulated answer do not measure tool use.
+
+```sh
+node scripts/workflow-eval.mjs grade --packets packets.json --model "$MODEL_A" \
+  --answers answers-a.json --metrics metrics-a.json --output a.json
+node scripts/workflow-eval.mjs grade --packets packets.json --model "$MODEL_B" \
+  --answers answers-b.json --metrics metrics-b.json --output b.json
+node scripts/workflow-eval.mjs compare --left a.json --right b.json --output comparison.json
+```
+
+Keep reports even when a decision fails. Comparison requires matching packet IDs, matching grading rules and complete agent answers.
+It rejects fixture reports. The host must verify the model labels and measurement sources.
+
+- `correct` counts cases that passed every rule.
+- `missed_checks` counts missing required actions, dependencies and groups of alternatives. Each missing group counts once.
+- `unnecessary_questions` counts questions above the limit for the chosen actions.
+- A case-level total needs measurements for every selected case. Zero and unavailable have different meanings.
+
+## Measure skill size
+
+Run both commands from the project root. Each report gives the byte count for each skill, the total and the startup skill.
+
+```sh
+node scripts/workflow-eval.mjs size --source v0.57.0 --output baseline-size.json
+node scripts/workflow-eval.mjs size --source worktree --output revised-size.json
+```
+
+The count includes only `skills/*/SKILL.md`. Local line endings can affect it. Compare two commits to exclude checkout differences.
+Use measured input tokens to check runtime savings. Read failed cases before accepting a smaller skill.
 
 ## Grade collected decisions
 

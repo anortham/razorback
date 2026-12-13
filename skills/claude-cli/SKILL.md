@@ -82,14 +82,14 @@ Free-form text, no `--json-schema`. Name paths in the prompt to focus it.
 
 ## Code Review (read-only)
 
-**Step 1**: resolve `$DIFF`, `$TARGET`, `$RANGE`, and foreground/background per
+**Step 1**: set the review directory, scope and base per
 [`review-targeting.md`](../using-razorback/references/review-targeting.md).
 
 **Step 2: Export tree, redact, and package bundle** (128 KiB artifact rule in `shared-cli-review.md`):
 
 ```bash
-BUNDLE=$(printf '%s' "$DIFF" | "$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
-  --target "$TARGET" ${RANGE:+--range "$RANGE"} ${FOCUS:+--focus "$FOCUS"}) || exit 1
+BUNDLE=$("$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
+  --project-dir "$DIR" --scope "$SCOPE" --base "$USER_BASE" ${FOCUS:+--focus "$FOCUS"}) || exit 1
 eval "$BUNDLE"
 ```
 

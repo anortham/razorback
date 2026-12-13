@@ -4,11 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
+  copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { repositoryEnv, reviewBase, shellQuote } from '../../using-razorback/scripts/review-base.mjs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,10 +29,6 @@ function fail(message) {
   throw new Error(`prepare-review-bundle: ${message}`);
 }
 
-function shellQuote(value) {
-  return `'${String(value).replace(/'/g, "'\\''")}'`;
-}
-
 function createTempFile(prefix, content) {
   for (let attempt = 0; attempt < 16; attempt += 1) {
     const candidate = join(tmpdir(), `${prefix}-${randomBytes(12).toString('hex')}.md`);
@@ -45,8 +44,9 @@ function createTempFile(prefix, content) {
   fail('unable to allocate a temporary file');
 }
 
-function runGit(cwd, args) {
+function runGit(cwd, args, env = repositoryEnv) {
   const result = spawnSync('git', ['-C', cwd, ...args], {
+    env,
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,
   });
@@ -95,6 +95,12 @@ function parseArgs(argv) {
     };
 
     switch (flag) {
+      case '--scope':
+        options.scope = nextValue();
+        break;
+      case '--base':
+        options.base = nextValue();
+        break;
       case '--review-root':
         options.reviewRoot = nextValue();
         break;
@@ -141,7 +147,13 @@ function parseArgs(argv) {
   }
 
   const rawMode = Boolean(options.payloadFile || options.payloadStdin);
-  if (rawMode) {
+  if (options.scope !== undefined) {
+    if (!['auto', 'working-tree', 'branch'].includes(options.scope)) fail('invalid scope');
+    if (!options.projectDir || rawMode || options.target || options.range || options.diffFile ||
+        options.reviewRoot || options.ref !== 'HEAD') fail('scoped reviews need --project-dir and own their diff and tree');
+  } else if (options.base) {
+    fail('--base requires --scope');
+  } else if (rawMode) {
     if (options.instruction || options.instructionFile || options.target || options.focus || options.range || options.diffFile) {
       fail('cannot combine payload mode (--payload-file/--payload-stdin) with build options');
     }
@@ -152,7 +164,42 @@ function parseArgs(argv) {
   return { ...options, rawMode };
 }
 
-function buildRawPayload(options, projectDir) {
+function selectSnapshot(dir, options, temp) {
+  const head = runGit(dir, ['rev-parse', '--verify', 'HEAD']).trim();
+  let env = repositoryEnv;
+  let ref = head;
+  if (options.scope !== 'branch') {
+    const gitPath = name => runGit(dir, ['rev-parse', '--path-format=absolute', '--git-path', name]).trim();
+    const index = join(temp, 'index');
+    const objects = join(temp, 'objects');
+    mkdirSync(objects);
+    copyFileSync(gitPath('index'), index);
+    // Keep the user's index and object store unchanged, including partially staged edits.
+    env = { ...repositoryEnv, GIT_INDEX_FILE: index, GIT_OBJECT_DIRECTORY: objects,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: gitPath('objects') };
+    if (runGit(dir, ['ls-files', '--unmerged'], env)) fail('unmerged files in review scope');
+    runGit(dir, ['add', '-u', '--', '.'], env);
+    ref = runGit(dir, ['write-tree'], env).trim();
+  }
+
+  const working = ref !== head && ref !== runGit(dir, ['rev-parse', head + '^{tree}']).trim();
+  if (!working && options.scope === 'working-tree') fail('no changes in tracked files');
+  if (!working) ref = head;
+  const base = working ? null : reviewBase(dir, options.base, head);
+  const range = (working ? head : base.sha) + '..' + ref;
+  const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--no-color'];
+  const diff = runGit(dir, [...diffArgs, range, '--'], env);
+  if (!diff.trim()) fail('no changes in review scope');
+  return {
+    ref, env, diff,
+    scope: working ? 'working-tree' : 'branch',
+    target: working ? 'working-tree against ' + head : 'branch against ' + base.branch + ' (' + range + ')',
+    fileStat: runGit(dir, [...diffArgs, '--stat', range, '--'], env).trimEnd(),
+    commitLog: working ? 'Uncommitted changes' : runGit(dir, ['log', '--oneline', range, '--']).trimEnd(),
+  };
+}
+
+function buildRawPayload(options, projectDir, snapshot) {
   if (options.payloadFile) {
     return readFileSync(options.payloadFile, 'utf8');
   }
@@ -166,7 +213,9 @@ function buildRawPayload(options, projectDir) {
 
   let fileStat;
   let commitLog;
-  if (options.range) {
+  if (snapshot) {
+    ({ fileStat, commitLog } = snapshot);
+  } else if (options.range) {
     fileStat = runGit(projectDir, ['diff', '--stat', options.range]).replace(/\r?\n$/, '');
     commitLog = runGit(projectDir, ['log', '--oneline', options.range]).replace(/\r?\n$/, '');
   } else {
@@ -176,7 +225,7 @@ function buildRawPayload(options, projectDir) {
     commitLog = runGit(projectDir, ['log', '-1', '--oneline', 'HEAD']).replace(/\r?\n$/, '');
   }
 
-  const diff = options.diffFile
+  const diff = snapshot ? snapshot.diff : options.diffFile
     ? readFileSync(options.diffFile, 'utf8')
     : readFileSync(0, 'utf8');
 
@@ -185,7 +234,7 @@ function buildRawPayload(options, projectDir) {
     lines.push(`Focus area: ${options.focus}`, '');
   }
   lines.push(
-    `Target: ${options.target}`,
+    `Target: ${snapshot?.target ?? options.target}`,
     'File stat:',
     fileStat,
     'Commit log:',
@@ -197,22 +246,29 @@ function buildRawPayload(options, projectDir) {
 }
 
 function main() {
-  const options = parseArgs(process.argv.slice(2));
+  let snapshotTemp = '';
   let createdReviewRoot = '';
   let redactedFile = '';
   let wrapperFile = '';
 
   try {
+    const options = parseArgs(process.argv.slice(2));
     let projectDir = '';
     if (!options.reviewRoot || !options.rawMode) {
       const probeDir = options.projectDir || process.cwd();
       projectDir = runGit(probeDir, ['rev-parse', '--show-toplevel']).trim();
     }
 
+    let snapshot;
+    if (options.scope) {
+      snapshotTemp = mkdtempSync(join(tmpdir(), 'razorback-index-'));
+      snapshot = selectSnapshot(projectDir, options, snapshotTemp);
+    }
     let reviewRoot = options.reviewRoot;
     if (!reviewRoot) {
       createdReviewRoot = mkdtempSync(join(tmpdir(), 'razorback-review-tree.'));
-      const exportResult = spawnSync('bash', [TREE_SCRIPT, projectDir, options.ref, createdReviewRoot], {
+      const exportResult = spawnSync('bash', [TREE_SCRIPT, projectDir, snapshot?.ref ?? options.ref, createdReviewRoot], {
+        env: snapshot?.env ?? repositoryEnv,
         encoding: 'utf8',
         maxBuffer: MAX_BUFFER,
       });
@@ -224,7 +280,7 @@ function main() {
       reviewRoot = exportResult.stdout.trim() || createdReviewRoot;
     }
 
-    const rawPayload = buildRawPayload(options, projectDir);
+    const rawPayload = buildRawPayload(options, projectDir, snapshot);
 
     const redactResult = spawnSync(process.execPath, [REDACTOR_SCRIPT], {
       encoding: 'utf8',
@@ -259,6 +315,8 @@ function main() {
     }
 
     process.stdout.write(
+      (snapshot ? 'REVIEW_SCOPE=' + shellQuote(snapshot.scope) + '\n' +
+        'SHORTSTAT=' + shellQuote(snapshot.fileStat.split('\n').at(-1)) + '\n' : '') +
       `REVIEW_ROOT=${shellQuote(reviewRoot)}\n` +
       `REVIEW_PROMPT_FILE=${shellQuote(promptFile)}\n` +
       `REVIEW_ARTIFACT=${shellQuote(artifact)}\n`,
@@ -269,6 +327,8 @@ function main() {
     if (createdReviewRoot) rmSync(createdReviewRoot, { recursive: true, force: true });
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
+  } finally {
+    if (snapshotTemp) rmSync(snapshotTemp, { recursive: true, force: true });
   }
 }
 
