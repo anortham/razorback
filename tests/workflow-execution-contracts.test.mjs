@@ -22,6 +22,7 @@ test('implementation approval records publication authority separately', () => {
 
 test('awaiting-publication status is committed before the approval request', () => {
   const finishing = read('skills/finishing-a-development-branch/SKILL.md');
+  const recovery = read('skills/finishing-a-development-branch/references/checkpoint-and-recovery.md');
   const renderStep = finishing.indexOf('### Step 3: Render morning report');
   const awaitingStatus = finishing.indexOf('Status: Awaiting publication approval', renderStep);
   const commitStep = finishing.indexOf('### Step 4: Write full report + commit');
@@ -30,12 +31,15 @@ test('awaiting-publication status is committed before the approval request', () 
   assert.ok(renderStep < awaitingStatus && awaitingStatus < commitStep);
   assert.ok(commitStep < requestStep);
   assert.match(finishing, /ask using the prepared report/i);
-  assert.match(finishing, /authority metadata updates[\s\S]*stage the report[\s\S]*before push/i);
+  assert.match(finishing, /references\/checkpoint-and-recovery\.md/);
+  assert.match(recovery, /authority metadata updates[\s\S]*stage the report[\s\S]*before push/i);
   assert.match(finishing, /source-control state check/i);
+  assert.match(recovery, /source-control state check/i);
 });
 
 test('publication approval wait checkpoints the report and authority state before stopping', () => {
   const finishing = read('skills/finishing-a-development-branch/SKILL.md');
+  const recovery = read('skills/finishing-a-development-branch/references/checkpoint-and-recovery.md');
   const reportStep = finishing.slice(
     finishing.indexOf('### Step 4: Write full report + commit'),
     finishing.indexOf('### Step 4a: Request missing publication authority once')
@@ -44,22 +48,34 @@ test('publication approval wait checkpoints the report and authority state befor
     finishing.indexOf('### Step 4a: Request missing publication authority once'),
     finishing.indexOf('### Step 5: Push branch')
   );
+  const checkpointSpec = recovery.slice(
+    recovery.indexOf('## Checkpoint contents and rules (Step 4)'),
+    recovery.indexOf('## Resuming after publication approval wait (Step 4a)')
+  );
+  const resumeSpec = recovery.slice(
+    recovery.indexOf('## Resuming after publication approval wait (Step 4a)'),
+    recovery.indexOf('## Push failure recovery ladder (Step 5)')
+  );
 
   assert.match(reportStep, /goldfish:checkpoint/);
-  assert.match(reportStep, /workspace-relative report path/);
-  assert.match(reportStep, /plan(?:\s+or|\/)task identity/);
-  assert.match(reportStep, /branch and worktree/);
-  assert.match(reportStep, /tested source commit/);
-  assert.match(reportStep, /publication authority[\s\S]*source/);
-  assert.match(reportStep, /\bWHAT\b[\s\S]*\bWHY\b[\s\S]*\bHOW\b[\s\S]*\bIMPACT\b/);
-  assert.match(reportStep, /\bnext\b/);
-  assert.match(reportStep, /absolute project\/worktree root as `workspace`/i);
-  assert.match(reportStep, /On a resumed run, compare the latest checkpoint with the report state and authority source/);
-  assert.match(reportStep, /checkpoint.*report[\s\S]*same commit/i);
+  assert.match(reportStep, /references\/checkpoint-and-recovery\.md/);
   assert.ok(reportStep.indexOf('goldfish:checkpoint') < reportStep.indexOf('git commit'));
-  assert.match(waitStep, /checkpoint.*does not grant.*authority/i);
-  assert.match(waitStep, /authority state changes/);
-  assert.match(waitStep, /unchanged resume does not create a duplicate checkpoint/i);
+  assert.match(waitStep, /references\/checkpoint-and-recovery\.md/);
+
+  assert.match(checkpointSpec, /goldfish:checkpoint/);
+  assert.match(checkpointSpec, /workspace-relative report path/);
+  assert.match(checkpointSpec, /plan(?:\s+or|\/)task identity/);
+  assert.match(checkpointSpec, /branch and worktree/);
+  assert.match(checkpointSpec, /tested source commit/);
+  assert.match(checkpointSpec, /publication authority[\s\S]*source/);
+  assert.match(checkpointSpec, /\bWHAT\b[\s\S]*\bWHY\b[\s\S]*\bHOW\b[\s\S]*\bIMPACT\b/);
+  assert.match(checkpointSpec, /\bnext\b/);
+  assert.match(checkpointSpec, /absolute project\/worktree root as `workspace`/i);
+  assert.match(checkpointSpec, /On a resumed run, compare the latest checkpoint with the report state and authority source/);
+  assert.match(checkpointSpec, /checkpoint.*report[\s\S]*same commit/i);
+  assert.match(resumeSpec, /checkpoint.*does not grant.*authority/i);
+  assert.match(resumeSpec, /authority state changes/);
+  assert.match(resumeSpec, /unchanged resume does not create a duplicate checkpoint/i);
 });
 
 test('approval routing makes the checkpoint obligation visible before the long execution sequence', () => {
@@ -111,16 +127,19 @@ test('other unfinished-work stops reuse the full checkpoint contract', () => {
 
 test('authorized push recovery checks remote state and bounds retries', () => {
   const finishing = read('skills/finishing-a-development-branch/SKILL.md');
+  const recovery = read('skills/finishing-a-development-branch/references/checkpoint-and-recovery.md');
+  const combined = `${finishing}\n${recovery}`;
 
-  assert.match(finishing, /inspect the exact failure/i);
-  assert.match(finishing, /remote branch state/i);
-  assert.match(finishing, /already landed/i);
-  assert.match(finishing, /bounded/i);
-  assert.match(finishing, /transient/i);
-  assert.match(finishing, /reconciliation that changes HEAD invalidates prior evidence/i);
+  assert.match(finishing, /### Step 5: Push branch[\s\S]*references\/checkpoint-and-recovery\.md/);
+  assert.match(combined, /inspect the exact failure/i);
+  assert.match(combined, /remote branch state/i);
+  assert.match(recovery, /already landed/i);
+  assert.match(recovery, /bounded/i);
+  assert.match(recovery, /transient/i);
+  assert.match(recovery, /reconciliation that changes HEAD invalidates prior evidence/i);
   assert.match(finishing, /Never merge the PR or target branch/i);
-  assert.match(finishing, /never.*force.push/is);
-  assert.doesNotMatch(finishing, /If the push is rejected[\s\S]{0,400}emit the terminal pointer, and exit/i);
+  assert.match(combined, /never.*force.push/is);
+  assert.doesNotMatch(combined, /If the push is rejected[\s\S]{0,400}emit the terminal pointer, and exit/i);
 });
 
 test('checkpoints follow the selective policy and travel with their commit', () => {
@@ -128,14 +147,17 @@ test('checkpoints follow the selective policy and travel with their commit', () 
   const implementer = read('skills/subagent-driven-development/implementer-prompt.md');
   const fix = read('skills/subagent-driven-development/fix-prompt.md');
   const executing = read('skills/executing-plans/SKILL.md');
+  const checkpointPolicy = read('skills/using-razorback/references/checkpoint-policy.md');
   const finishing = read('skills/finishing-a-development-branch/SKILL.md');
 
   for (const content of [sdd, executing]) {
-    assert.match(content, /only when it carries information a later session needs/);
-    assert.match(content, /Routine commits and phase boundaries need no checkpoint/);
-    assert.match(content, /If Goldfish is unavailable/);
+    assert.match(content, /references\/checkpoint-policy\.md/);
     assert.doesNotMatch(content, /checkpoint`? before (?:each|every) commit/i);
   }
+  assert.match(checkpointPolicy, /only when it carries information a later session needs/);
+  assert.match(checkpointPolicy, /Routine commits and phase boundaries need no checkpoint/);
+  assert.match(checkpointPolicy, /If Goldfish is unavailable/);
+  assert.doesNotMatch(checkpointPolicy, /checkpoint`? before (?:each|every) commit/i);
   for (const content of [implementer, fix]) {
     assert.match(content, /write a Goldfish checkpoint before the commit and stage its artifact with your files/);
   }

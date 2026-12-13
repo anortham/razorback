@@ -2,19 +2,15 @@
 set -euo pipefail
 
 exec node --input-type=module - "$@" <<'NODE'
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
-  closeSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
-  openSync,
   readlinkSync,
   readdirSync,
   realpathSync,
   rmSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 function fail(message) {
@@ -38,17 +34,78 @@ function isInside(root, candidate) {
     (!relativePath.startsWith(`..${sep}`) && relativePath !== '..' && !isAbsolute(relativePath));
 }
 
-function trackedSymlinks(directory) {
+function trackedSymlinks(sourceRoot, reviewRef, outputRoot) {
+  const raw = execFileSync('git', ['-C', sourceRoot, 'ls-tree', '-r', '-z', reviewRef], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
   const links = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const entryPath = join(directory, entry.name);
-    if (entry.isSymbolicLink()) {
-      links.push(entryPath);
-    } else if (entry.isDirectory()) {
-      links.push(...trackedSymlinks(entryPath));
-    }
+  for (const entry of raw.split('\0')) {
+    if (!entry.startsWith('120000 ')) continue;
+    const tab = entry.indexOf('\t');
+    if (tab < 0) continue;
+    const relPath = entry.slice(tab + 1);
+    if (relPath) links.push(join(outputRoot, relPath));
   }
   return links;
+}
+
+function waitForExit(child, name) {
+  return new Promise((resolveExit, rejectExit) => {
+    child.once('error', (error) => rejectExit(new Error(`failed to run ${name}: ${error.message}`)));
+    child.once('close', (code, signal) => resolveExit({ code, signal }));
+  });
+}
+
+async function extractArchive(sourceRoot, reviewRef, outputRoot) {
+  const gitArchive = spawn(
+    'git',
+    ['-C', sourceRoot, 'archive', '--format=tar', reviewRef],
+    { stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  // MSYS GNU tar misreads Windows paths (C:\... as a remote host), so tar gets no path arguments.
+  const tarExtract = spawn(
+    'tar',
+    ['-xf', '-'],
+    {
+      cwd: outputRoot,
+      // By default MSYS tar copies a symlink's target, which would carry files from outside the tree past the
+      // symlink check below. nativestrict makes real links, or fails closed when the user cannot create them.
+      env: { ...process.env, MSYS: `${process.env.MSYS ?? ''} winsymlinks:nativestrict`.trim() },
+      stdio: ['pipe', 'inherit', 'inherit'],
+    },
+  );
+
+  const gitDone = waitForExit(gitArchive, 'git archive');
+  const tarDone = waitForExit(tarExtract, 'tar');
+
+  gitArchive.once('error', () => {
+    tarExtract.stdin.destroy();
+    tarExtract.kill();
+  });
+  tarExtract.once('error', () => {
+    gitArchive.stdout.destroy();
+    gitArchive.kill();
+  });
+  tarExtract.stdin.on('error', (error) => {
+    if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') {
+      gitArchive.kill();
+    }
+  });
+  gitArchive.stdout.on('error', () => {
+    tarExtract.stdin.destroy();
+  });
+
+  gitArchive.stdout.pipe(tarExtract.stdin);
+
+  const [gitResult, tarResult] = await Promise.all([gitDone, tarDone]);
+  if (gitResult.code !== 0) {
+    fail(`git archive failed (${gitResult.signal ?? `exit ${gitResult.code}`})`);
+  }
+  if (tarResult.code !== 0) {
+    fail(`tar extraction failed (${tarResult.signal ?? `exit ${tarResult.code}`})`);
+  }
 }
 
 function gitTopLevel(repository) {
@@ -62,7 +119,7 @@ function gitTopLevel(repository) {
   }
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   if (args.length !== 3) {
     throw new Error('usage: prepare-review-tree REPOSITORY REF OUTPUT_DIR');
@@ -80,12 +137,7 @@ function main() {
   }
 
   const requestedOutput = resolve(outputArg);
-  let outputStat;
-  try {
-    outputStat = lstatSync(requestedOutput);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
+  const outputStat = lstatSync(requestedOutput, { throwIfNoEntry: false });
   if (outputStat?.isSymbolicLink()) {
     fail('output path must not be a symlink');
   }
@@ -104,32 +156,11 @@ function main() {
     mkdirSync(outputRoot, { recursive: true });
   }
 
-  const archiveDirectory = mkdtempSync(join(tmpdir(), 'razorback-review-archive-'));
-  const archivePath = join(archiveDirectory, 'tree.tar');
-  try {
-    execFileSync(
-      'git',
-      ['-C', sourceRoot, 'archive', '--format=tar', '--output', archivePath, reviewRef],
-      { stdio: 'ignore' },
-    );
-    // MSYS GNU tar misreads Windows paths (C:\... as a remote host), so tar gets no path arguments.
-    const archive = openSync(archivePath, 'r');
-    try {
-      execFileSync('tar', ['-xf', '-'], {
-        cwd: outputRoot,
-        // By default MSYS tar copies a symlink's target, which would carry files from outside the tree past the
-        // symlink check below. nativestrict makes real links, or fails closed when the user cannot create them.
-        env: { ...process.env, MSYS: `${process.env.MSYS ?? ''} winsymlinks:nativestrict`.trim() },
-        stdio: [archive, 'inherit', 'inherit'],
-      });
-    } finally {
-      closeSync(archive);
-    }
-  } finally {
-    rmSync(archiveDirectory, { recursive: true, force: true });
-  }
+  await extractArchive(sourceRoot, reviewRef, outputRoot);
 
-  for (const linkPath of trackedSymlinks(outputRoot)) {
+  for (const linkPath of trackedSymlinks(sourceRoot, reviewRef, outputRoot)) {
+    const linkStat = lstatSync(linkPath, { throwIfNoEntry: false });
+    if (!linkStat || !linkStat.isSymbolicLink()) continue;
     const linkTarget = readlinkSync(linkPath);
     const targetPath = isAbsolute(linkTarget)
       ? linkTarget
@@ -143,7 +174,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 2;

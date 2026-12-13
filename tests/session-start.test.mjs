@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { INVARIANTS as RULE_INVARIANTS } from '../scripts/check-rule-copies.mjs';
 import { bashPath, forksStartedBy, hookPayload, locate, runIsolated, runWithClosedStdout, stracePath, withSandbox } from './helpers/hook-harness.mjs';
-import { read, root } from './helpers/repo.mjs';
+import { read, readJson, root } from './helpers/repo.mjs';
 
 const hook = join(root, 'hooks/session-start');
 const wrapper = join(root, 'hooks/run-hook.cmd');
@@ -27,22 +28,27 @@ function runSessionStart(env = {}, pluginRoot = root) {
   });
 }
 
-const claudeCode = () => JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: root }));
-const cursor = () => JSON.parse(runSessionStart({ CURSOR_PLUGIN_ROOT: root }));
-const fallback = () => JSON.parse(runSessionStart());
+function memo(fn) {
+  let value;
+  let computed = false;
+  return () => {
+    if (!computed) {
+      value = fn();
+      computed = true;
+    }
+    return value;
+  };
+}
+
+const claudeCode = memo(() => JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: root })));
+const cursor = memo(() => JSON.parse(runSessionStart({ CURSOR_PLUGIN_ROOT: root })));
+const fallback = memo(() => JSON.parse(runSessionStart()));
 
 const payloadOf = {
   'claude-code': () => claudeCode().hookSpecificOutput.additionalContext,
   cursor: () => cursor().additional_context,
   fallback: () => fallback().additionalContext,
 };
-
-const RULE_INVARIANTS = (() => {
-  const source = read('scripts/check-rule-copies.mjs');
-  const block = source.match(/const INVARIANTS = \[([\s\S]*?)\n\];/);
-  assert.ok(block, 'check-rule-copies.mjs must expose an INVARIANTS array');
-  return [...block[1].matchAll(/^\s*(['"])((?:\\.|(?!\1).)*)\1\s*,/gm)].map((m) => m[2]);
-})();
 
 const ACCESS_TEXT = {
   'claude-code': /\*\*In Claude Code:\*\*/,
@@ -130,6 +136,15 @@ test('filtered branches consume the harness markers rather than leaking them', (
   }
 });
 
+test('filtered branches strip leading YAML frontmatter', () => {
+  for (const branch of ['claude-code', 'cursor']) {
+    const payload = payloadOf[branch]();
+
+    assert.doesNotMatch(payload, /^---\nname: using-razorback/m, `${branch} must strip YAML frontmatter`);
+    assert.doesNotMatch(payload, /^name: using-razorback$/m, `${branch} must not carry frontmatter name`);
+  }
+});
+
 test('unknown-platform fallback injects SKILL.md verbatim, markers included', () => {
   // Nothing identifies the reader, so nothing may be stripped; the markers ride
   // along as inert HTML comments.
@@ -147,11 +162,10 @@ test('every branch carries every check-rule-copies invariant', () => {
 });
 
 test('harness filtering fails open when the skill carries no markers', () => {
-  const sandbox = mkdtempSync(join(tmpdir(), 'razorback-session-start-'));
-  try {
+  inSandbox((sandbox) => {
     mkdirSync(join(sandbox, 'hooks'), { recursive: true });
     mkdirSync(join(sandbox, 'skills/using-razorback'), { recursive: true });
-    copyFileSync(join(root, 'hooks/session-start'), join(sandbox, 'hooks/session-start'));
+    copyFileSync(hook, join(sandbox, 'hooks/session-start'));
 
     const unmarked = read('skills/using-razorback/SKILL.md')
       .split('\n')
@@ -159,24 +173,21 @@ test('harness filtering fails open when the skill carries no markers', () => {
       .join('\n');
     writeFileSync(join(sandbox, 'skills/using-razorback/SKILL.md'), unmarked);
 
-    const parsed = JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
-    const payload = parsed.hookSpecificOutput.additionalContext;
+    const payload = nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
+    const unmarkedBody = unmarked.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
 
     for (const [id, pattern] of Object.entries(ACCESS_TEXT)) {
       assert.match(payload, pattern, `markerless skill must inject ${id} access text unfiltered`);
     }
-    assert.ok(payload.includes(unmarked.trim()), 'markerless skill must be injected verbatim');
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+    assert.ok(payload.includes(unmarkedBody), 'markerless skill body must be injected verbatim');
+  });
 });
 
 test('harness filtering fails open rather than injecting an empty payload', () => {
-  const sandbox = mkdtempSync(join(tmpdir(), 'razorback-session-start-'));
-  try {
+  inSandbox((sandbox) => {
     mkdirSync(join(sandbox, 'hooks'), { recursive: true });
     mkdirSync(join(sandbox, 'skills/using-razorback'), { recursive: true });
-    copyFileSync(join(root, 'hooks/session-start'), join(sandbox, 'hooks/session-start'));
+    copyFileSync(hook, join(sandbox, 'hooks/session-start'));
 
     // Every line belongs to another harness, so a filter without an empty-result
     // guard would strip the skill down to nothing.
@@ -185,17 +196,14 @@ test('harness filtering fails open rather than injecting an empty payload', () =
       '<!-- harness:codex -->\nCODEX ONLY BOOTSTRAP\n<!-- /harness -->\n',
     );
 
-    const payload = JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox))
-      .hookSpecificOutput.additionalContext;
+    const payload = nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
 
     assert.match(payload, /CODEX ONLY BOOTSTRAP/, 'an empty filter result must fall back to full content');
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+  });
 });
 
 test('hooks.json dispatches session-start through bash with the unchanged polyglot command', () => {
-  const entry = JSON.parse(read('hooks/hooks.json')).hooks.SessionStart[0].hooks[0];
+  const entry = readJson('hooks/hooks.json').hooks.SessionStart[0].hooks[0];
 
   assert.equal(entry.type, 'command');
   assert.equal(entry.shell, 'bash');

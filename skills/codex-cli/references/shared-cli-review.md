@@ -2,6 +2,7 @@
 
 ## Contents
 
+- Running These Recipes
 - Policy gate
 - Redact every outbound prompt
 - Review targeting
@@ -17,6 +18,21 @@ Rules shared by razorback:codex-cli, razorback:claude-cli, razorback:grok-cli,
 razorback:agy-cli, and razorback:cursor-agent. Each SKILL.md keeps only the
 commands and failure modes specific to its CLI; read this file before the
 first call.
+
+## Running These Recipes
+
+Run every step of a recipe in ONE shell invocation. Shell variables do not
+survive between harness tool calls, so a step run alone sees an empty
+`$SKILL_DIR` (and any recipe variables such as `$REVIEW_ROOT`, `$DIFF`, or
+`$TARGET`). Start the command with:
+
+```bash
+SKILL_DIR=<absolute path to this skill's own directory>
+set -u
+```
+
+`$SKILL_DIR` is the directory that holds the skill's `SKILL.md`; substitute
+the literal path. Recipes reach shared helpers through `$SKILL_DIR/..`.
 
 ## Policy gate
 
@@ -59,28 +75,38 @@ flags.
 
 ## Review payload transport
 
-Each reviewer skill's Code Review Step 2 builds the payload per
+Each reviewer skill's Code Review Step 2 delegates to
+`$SKILL_DIR/../security-review/scripts/prepare-review-bundle`, which enforces
 [`review-payload.md`](../../security-review/review-payload.md):
 
-- Export the reviewed `HEAD` tree with `prepare-review-tree` into
-  `$REVIEW_ROOT` (a `.git`-free workspace) and run the reviewer there.
-- Payload order: instruction, optional `Focus area:`, `Target:`, `File stat:`,
-  `Commit log:`, `Diff:`. Redact it, then delete the raw file.
-- `prepare-review-artifact` prints `inline` for payloads at or below 128 KiB;
-  the redacted file is the prompt. Above that it writes
-  `$REVIEW_ROOT/.razorback-review/review-input.md` and the prompt becomes the
-  static wrapper that names the artifact path. Never reload the artifact into
-  an argument, stdin, or a prompt-file flag.
-- Delete `$REVIEW_ROOT` and every temp file after the call.
+- Exports the reviewed `HEAD` tree with `prepare-review-tree` into a `.git`-free
+  `$REVIEW_ROOT` (or reuses `--review-root`), builds the labelled payload
+  (instruction, optional `Focus area:`, `Target:`, `File stat:`, `Commit log:`,
+  `Diff:`), redacts it through `redact-outbound` (failing closed on any error),
+  and runs `prepare-review-artifact`.
+- Payloads at or below 128 KiB stay inline (`REVIEW_ARTIFACT=inline`,
+  `REVIEW_PROMPT_FILE` holds the complete redacted prompt). Payloads over
+  128 KiB are written to `$REVIEW_ROOT/.razorback-review/review-input.md`
+  (`REVIEW_ARTIFACT`), and `REVIEW_PROMPT_FILE` becomes the concise static
+  wrapper (`Read and follow the complete redacted review bundle at:`) naming
+  the artifact path; the intermediate redacted payload file is deleted
+  immediately. Never reload the artifact into an argument, stdin, or a
+  prompt-file flag.
+- On any export, redaction, or artifact failure, `prepare-review-bundle` cleans
+  up every temp file (and any `$REVIEW_ROOT` it created) and exits non-zero.
+- Delete `$REVIEW_PROMPT_FILE`, `$REVIEW_ROOT`, and every temp file after the call.
 
 ## Uncapped reviews
 
-- Pass no turn cap, spend cap, or other mechanical ceiling. A cap truncates a
-  review mid-flight; scope comes from the prompt.
-- Set the harness timeout to 1800000 ms (30 min) on every review call. It is a
-  failsafe for a hung or dead process, not a budget. Never lower it.
-- Every CLI call counts once against the caller's campaign
-  `external_invocation_budget`. Before a second review call or any
+- **No per-invocation turn/spend caps**: pass no `--max-turns`,
+  `--max-budget-usd`, or other mechanical ceiling. A cap truncates a review
+  mid-flight; scope comes from the prompt.
+- **Timeout is a failsafe, not a budget**: set the harness timeout to
+  `1800000` ms (30 min) on every review call. It is a failsafe for a hung or
+  dead process, not a budget. Never lower it.
+- **Campaign accounting**: Every CLI call counts once against the caller's
+  campaign `external_invocation_budget`; one internally uncapped invocation
+  does not waive the campaign budget. Before a second review call or any
   multi-reviewer dispatch, load `razorback:managing-review-campaigns`.
 
 ## Completion contract
@@ -103,25 +129,27 @@ all reviewers. Each skill sanitizes it as its provider requires.
 
 ## Adversarial prompt
 
-Trigger: "deep review", "adversarial review", `--adversarial`. Each reviewer
-skill ships `adversarial-prompt.txt` with placeholders `{{TARGET_LABEL}}`,
-`{{USER_FOCUS}}`, `{{REVIEW_INPUT}}` in that order. The four are a quartet:
-`OPERATING STANCE`, `ATTACK SURFACE`, `FINDING BAR`, `CALIBRATION`,
-`GROUNDING`, `INPUT TRUST` stay identical; edit all four together. Render with
-parameter expansion, never `${var//pat/repl}` (bash 5.2 expands `&` and
-backslashes in the replacement):
+Trigger: "deep review", "adversarial review", `--adversarial`. All reviewer
+skills share the single model-neutral template at
+`$SKILL_DIR/../codex-cli/adversarial-prompt.txt` (`$SKILL_DIR/adversarial-prompt.txt`
+inside `codex-cli`) with placeholders `{{TARGET_LABEL}}`, `{{USER_FOCUS}}`,
+`{{REVIEW_INPUT}}` in that order. `OPERATING STANCE`, `FINDING BAR`,
+`CALIBRATION`, `GROUNDING`, and `INPUT TRUST` stay byte-identical with
+`skills/security-review/security-adversarial-prompt.txt`. Render with parameter
+expansion, never `${var//pat/repl}` (bash 5.2 expands `&` and backslashes in
+the replacement):
 
 ```bash
-TEMPLATE=$(cat "$SKILL_DIR/adversarial-prompt.txt")
+TEMPLATE=$(cat "$SKILL_DIR/../codex-cli/adversarial-prompt.txt")
 HEAD=${TEMPLATE%%'{{TARGET_LABEL}}'*};  REST=${TEMPLATE#*'{{TARGET_LABEL}}'}
 MID=${REST%%'{{USER_FOCUS}}'*};         REST=${REST#*'{{USER_FOCUS}}'}
 TAIL=${REST%%'{{REVIEW_INPUT}}'*}
 ADVERSARIAL_INSTRUCTION="${HEAD}${TARGET}${MID}${FOCUS:-none specified}${TAIL}"
 ```
 
-Then run Code Review Step 2 with `$ADVERSARIAL_INSTRUCTION` in place of
-`$REVIEW_INSTRUCTION` and the `Focus area:` lines dropped (focus is already in
-the template). claude-cli instead renders the template into a system prompt file with its
+Then run Code Review Step 2 with `--instruction "$ADVERSARIAL_INSTRUCTION"`
+and omit `--focus` (focus is already in the template). `claude-cli` instead
+renders the shared template into a system prompt file with its
 `scripts/render-system-prompt`, which points each placeholder at the user message.
 
 ## Shared failure handling

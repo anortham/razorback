@@ -1,11 +1,11 @@
 ---
 name: cross-model-convergence
-description: Runs a bounded campaign (at most three rounds) where a second model verifies findings and adds new ones until both agree it is clean, or challenges a design decision before it is built. Use when the user wants two models to check each other until clean ("have codex verify my findings and find more", "go back and forth until clean"), when an audit runs to convergence under /loop, or a design decision needs challenge ("doubt this", "challenge this decision", architecture risk medium/high).
+description: Runs a bounded (max 3 rounds) two-model verification or design-challenge loop until both agree. Use when asked to "go back and forth until clean", verify findings with a second model, converge an audit under /loop, or challenge a decision ("doubt this", medium/high architecture risk).
 ---
 
 # Cross-Model Convergence
 
-The lead and every selected external reviewer gather independent evidence in one bounded review campaign. At least one reviewer must be a different model from the lead, and every call reported as cross-model evidence must come from a different model; calling your own model's CLI is self-review. The setup block is immutable and every terminal state closes the campaign for good.
+The lead and every selected external reviewer gather independent evidence in one bounded review campaign. At least one reviewer must be a different model from the lead, and every call reported as cross-model evidence must come from a different model; calling your own model's CLI is self-review. Campaign setup, counters, dispositions, and terminal states follow `razorback:managing-review-campaigns`.
 
 **Announce at start:** "I'm using the cross-model-convergence skill with [selected reviewers] on [problem class]."
 
@@ -34,65 +34,31 @@ fi
 
 Select the different-model reviewers explicitly requested or deliberately chosen for this campaign before the first sweep; availability and policy are gates, not reasons to enroll every installed model. Omit unavailable optional reviewers before setup and record the omission. A reviewer named by the user or approved plan is required; if unavailable, emit a `blocked` status instead of substituting or degrading to same-model review.
 
-When no different-model reviewer is available before setup, emit one auditable zero-call record: the setup block with `participants: lead`, `required_reviewers: at least one different-model reviewer (unavailable)`, `external_invocation_budget: 0`, `external_invocations: 0/0`, immediately followed by the terminal block with `state: blocked`, `evidence: lead-only`, zero open counts, and `campaign_closed: yes`. A new campaign requires a new explicit user request; never restart automatically when availability changes.
+When no different-model reviewer is available before setup, emit one auditable zero-call record per `razorback:managing-review-campaigns`: the setup block with `participants: lead`, `required_reviewers: at least one different-model reviewer (unavailable)`, `external_invocation_budget: 0`, `external_invocations: 0/0`, immediately followed by the terminal block with `state: blocked`, `evidence: lead-only`, zero open counts, and `campaign_closed: yes`. A new campaign requires a new explicit user request; never restart automatically when availability changes.
 
-Emit once:
+Emit the immutable `REVIEW CAMPAIGN` block per `razorback:managing-review-campaigns` with these convergence fields (replacing placeholders with integers before dispatch — one selected external reviewer yields budget 2; two selected external reviewers yield budget 3):
 
-```text
-REVIEW CAMPAIGN
-scope: <problem class and approved change range>
-workflow: convergence
-participants: lead, <selected different-model reviewers>
-required_reviewers: <explicitly required selected reviewers or none>
-evidence_target: cross-model-reviewed
-severity_floor: <default medium>
-discovery_scopes: <problem class>
-external_invocation_budget: <selected external reviewers + 1>
-max_rounds: 3
-round: 0/3
-external_invocations: 0/<budget>
-```
+- `workflow: convergence`, `participants: lead, <selected different-model reviewers>`, `evidence_target: cross-model-reviewed`
+- `external_invocation_budget: <selected external reviewers + 1>`, `max_rounds: 3`, `round: 0/3`, `external_invocations: 0/<budget>`
 
-Replace placeholders with integers before dispatch: one selected external reviewer yields budget 2; two selected external reviewers yield budget 3. Nothing in the block changes after setup. Each external CLI call consumes one invocation whether it succeeds, fails, or returns content-free output. Exactly one invocation beyond the Round 1 reviewer count is reserved for at most one predeclared targeted confirmer.
+Exactly one invocation beyond the Round 1 reviewer count is reserved for at most one predeclared targeted confirmer.
 
-## Round 1 — Discovery
+## Convergence Rounds
 
-1. Run the problem-class audit (Audit Mode for architecture). Verify the lead's findings against current source before dispatch.
-2. Dispatch each selected reviewer exactly once, read-only: "Here are N verified findings: [list with file:line and evidence]. (a) Verify or refute each, naming what you checked. (b) Independently hunt for problems in the same class that this list misses. Verify and report only; do not modify any file."
-3. Increment `external_invocations` after every call (Round 1 ends at `<selected external reviewers>/<budget>`). Diff-check the worktree for unauthorized edits after each dispatch.
-4. Triage with `razorback:receiving-code-review`: verify, deduplicate, assign canonical severity, freeze the accepted set.
-5. Present the merged list once for approval. In an unattended goal-driven run, the pre-approved setup plus a Goldfish checkpoint satisfies this gate.
-6. Fix approved findings with TDD; verify with `razorback:verification-before-completion`.
+Apply the three-round mechanics in `razorback:managing-review-campaigns` with these convergence-specific steps:
 
-Out-of-scope reviewer proposals are recorded for the report and cannot extend the campaign. A required discovery obligation is satisfied once that reviewer supplies usable evidence for every declared required discovery scope; unavailability, errors, or unusable output before then closes the campaign `blocked`.
-
-## Round 2 — Scoped Confirmation
-
-Mark every accepted finding `addressed`, `not addressed`, `contested`, or `deferred`. The lead confirms by default and inspects only the fix diff; observations outside it are recorded and cannot reopen broad discovery.
-
-If setup predeclared targeted external confirmation, one selected reviewer may make one targeted call against the accepted set and fix diff; increment to `<budget>/<budget>` immediately. The prompt must forbid a new sweep. Content-free approval is not clean evidence and buys no further call. If this optional confirmer fails after supplying required discovery evidence, the later optional confirmation failure does not retroactively block: record the consumed call and the lead completes confirmation.
-
-A new medium/low observation may be fixed or deferred but adds no round or invocation. Close `clean` when nothing above the floor remains open; `capped` when no permitted action remains with an above-floor finding open; `blocked` when an unresolved critical/high meets the blocker taxonomy. An exhausted budget forbids external calls but not eligible lead-only Round 3 confirmation.
-
-## Round 3 — Exceptional Targeted Confirmation
-
-Enter only when the lead verifies a new critical/high regression inside the Round 2 fix diff. Target only that regression and its fix; broad discovery is forbidden. The lead confirms when the reserved call was used in Round 2; otherwise one predeclared confirmer may use it here. Reviewer disagreement is not a trigger: push back once with code evidence, record the dispute, and stop after Round 3 regardless of outcome.
+- **Round 1 — Discovery:**
+  1. Run the problem-class audit (Audit Mode for architecture) and verify the lead's findings against current source before dispatch.
+  2. Dispatch each selected reviewer exactly once, read-only: "Here are N verified findings: [list with file:line and evidence]. (a) Verify or refute each, naming what you checked. (b) Independently hunt for problems in the same class that this list misses. Verify and report only; do not modify any file."
+  3. Increment `external_invocations` after every call (Round 1 ends at `<selected external reviewers>/<budget>`). Diff-check the worktree for unauthorized edits after each dispatch.
+  4. Triage with `razorback:receiving-code-review`, freeze the accepted set, present the merged list once for approval (in an unattended goal-driven run, the pre-approved setup plus a Goldfish checkpoint satisfies this gate), fix approved findings with TDD, and verify with `razorback:verification-before-completion`.
+  5. A required discovery obligation is satisfied once that reviewer supplies usable evidence for every declared required discovery scope; unavailability, errors, or unusable output before then closes `blocked`.
+- **Round 2 — Scoped Confirmation:** the lead confirms the fix diff by default. If setup predeclared targeted external confirmation, one selected reviewer may make one targeted call against the accepted set and fix diff (increment to `<budget>/<budget>` immediately; prompt forbids a new sweep). Content-free approval is not clean evidence and buys no further call. If this optional confirmer fails after supplying required discovery evidence, the later optional confirmation failure does not retroactively block: record the consumed call and the lead completes confirmation.
+- **Round 3 — Exceptional Targeted Confirmation:** enter only on a lead-verified new critical/high regression inside the Round 2 fix diff; use the reserved confirmer call only if unused in Round 2, otherwise the lead confirms. Stop after Round 3 regardless of outcome.
 
 ## Campaign Status and Goal Drivers
 
-At the end of every round, print and checkpoint the setup, counters, accepted findings with evidence and disposition, and when closed:
-
-```text
-REVIEW CAMPAIGN STATUS
-state: clean | capped | blocked
-evidence: <strongest label actually earned>
-round: <current>/3
-external_invocations: <used>/<budget>
-open_critical_high: <count>
-open_medium_low: <count>
-open_above_floor: <count>
-campaign_closed: yes
-```
+At the end of every round, print and checkpoint the setup, counters, and accepted findings with evidence and disposition. When closed, emit `REVIEW CAMPAIGN STATUS` per `razorback:managing-review-campaigns` with `evidence: <strongest label actually earned>`, `round: <current>/3`, `external_invocations: <used>/<budget>`, and `campaign_closed: yes`.
 
 The goal predicate for `/loop`, Codex goals, or any until-condition runner is `campaign_closed: yes`; all three states are terminal. A goal runner restores setup and counters after compaction and never dispatches after terminal status.
 

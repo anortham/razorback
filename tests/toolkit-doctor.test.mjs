@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { removeTree } from './helpers/git-fixture.mjs';
 import { readJson, root as repositoryRoot } from './helpers/repo.mjs';
 
 const doctorPath = path.join(repositoryRoot, 'scripts', 'toolkit-doctor.mjs');
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'razorback-doctor-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.after(() => removeTree(root));
   return root;
 }
 
@@ -184,7 +185,7 @@ test('doctor marks an outside skill symlink unknown without reading its target',
   makeInstall(installRoot, 'codex');
   fs.mkdirSync(outside);
   fs.writeFileSync(path.join(outside, 'SKILL.md'), 'SECRET_SENTINEL_8d70cc56');
-  fs.rmSync(path.join(installRoot, 'skills', 'using-razorback'), { recursive: true });
+  removeTree(path.join(installRoot, 'skills', 'using-razorback'));
   fs.symlinkSync(outside, path.join(installRoot, 'skills', 'using-razorback'), 'dir');
 
   const result = runDoctor(doctorArgs(projectRoot, 'codex', [installRoot], ['--json']));
@@ -240,11 +241,15 @@ test('selected root symlinks are followed only when another selected root contai
 
   const outside = path.join(root, 'outside');
   const outsideAlias = path.join(root, 'outside-alias');
-  makeInstall(outside, 'codex');
+  makeInstall(outside, 'codex', {
+    version: '9.9.9-outside-install-sentinel',
+    skillNames: ['using-razorback', 'outside-install-sentinel'],
+  });
+  fs.writeFileSync(path.join(outside, 'sentinel.txt'), 'outside-install sentinel\n');
   fs.symlinkSync(outside, outsideAlias, 'dir');
   const outsideResult = runDoctor(doctorArgs(projectRoot, 'codex', [outsideAlias], ['--json']));
   assert.equal(outsideResult.status, 1);
-  assert.doesNotMatch(outsideResult.stdout + outsideResult.stderr, /outside-install sentinel/i);
+  assert.doesNotMatch(outsideResult.stdout + outsideResult.stderr, /outside-install[- ]sentinel/i);
   assert.ok(JSON.parse(outsideResult.stdout).checks.some(check => check.id === 'capabilities' && check.status === 'unknown'));
 });
 

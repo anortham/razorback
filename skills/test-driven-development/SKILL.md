@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Enforces test-first development, with a failing test before any production code. Use when implementing any feature or bugfix, before writing implementation code, or when writing or changing tests or mocks.
+description: Enforces test-first development with a failing test before production code. Use when implementing any feature or bugfix (before coding), or writing/changing tests or mocks.
 ---
 
 # Test-Driven Development (TDD)

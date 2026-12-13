@@ -1,35 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { read } from './helpers/repo.mjs';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { read, root } from './helpers/repo.mjs';
 
-const VARIANTS = { codex: 'Codex', claude: 'Claude', grok: 'Grok', agy: 'Antigravity' };
-
-const QUARTET_SHARED_SECTIONS = ['OPERATING STANCE', 'FINDING BAR', 'CALIBRATION', 'GROUNDING', 'INPUT TRUST'];
-
-const TRIO_ONLY_SECTIONS = ['ATTACK SURFACE'];
-
-const SHARED_SECTIONS = [...QUARTET_SHARED_SECTIONS, ...TRIO_ONLY_SECTIONS];
-
+const GENERAL_PROMPT = 'skills/codex-cli/adversarial-prompt.txt';
 const SECURITY_PROMPT = 'skills/security-review/security-adversarial-prompt.txt';
 
-function promptPath(cli) {
-  return `skills/${cli}-cli/adversarial-prompt.txt`;
-}
+const SHARED_SECTIONS = ['OPERATING STANCE', 'FINDING BAR', 'CALIBRATION', 'GROUNDING', 'INPUT TRUST'];
 
-function readPrompt(cli) {
-  return read(promptPath(cli));
-}
+const REMOVED_DUPLICATES = [
+  'skills/claude-cli/adversarial-prompt.txt',
+  'skills/grok-cli/adversarial-prompt.txt',
+  'skills/agy-cli/adversarial-prompt.txt',
+];
 
-function readSecurityPrompt() {
-  return read(SECURITY_PROMPT);
-}
-
-function labeledQuartet() {
-  return [
-    ...Object.keys(VARIANTS).map((cli) => [promptPath(cli), readPrompt(cli)]),
-    [SECURITY_PROMPT, readSecurityPrompt()],
-  ];
-}
+const SHARED_PROMPT_CONSUMERS = [
+  'skills/claude-cli/SKILL.md',
+  'skills/grok-cli/SKILL.md',
+  'skills/agy-cli/SKILL.md',
+  'skills/pre-merge-review/reviewer-prompts/claude.md',
+];
 
 function section(promptText, label, name) {
   const paragraph = promptText.split(/\n\n+/).find((p) => p.startsWith(name));
@@ -37,54 +28,54 @@ function section(promptText, label, name) {
   return paragraph;
 }
 
-test('trio keeps shared sections byte-identical', () => {
-  const [base, ...others] = Object.keys(VARIANTS);
+test('duplicate per-CLI adversarial prompt copies are removed and callers share the canonical template', () => {
+  for (const rel of REMOVED_DUPLICATES) {
+    assert.equal(
+      existsSync(join(root, rel)),
+      false,
+      `${rel} was consolidated into ${GENERAL_PROMPT} — do not reintroduce duplicate copies`,
+    );
+  }
+  for (const rel of SHARED_PROMPT_CONSUMERS) {
+    assert.match(
+      read(rel),
+      /\.\.\/codex-cli\/adversarial-prompt\.txt/,
+      `${rel} must reference the shared template at ../codex-cli/adversarial-prompt.txt`,
+    );
+  }
+});
+
+test('general and security adversarial prompts keep shared sections byte-identical', () => {
+  const generalText = read(GENERAL_PROMPT);
+  const securityText = read(SECURITY_PROMPT);
+
   for (const name of SHARED_SECTIONS) {
-    const expected = section(readPrompt(base), promptPath(base), name);
-    for (const cli of others) {
-      assert.equal(
-        section(readPrompt(cli), promptPath(cli), name),
-        expected,
-        `${promptPath(cli)} "${name}" drifted from ${promptPath(base)} — claude-cli/SKILL.md requires keeping the three in sync`,
-      );
-    }
+    assert.equal(
+      section(securityText, SECURITY_PROMPT, name),
+      section(generalText, GENERAL_PROMPT, name),
+      `${SECURITY_PROMPT} "${name}" drifted from ${GENERAL_PROMPT} — keep shared sections byte-identical across both templates`,
+    );
   }
+  assert.ok(section(generalText, GENERAL_PROMPT, 'ATTACK SURFACE'));
+  assert.ok(section(securityText, SECURITY_PROMPT, 'ATTACK SURFACE'));
 });
 
-test('quartet keeps stance, finding bar, calibration, and grounding byte-identical', () => {
-  const [[baseLabel, baseText], ...others] = labeledQuartet();
-  for (const name of QUARTET_SHARED_SECTIONS) {
-    const expected = section(baseText, baseLabel, name);
-    for (const [label, text] of others) {
-      assert.equal(
-        section(text, label, name),
-        expected,
-        `${label} "${name}" drifted from ${baseLabel} — this section is shared byte for byte across the trio and ${SECURITY_PROMPT}; re-sync all four files (only ATTACK SURFACE stays trio-only)`,
-      );
-    }
-  }
-});
-
-test('the security prompt opens with the pinned neutral sentence', () => {
+test('both canonical adversarial prompts open with their pinned model-neutral sentences', () => {
   assert.equal(
-    readSecurityPrompt().split('\n')[0],
+    read(GENERAL_PROMPT).split('\n')[0],
+    'You are performing an adversarial software review.',
+    `${GENERAL_PROMPT} line 1 changed — keep the model-neutral opening so every reviewer CLI shares it`,
+  );
+  assert.equal(
+    read(SECURITY_PROMPT).split('\n')[0],
     'You are performing an adversarial security review.',
     `${SECURITY_PROMPT} line 1 changed — restore the pinned model-neutral opening so any reviewer CLI can carry the security pass`,
   );
 });
 
-test('trio differs on the opening line only by model name', () => {
-  for (const [cli, model] of Object.entries(VARIANTS)) {
-    assert.equal(
-      readPrompt(cli).split('\n')[0],
-      `You are ${model} performing an adversarial software review.`,
-    );
-  }
-});
-
-test('quartet declares placeholders in the canonical order', () => {
-  for (const [label, text] of labeledQuartet()) {
-    const order = [...text.matchAll(/\{\{[A-Z_]+\}\}/g)].map((match) => match[0]);
+test('both canonical adversarial prompts declare placeholders in the canonical order', () => {
+  for (const label of [GENERAL_PROMPT, SECURITY_PROMPT]) {
+    const order = [...read(label).matchAll(/\{\{[A-Z_]+\}\}/g)].map((match) => match[0]);
     assert.deepEqual(
       order,
       ['{{TARGET_LABEL}}', '{{USER_FOCUS}}', '{{REVIEW_INPUT}}'],
@@ -93,7 +84,22 @@ test('quartet declares placeholders in the canonical order', () => {
   }
 });
 
-test('the section extractor flags a one-character mutation in a quartet-shared section', () => {
+test('shared adversarial prompt stays tool-neutral and never instructs Bash', () => {
+  const prompt = read(GENERAL_PROMPT);
+  const flattened = prompt.replace(/\s+/g, ' ');
+
+  assert.doesNotMatch(
+    prompt,
+    /\bBash\b/,
+    `${GENERAL_PROMPT} names Bash, but allowlisted reviewers block Bash — keep the shared prompt tool-neutral`,
+  );
+  assert.ok(
+    flattened.includes('Investigate read-only; do not modify files.'),
+    `${GENERAL_PROMPT} must carry the canonical read-only investigation sentence`,
+  );
+});
+
+test('the section extractor flags a one-character mutation in a shared section', () => {
   const sample = [
     'You are performing an adversarial security review.',
     '',
@@ -106,19 +112,4 @@ test('the section extractor flags a one-character mutation in a quartet-shared s
   const mutated = sample.replace('strong', 'str0ng');
   assert.notEqual(section(mutated, 'sample', 'CALIBRATION'), section(sample, 'sample', 'CALIBRATION'));
   assert.equal(section(mutated, 'sample', 'GROUNDING'), section(sample, 'sample', 'GROUNDING'));
-});
-
-test('claude prompt instructs only allowlisted tools', () => {
-  const prompt = readPrompt('claude');
-  const flattened = prompt.replace(/\s+/g, ' ');
-
-  assert.doesNotMatch(
-    prompt,
-    /\bBash\b/,
-    'claude-cli/adversarial-prompt.txt names Bash, but the claude reviewer allowlist is --tools "Read,Grep,Glob" — the prompt must not instruct a tool the CLI blocks',
-  );
-  assert.ok(
-    flattened.includes('Investigate read-only with the Read, Grep, and Glob tools. Do not modify files.'),
-    'claude adversarial prompt must carry the canonical read-only tool sentence',
-  );
 });

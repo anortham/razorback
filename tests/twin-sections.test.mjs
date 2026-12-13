@@ -36,60 +36,6 @@ const TWINS = [
       { name: 'everything else is decide-and-note', match: /Anything else: pick the plan-consistent option/ },
     ],
   },
-  {
-    // This pair shares no verbatim lines — both sides state the same rules in their own
-    // prose. The line compare therefore proves nothing here and the invariant layer below
-    // is the real guard: reword freely, but a dropped rule must fail.
-    heading: '## Checkpoints',
-    divergences: [
-      {
-        name: 'executing-plans names its single-agent handoff moments inline',
-        plans: /^In a long run, unfinished work before a likely context loss is a handoff: .*$/,
-      },
-      {
-        name: 'SDD assigns checkpoint ownership in parallel-lead-commit',
-        sdd: /^In `parallel-lead-commit` workers neither checkpoint nor commit; the lead owns both\.$/,
-      },
-      {
-        name: 'SDD enumerates its handoff moments',
-        sdd: /^The lead also checkpoints at these handoff moments:$/,
-      },
-      {
-        name: 'SDD handoff moment 1: likely context loss',
-        sdd: /^1\. \*\*Likely context loss\*\* — .*$/,
-      },
-      {
-        name: 'SDD handoff moment 2: pre-review (SDD has Step 4a; executing-plans has no subagent review phase)',
-        sdd: /^2\. \*\*Pre-review\*\* — before Step 4a begins .*$/,
-      },
-      {
-        name: 'SDD handoff moment 3: post-review',
-        sdd: /^3\. \*\*Post-review\*\* — after Step 4a completes: .*$/,
-      },
-      {
-        name: 'SDD states the no-recursion rule on its own line',
-        sdd: /^Never create a checkpoint-only follow-up commit; it would need another checkpoint and recurse\.$/,
-      },
-      {
-        name: 'non-blocking rule phrased per skill',
-        sdd: /^A checkpoint is a fast, non-blocking memory write — never a stop, .*$/,
-        plans: /^A checkpoint is a fast, non-blocking memory write\. It is \*\*not\*\* a stop, .*$/,
-      },
-    ],
-    invariants: [
-      { name: 'uses goldfish:checkpoint', match: /`goldfish:checkpoint`/ },
-      { name: 'checkpoints are selective', match: /only when it carries information a later session needs: a consequential decision \(with the rejected alternative\), a surprising failure with evidence, or unfinished work that needs a handoff/ },
-      { name: 'a warranted checkpoint travels with its commit', match: /When a checkpoint is warranted for a commit, write it before that commit and explicitly stage the checkpoint artifact/ },
-      { name: 'routine commits need no checkpoint', match: /Routine commits and phase boundaries need no checkpoint\./ },
-      { name: 'Goldfish is optional', match: /If Goldfish is unavailable, record the same facts in the plan, the ledger, or the run report\./ },
-      { name: 'save again only when durable task state changes', match: /Save another checkpoint only when durable task state changes; an unchanged resume does not create a duplicate checkpoint\./ },
-      { name: 'a checkpoint is a fast, non-blocking memory write', match: /A checkpoint is a fast, non-blocking memory write/ },
-      { name: 'never a stop, a gate, or a reason to ask the user', match: /a stop, a review gate, or a reason to ask the user anything/ },
-      { name: 'a phase boundary is not a stop', match: /A phase boundary is not a stop: finishing a phase never means pausing for confirmation\./ },
-      { name: 'write it and continue immediately', match: /immediately continue/ },
-      { name: 'checkpoint-only follow-up commits do not recurse', match: /checkpoint-only follow-up commit/i },
-    ],
-  },
 ];
 
 function extractSection(text, heading) {
@@ -123,6 +69,7 @@ function compareTwin(sddLines, plansLines, divergences) {
 }
 
 const RECOVERY = 'skills/using-razorback/references/run-recovery.md';
+const CHECKPOINTS = 'skills/using-razorback/references/checkpoint-policy.md';
 
 const sddText = read(SDD);
 const plansText = read(PLANS);
@@ -164,6 +111,38 @@ for (const twin of TWINS) {
     }
   });
 }
+
+test('## Checkpoints lives once in checkpoint-policy.md and both execution skills point at it', () => {
+  const policy = read(CHECKPOINTS);
+  for (const file of [SDD, PLANS]) {
+    const body = extractSection(read(file), '## Checkpoints').join('\n');
+    assert.match(body, /references\/checkpoint-policy\.md/, `${file} ## Checkpoints must point at ${CHECKPOINTS}`);
+    assert.doesNotMatch(body, /goldfish:checkpoint/, `${file} ## Checkpoints restates the policy instead of pointing at ${CHECKPOINTS}`);
+  }
+  const sddCheckpoints = extractSection(read(SDD), '## Checkpoints').join('\n');
+  assert.match(sddCheckpoints, /In `parallel-lead-commit`,? workers neither checkpoint nor commit; the lead owns both\./);
+
+  const invariants = [
+    ['uses goldfish:checkpoint', /`goldfish:checkpoint`/],
+    ['checkpoints are selective', /only when it carries information a later session needs: a consequential decision \(with the rejected alternative\), a surprising failure with evidence, or unfinished work that needs a handoff/],
+    ['a warranted checkpoint travels with its commit', /When a checkpoint is warranted for a commit, write it before that commit and explicitly stage the checkpoint artifact/],
+    ['routine commits need no checkpoint', /Routine commits and phase boundaries need no checkpoint\./],
+    ['Goldfish is optional', /If Goldfish is unavailable, record the same facts in the plan, the ledger, or the run report\./],
+    ['save again only when durable task state changes', /Save another checkpoint only when durable task state changes; an unchanged resume does not create a duplicate checkpoint\./],
+    ['a checkpoint is a fast, non-blocking memory write', /A checkpoint is a fast, non-blocking memory write/],
+    ['never a stop, a gate, or a reason to ask the user', /a stop, a review gate, or a reason to ask the user anything/],
+    ['a phase boundary is not a stop', /A phase boundary is not a stop: finishing a phase never means pausing for confirmation\./],
+    ['write it and continue immediately', /immediately continue/],
+    ['checkpoint-only follow-up commits do not recurse', /checkpoint-only follow-up commit/i],
+    ['handoff: likely context loss', /\*\*Likely context loss\*\*/],
+    ['handoff: pre-review campaign setup', /\*\*Pre-review\*\*[\s\S]*immutable REVIEW CAMPAIGN setup and current counters/],
+    ['handoff: post-review campaign status', /\*\*Post-review\*\*[\s\S]*REVIEW CAMPAIGN STATUS/],
+    ['delegated parallel-lead-commit ownership', /In `parallel-lead-commit`,? workers neither checkpoint nor commit; the lead owns both\./],
+  ];
+  for (const [name, pattern] of invariants) {
+    assert.match(policy, pattern, `${CHECKPOINTS} lost rule invariant: ${name}`);
+  }
+});
 
 test('## Recovery lives once in run-recovery.md and both execution skills point at it', () => {
   const recovery = read(RECOVERY);

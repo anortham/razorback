@@ -30,28 +30,73 @@ jq() {
 }
 
 # Convert a dotted field path to a jq path: "plugins.0.version" -> .plugins[0].version
+jq_path_into() {
+  local rest="$1" result="" segment
+  while [[ -n "$rest" ]]; do
+    if [[ "$rest" == *.* ]]; then
+      segment="${rest%%.*}"
+      rest="${rest#*.}"
+    else
+      segment="$rest"
+      rest=""
+    fi
+    [[ -z "$segment" ]] && continue
+    if [[ "$segment" =~ ^[0-9]+$ ]]; then
+      result="${result:-.}[$segment]"
+    else
+      result+=".$segment"
+    fi
+  done
+  JQ_PATH="${result:-.}"
+}
+
 jq_path() {
-  echo "$1" | sed -E 's/\.([0-9]+)/[\1]/g' | sed 's/^/./' | sed 's/\.\././g'
+  jq_path_into "$1"
+  printf '%s\n' "$JQ_PATH"
 }
 
 # Read a dotted field path from a JSON file.
 # Handles both simple ("version") and nested ("plugins.0.version") paths.
 read_json_field() {
   local file="$1" field="$2"
-  jq -r "$(jq_path "$field")" "$file"
+  jq_path_into "$field"
+  jq -r "$JQ_PATH" "$file"
 }
 
 # Write a dotted field path in a JSON file, preserving formatting.
 write_json_field() {
   local file="$1" field="$2" value="$3"
   local tmp="${file}.tmp"
-  jq "$(jq_path "$field") = \"$value\"" "$file" > "$tmp" && mv "$tmp" "$file"
+  jq_path_into "$field"
+  jq --arg v "$value" "${JQ_PATH} = \$v" "$file" > "$tmp" && mv "$tmp" "$file"
+}
+
+# Cached declared files from config (parallel arrays of paths and fields).
+DECLARED_PATHS=()
+DECLARED_FIELDS=()
+DECLARED_LOADED=0
+
+load_declared_files() {
+  if [[ "$DECLARED_LOADED" -eq 1 ]]; then
+    return
+  fi
+  local path field
+  while IFS=$'\t' read -r path field; do
+    [[ -z "$path" ]] && continue
+    DECLARED_PATHS+=("$path")
+    DECLARED_FIELDS+=("$field")
+  done < <(jq -r '.files[] | "\(.path)\t\(.field)"' "$CONFIG")
+  DECLARED_LOADED=1
 }
 
 # Read the list of declared files from config.
 # Outputs lines of "path<TAB>field"
 declared_files() {
-  jq -r '.files[] | "\(.path)\t\(.field)"' "$CONFIG"
+  load_declared_files
+  local i
+  for ((i = 0; i < ${#DECLARED_PATHS[@]}; i++)); do
+    printf '%s\t%s\n' "${DECLARED_PATHS[i]}" "${DECLARED_FIELDS[i]}"
+  done
 }
 
 # Read the audit exclude patterns from config.
@@ -66,60 +111,89 @@ release_excluded_subjects() {
 
 # The agreed version across declared files, or empty when they disagree.
 agreed_version() {
-  local versions
-  versions=$(
-    while IFS=$'\t' read -r path field; do
-      local fullpath="$REPO_ROOT/$path"
-      [[ -f "$fullpath" ]] && read_json_field "$fullpath" "$field"
-    done < <(declared_files) | sort -u
-  )
-  [[ $(printf '%s\n' "$versions" | wc -l | tr -d ' ') -eq 1 ]] && printf '%s\n' "$versions"
+  load_declared_files
+  local i path field fullpath ver agreed=""
+  for ((i = 0; i < ${#DECLARED_PATHS[@]}; i++)); do
+    path="${DECLARED_PATHS[i]}"
+    field="${DECLARED_FIELDS[i]}"
+    fullpath="$REPO_ROOT/$path"
+    [[ -f "$fullpath" ]] || continue
+    ver=$(read_json_field "$fullpath" "$field")
+    if [[ -z "$agreed" ]]; then
+      agreed="$ver"
+    elif [[ "$ver" != "$agreed" ]]; then
+      return 0
+    fi
+  done
+  if [[ -n "$agreed" ]]; then
+    printf '%s\n' "$agreed"
+  fi
 }
 
 # --- commands ---
 
+CHECK_CURRENT_VERSION=""
+
 cmd_check() {
   local expected="${1:-}"
   local has_drift=0
-  local versions=()
+  local -a versions=()
+  local i path field fullpath ver
+  CHECK_CURRENT_VERSION=""
+
+  load_declared_files
 
   echo "Version check:"
   echo ""
 
-  while IFS=$'\t' read -r path field; do
-    local fullpath="$REPO_ROOT/$path"
+  for ((i = 0; i < ${#DECLARED_PATHS[@]}; i++)); do
+    path="${DECLARED_PATHS[i]}"
+    field="${DECLARED_FIELDS[i]}"
+    fullpath="$REPO_ROOT/$path"
     if [[ ! -f "$fullpath" ]]; then
       printf "  %-45s  MISSING\n" "$path ($field)"
       has_drift=1
       continue
     fi
-    local ver
     ver=$(read_json_field "$fullpath" "$field")
     printf "  %-45s  %s\n" "$path ($field)" "$ver"
     versions+=("$ver")
-  done < <(declared_files)
+  done
 
   echo ""
 
-  # Check if all versions match
-  local unique
-  unique=$(printf '%s\n' "${versions[@]}" | sort -u | wc -l | tr -d ' ')
-  if [[ "$unique" -gt 1 ]]; then
-    echo "DRIFT DETECTED — versions are not in sync:"
-    printf '%s\n' "${versions[@]}" | sort | uniq -c | sort -rn | while read -r count ver; do
-      echo "  $ver ($count files)"
+  if [[ "${#versions[@]}" -gt 0 ]]; then
+    # Check if all versions match
+    local first="${versions[0]}" all_same=1
+    for ver in "${versions[@]}"; do
+      if [[ "$ver" != "$first" ]]; then
+        all_same=0
+        break
+      fi
     done
-    has_drift=1
-  else
-    echo "All declared files are in sync at ${versions[0]}"
+
+    if [[ "$all_same" -eq 0 ]]; then
+      echo "DRIFT DETECTED — versions are not in sync:"
+      local count
+      while read -r count ver; do
+        if [[ -z "$CHECK_CURRENT_VERSION" ]]; then
+          CHECK_CURRENT_VERSION="$ver"
+        fi
+        echo "  $ver ($count files)"
+      done < <(printf '%s\n' "${versions[@]}" | sort | uniq -c | sort -rn)
+      has_drift=1
+    else
+      CHECK_CURRENT_VERSION="$first"
+      echo "All declared files are in sync at $first"
+    fi
   fi
 
   # Mutual agreement cannot catch manifests that went stale together. When an
   # expected version is supplied (release tags pass one), the agreed version is
   # compared against that external truth.
   if [[ -n "$expected" && "$has_drift" -eq 0 ]]; then
-    if [[ "${versions[0]}" != "$expected" ]]; then
-      echo "VERSION MISMATCH — declared files are at ${versions[0]}, expected $expected"
+    if [[ "$CHECK_CURRENT_VERSION" != "$expected" ]]; then
+      echo "VERSION MISMATCH — declared files are at $CHECK_CURRENT_VERSION, expected $expected"
       has_drift=1
     else
       echo "Declared version matches expected $expected"
@@ -136,14 +210,8 @@ cmd_audit() {
   cmd_check || check_status=$?
   echo ""
 
-  # Determine the current version (most common across declared files)
-  local current_version
-  current_version=$(
-    while IFS=$'\t' read -r path field; do
-      local fullpath="$REPO_ROOT/$path"
-      [[ -f "$fullpath" ]] && read_json_field "$fullpath" "$field"
-    done < <(declared_files) | sort | uniq -c | sort -rn | head -1 | awk '{print $2}'
-  )
+  # Reuse the most common version determined during cmd_check.
+  local current_version="$CHECK_CURRENT_VERSION"
 
   if [[ -z "$current_version" ]]; then
     echo "error: could not determine current version" >&2
@@ -155,6 +223,7 @@ cmd_audit() {
 
   # Build grep exclude args
   local -a exclude_args=()
+  local pattern
   while IFS= read -r pattern; do
     exclude_args+=("--exclude=$pattern" "--exclude-dir=$pattern")
   done < <(audit_excludes)
@@ -162,23 +231,17 @@ cmd_audit() {
   # Also always exclude binary files and .git
   exclude_args+=("--exclude-dir=.git" "--exclude-dir=node_modules" "--binary-files=without-match")
 
-  # Get list of declared paths for comparison
-  local -a declared_paths=()
-  while IFS=$'\t' read -r path _field; do
-    declared_paths+=("$path")
-  done < <(declared_files)
-
   # Grep for the version string
   local found_undeclared=0
+  local match
   while IFS= read -r match; do
-    local match_file
-    match_file=$(echo "$match" | cut -d: -f1)
+    local match_file="${match%%:*}"
     # Make path relative to repo root
     local rel_path="${match_file#$REPO_ROOT/}"
 
     # Check if this file is in the declared list
-    local is_declared=0
-    for dp in "${declared_paths[@]}"; do
+    local is_declared=0 dp
+    for dp in "${DECLARED_PATHS[@]}"; do
       if [[ "$rel_path" == "$dp" ]]; then
         is_declared=1
         break
@@ -211,32 +274,34 @@ cmd_bump() {
   local new_version="$1"
 
   # Validate semver-ish format
-  if ! echo "$new_version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'; then
+  if [[ ! "$new_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
     echo "error: '$new_version' doesn't look like a version (expected X.Y.Z)" >&2
     exit 1
   fi
 
+  load_declared_files
+
   echo "Bumping all declared files to $new_version..."
   echo ""
 
-  while IFS=$'\t' read -r path field; do
-    local fullpath="$REPO_ROOT/$path"
+  local i path field fullpath old_ver
+  for ((i = 0; i < ${#DECLARED_PATHS[@]}; i++)); do
+    path="${DECLARED_PATHS[i]}"
+    field="${DECLARED_FIELDS[i]}"
+    fullpath="$REPO_ROOT/$path"
     if [[ ! -f "$fullpath" ]]; then
       echo "  SKIP (missing): $path"
       continue
     fi
-    local old_ver
     old_ver=$(read_json_field "$fullpath" "$field")
     write_json_field "$fullpath" "$field" "$new_version"
     printf "  %-45s  %s -> %s\n" "$path ($field)" "$old_ver" "$new_version"
-  done < <(declared_files)
+  done
 
   local npm_lock="$REPO_ROOT/package-lock.json"
   if [[ -f "$npm_lock" ]]; then
-    write_json_field "$npm_lock" "version" "$new_version"
-    if jq -e '.packages[""]' "$npm_lock" >/dev/null; then
-      write_json_field "$npm_lock" 'packages[""].version' "$new_version"
-    fi
+    local lock_tmp="${npm_lock}.tmp"
+    jq --arg v "$new_version" '.version = $v | if .packages[""] then .packages[""].version = $v else . end' "$npm_lock" > "$lock_tmp" && mv "$lock_tmp" "$npm_lock"
   fi
 
   echo ""
@@ -256,22 +321,27 @@ git_in_repo() {
 # which says nothing about an older tag being back-filled.
 verify_tag_manifests() {
   local tag="$1" version="$2" mismatch=0
+  local i path field blob ver
+
+  load_declared_files
 
   echo "Manifest check at $tag:"
   echo ""
-  while IFS=$'\t' read -r path field; do
-    local blob ver
+  for ((i = 0; i < ${#DECLARED_PATHS[@]}; i++)); do
+    path="${DECLARED_PATHS[i]}"
+    field="${DECLARED_FIELDS[i]}"
     if ! blob=$(git -C "$REPO_ROOT" show "$tag:$path" 2>/dev/null); then
       printf "  %-45s  MISSING\n" "$path ($field)"
       mismatch=1
       continue
     fi
-    ver=$(printf '%s' "$blob" | jq -r "$(jq_path "$field")")
+    jq_path_into "$field"
+    ver=$(printf '%s' "$blob" | jq -r "$JQ_PATH")
     printf "  %-45s  %s\n" "$path ($field)" "$ver"
     if [[ "$ver" != "$version" ]]; then
       mismatch=1
     fi
-  done < <(declared_files)
+  done
 
   echo ""
   return $mismatch
@@ -317,22 +387,31 @@ release_bullets() {
     range="$tag"
   fi
 
-  local filter_re
-  filter_re=$(release_excluded_subjects | paste -sd '|' -)
+  local filter_re="" pattern
+  while IFS= read -r pattern; do
+    [[ -z "$pattern" ]] && continue
+    if [[ -n "$filter_re" ]]; then
+      filter_re+="|$pattern"
+    else
+      filter_re="$pattern"
+    fi
+  done < <(release_excluded_subjects)
 
-  git -C "$REPO_ROOT" log --no-merges --reverse --pretty=format:'%s' "$range" | while IFS= read -r subject; do
+  local subject
+  while IFS= read -r subject || [[ -n "$subject" ]]; do
+    [[ -z "$subject" ]] && continue
     if [[ "$subject" == "release: $version"* ]]; then
       continue
     fi
-    if [[ -n "$filter_re" ]] && echo "$subject" | grep -qE "$filter_re"; then
+    if [[ -n "$filter_re" && "$subject" =~ $filter_re ]]; then
       continue
     fi
     echo "- $subject"
-  done
+  done < <(git -C "$REPO_ROOT" log --no-merges --reverse --pretty=format:'%s' "$range")
 }
 
 release_notes() {
-  local tag="$1" version="$2"
+  local tag="$1" version="$2" subject="${3:-}"
   local prose bullets
   prose=$(release_prose "$tag")
   bullets=$(release_bullets "$tag" "$version")
@@ -344,9 +423,20 @@ release_notes() {
   elif [[ -n "$bullets" ]]; then
     printf '%s\n' "$bullets"
   else
-    printf '%s\n' "- $(git -C "$REPO_ROOT" log -1 --pretty=format:'%s' "$tag^{commit}")"
+    if [[ -z "$subject" ]]; then
+      subject=$(git -C "$REPO_ROOT" log -1 --pretty=format:'%s' "$tag^{commit}")
+    fi
+    printf '%s\n' "- $subject"
   fi
 }
+
+TEMP_NOTES_FILE=""
+cleanup_temp_notes() {
+  if [[ -n "$TEMP_NOTES_FILE" ]]; then
+    rm -f "$TEMP_NOTES_FILE"
+  fi
+}
+trap cleanup_temp_notes EXIT
 
 cmd_release() {
   local version="" notes_override="" dry_run=0
@@ -410,8 +500,9 @@ cmd_release() {
     fi
     notes_file="$notes_override"
   else
-    notes_file=$(mktemp "${TMPDIR:-/tmp}/razorback-release-XXXXXX.md")
-    release_notes "$tag" "$version" > "$notes_file"
+    TEMP_NOTES_FILE=$(mktemp "${TMPDIR:-/tmp}/razorback-release-XXXXXX.md")
+    notes_file="$TEMP_NOTES_FILE"
+    release_notes "$tag" "$version" "$subject" > "$notes_file"
   fi
 
   if [[ "$dry_run" -eq 1 ]]; then
@@ -425,7 +516,6 @@ cmd_release() {
     echo "--- end notes ---"
     echo ""
     echo "Publish-only checks skipped: clean tree, gh auth, pushed tag, existing release."
-    [[ -z "$notes_override" ]] && rm -f "$notes_file"
     return 0
   fi
 
@@ -467,8 +557,6 @@ cmd_release() {
   echo "Publishing $tag as \"$title\"..."
   (cd "$REPO_ROOT" && gh release create "$tag" --verify-tag --title "$title" \
     --notes-file "$notes_file" "$latest_flag")
-
-  [[ -z "$notes_override" ]] && rm -f "$notes_file"
 }
 
 # --- main ---

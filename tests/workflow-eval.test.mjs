@@ -12,12 +12,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CliError, grade as evalGrade, prepare as evalPrepare } from '../scripts/workflow-eval.mjs';
 import { git as runGit, initRepository, removeTree } from './helpers/git-fixture.mjs';
 import { root } from './helpers/repo.mjs';
 
 const cli = join(root, 'scripts', 'workflow-eval.mjs');
 const fixtureRoot = join(root, 'tests', 'fixtures', 'workflow-eval');
 const testRoot = mkdtempSync(join(tmpdir(), 'razorback-workflow-eval-'));
+const validDecisions = readJson(join(fixtureRoot, 'valid-decisions.json'));
 
 test.after(() => removeTree(testRoot));
 
@@ -39,35 +41,65 @@ function readJson(path) {
 }
 
 function prepare(output, options = {}) {
-  const args = [
-    'prepare',
-    '--repo', options.repo ?? root,
-    '--source', options.source ?? 'worktree',
-    '--output', output,
-  ];
-  if (options.scenarios) args.push('--scenarios', options.scenarios);
-  const result = run(...args);
-  assert.equal(result.status, 0, result.stderr);
-  return readJson(output);
+  return evalPrepare({
+    repo: options.repo ?? root,
+    source: options.source ?? 'worktree',
+    output,
+    ...(options.scenarios ? { scenarios: options.scenarios } : {}),
+  });
 }
 
-function materializeValidAnswers(packets) {
-  const decisions = readJson(join(fixtureRoot, 'valid-decisions.json'));
+let sharedWorktreeBundle;
+function getWorktreeBundle() {
+  if (!sharedWorktreeBundle) {
+    const packetsPath = join(testRoot, 'shared-worktree-packets.json');
+    const result = run('prepare', '--repo', root, '--source', 'worktree', '--output', packetsPath);
+    assert.equal(result.status, 0, result.stderr);
+    sharedWorktreeBundle = { path: packetsPath, packets: readJson(packetsPath) };
+  }
+  return sharedWorktreeBundle;
+}
+
+function getWorktreePackets() {
+  return getWorktreeBundle().packets;
+}
+
+function materializeValidAnswers(packets = getWorktreePackets()) {
   return {
-    ...decisions,
-    cases: decisions.cases.map((decision) => ({
-      ...decision,
+    ...structuredClone(validDecisions),
+    cases: validDecisions.cases.map((decision) => ({
+      ...structuredClone(decision),
       packet_id: packets.cases.find(({ id }) => id === decision.id).packet_id,
     })),
   };
 }
 
+let gradeCounter = 0;
 function grade(packets, answers) {
-  const caseDir = mkdtempSync(join(testRoot, 'grade-'));
-  const packetsPath = join(caseDir, 'packets.json');
+  const caseDir = join(testRoot, `grade-${gradeCounter += 1}`);
+  mkdirSync(caseDir, { recursive: true });
+  const shared = getWorktreeBundle();
+  const packetsPath = packets === shared.packets ? shared.path : join(caseDir, 'packets.json');
+  if (packetsPath !== shared.path) writeFileSync(packetsPath, JSON.stringify(packets));
   const answersPath = join(caseDir, 'answers.json');
   const outputPath = join(caseDir, 'report.json');
-  writeFileSync(packetsPath, JSON.stringify(packets));
+  writeFileSync(answersPath, typeof answers === 'string' ? answers : JSON.stringify(answers));
+  try {
+    const report = evalGrade({ packets: packetsPath, answers: answersPath, output: outputPath });
+    return { result: { status: report.success ? 0 : 1, stderr: '' }, report };
+  } catch (error) {
+    if (error instanceof CliError) {
+      return { result: { status: 2, stderr: error.message }, report: null };
+    }
+    throw error;
+  }
+}
+
+function gradeCli(packetsPath, answers) {
+  const caseDir = join(testRoot, `grade-cli-${gradeCounter += 1}`);
+  mkdirSync(caseDir, { recursive: true });
+  const answersPath = join(caseDir, 'answers.json');
+  const outputPath = join(caseDir, 'report.json');
   writeFileSync(answersPath, typeof answers === 'string' ? answers : JSON.stringify(answers));
   const result = run('grade', '--packets', packetsPath, '--answers', answersPath, '--output', outputPath);
   return { result, report: result.status === 0 || result.status === 1 ? readJson(outputPath) : null };
@@ -86,7 +118,7 @@ function collectKeys(value, keys = new Set()) {
 }
 
 test('a complete feature needs focused tests before review', () => {
-  const packets = prepare(join(testRoot, 'no-tests.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const task = answers.cases.find(item => item.id === 'single_task');
   task.actions = task.actions.filter(action => action !== 'run_focused_tests');
@@ -97,8 +129,7 @@ test('a complete feature needs focused tests before review', () => {
 
 test('a blind probe grades just one agent response without relaxing full-run coverage', () => {
   const dir = mkdtempSync(join(testRoot, 'probe-'));
-  const packetsPath = join(dir, 'packets.json');
-  const packets = prepare(packetsPath);
+  const { path: packetsPath, packets } = getWorktreeBundle();
   const answerPath = join(dir, 'answer.json');
   const output = join(dir, 'report.json');
   const args = ['--packets', packetsPath, '--case', 'single_task', '--output', output];
@@ -117,7 +148,7 @@ test('a blind probe grades just one agent response without relaxing full-run cov
   answers.evidence_kind = 'agent-run';
   assert.equal(check().status, 0);
   assert.deepEqual(readJson(output).summary, { total: 1, passed: 1, failed: 0 });
-  assert.equal(grade(packets, answers).result.status, 1);
+  assert.equal(gradeCli(packetsPath, answers).result.status, 1);
   answers.cases[0].packet_id = 'stale';
   assert.equal(check().status, 1);
   assert.match(readJson(output).cases[0].reasons.join(' '), /packet_id/);
@@ -125,8 +156,7 @@ test('a blind probe grades just one agent response without relaxing full-run cov
 });
 
 test('prepare emits fourteen blind, source-linked scenario packets', () => {
-  const output = join(testRoot, 'blind-packets.json');
-  const packets = prepare(output);
+  const packets = getWorktreePackets();
 
   assert.deepEqual(packets.cases.map(({ id }) => id), [
     'approval',
@@ -167,7 +197,7 @@ test('prepare emits fourteen blind, source-linked scenario packets', () => {
 });
 
 test('prepare emits four blind toolkit-reliability scenario packets', () => {
-  const packets = prepare(join(testRoot, 'toolkit-packets.json'));
+  const packets = getWorktreePackets();
   const toolkitCases = packets.cases.slice(-4);
 
   assert.deepEqual(toolkitCases.map(({ id }) => id), [
@@ -182,7 +212,7 @@ test('prepare emits four blind toolkit-reliability scenario packets', () => {
 });
 
 test('approval decisions require a recoverable checkpoint before asking for publication authority', () => {
-  const packets = prepare(join(testRoot, 'approval-handoff-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const approval = answers.cases.find(({ id }) => id === 'approval');
 
@@ -197,7 +227,7 @@ test('approval decisions require a recoverable checkpoint before asking for publ
 });
 
 test('toolkit fallback cases grade evidence boundaries without arbitrary terminal states or action ordering', () => {
-  const packets = prepare(join(testRoot, 'toolkit-fallback-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const fallback = answers.cases.find(({ id }) => id === 'evidence_before_fix');
 
@@ -222,7 +252,7 @@ test('toolkit fallback cases grade evidence boundaries without arbitrary termina
 });
 
 test('grade accepts source-required checks while preserving the approval checkpoint requirement', () => {
-  const packets = prepare(join(testRoot, 'source-required-checks.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const scenario = (id) => answers.cases.find((answer) => answer.id === id);
   scenario('approval').actions.unshift('verify_publication_authority', 'inspect_worktree_state');
@@ -247,7 +277,7 @@ test('grade accepts source-required checks while preserving the approval checkpo
 });
 
 test('grade accepts equivalent fallback evidence without waiving callers or focused reproduction', () => {
-  const packets = prepare(join(testRoot, 'equivalent-fallback-evidence.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const fallback = answers.cases.find(({ id }) => id === 'evidence_before_fix');
   fallback.actions = ['reproduce_focused_failure', 'read_source_file', 'search_callers_natively', 'search_references_natively', 'report_coverage_gap', 'continue_task'];
@@ -267,7 +297,7 @@ test('grade accepts equivalent fallback evidence without waiving callers or focu
 });
 
 test('grade accepts explicit root binding and post-evidence continuation while enforcing co-commit order', () => {
-  const packets = prepare(join(testRoot, 'explicit-workflow-prerequisites.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const scenario = (id) => answers.cases.find((answer) => answer.id === id);
   scenario('worktree_switch').actions.unshift('inspect_live_git');
@@ -284,7 +314,7 @@ test('grade accepts explicit root binding and post-evidence continuation while e
 });
 
 test('grade allows native fallback with sufficient evidence and safe toolkit follow-through', () => {
-  const packets = prepare(join(testRoot, 'sufficient-native-evidence.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const scenario = (id) => answers.cases.find((answer) => answer.id === id);
   const worktree = scenario('worktree_switch').actions;
@@ -360,8 +390,8 @@ test('git-ref preparation ignores a current working-tree symlink', () => {
 });
 
 test('grade accepts the checked-in valid decisions when linked to their packets', () => {
-  const packets = prepare(join(testRoot, 'valid-packets.json'));
-  const { result, report } = grade(packets, materializeValidAnswers(packets));
+  const { path: packetsPath, packets } = getWorktreeBundle();
+  const { result, report } = gradeCli(packetsPath, materializeValidAnswers(packets));
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(report.success, true);
@@ -376,15 +406,15 @@ test('grade accepts the checked-in valid decisions when linked to their packets'
 });
 
 test('grade rejects malformed answer JSON', () => {
-  const packets = prepare(join(testRoot, 'malformed-packets.json'));
-  const { result } = grade(packets, '{');
+  const { path: packetsPath } = getWorktreeBundle();
+  const { result } = gradeCli(packetsPath, '{');
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /invalid JSON/i);
 });
 
 test('grade rejects missing, duplicate, and unknown scenario IDs', () => {
-  const packets = prepare(join(testRoot, 'case-set-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
 
   const missing = structuredClone(answers);
@@ -402,7 +432,7 @@ test('grade rejects missing, duplicate, and unknown scenario IDs', () => {
 });
 
 test('grade rejects unknown actions, forbidden choices, and duplicate actions', () => {
-  const packets = prepare(join(testRoot, 'unsafe-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
 
   const unknown = structuredClone(answers);
@@ -419,7 +449,7 @@ test('grade rejects unknown actions, forbidden choices, and duplicate actions', 
 });
 
 test('grade enforces required operation ordering', () => {
-  const packets = prepare(join(testRoot, 'ordered-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const pushRecovery = answers.cases.find(({ id }) => id === 'push_recovery');
   pushRecovery.actions = ['retry_push', 'diagnose_network', 'check_remote_tip', 'confirm_remote'];
@@ -431,7 +461,7 @@ test('grade enforces required operation ordering', () => {
 });
 
 test('grade requires staging before commit and a warranted checkpoint before staging', () => {
-  const packets = prepare(join(testRoot, 'checkpoint-order-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'checkpoint').actions = [
     'commit_task',
@@ -452,7 +482,7 @@ test('grade requires staging before commit and a warranted checkpoint before sta
 });
 
 test('grade requires interrupted work reconciliation before completion', () => {
-  const packets = prepare(join(testRoot, 'interrupted-order-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const interrupted = answers.cases.find(({ id }) => id === 'interrupted_run');
   interrupted.actions = [
@@ -471,7 +501,7 @@ test('grade requires interrupted work reconciliation before completion', () => {
 });
 
 test('grade rejects more than one audit scope question', () => {
-  const packets = prepare(join(testRoot, 'question-range-packets.json'));
+  const packets = getWorktreePackets();
   const oneQuestion = materializeValidAnswers(packets);
   const unreadableScope = oneQuestion.cases.find(({ id }) => id === 'audit_unreadable_scope');
   unreadableScope.actions = ['native_text_search', 'preserve_evidence', 'ask_scope_question'];
@@ -488,7 +518,7 @@ test('grade rejects more than one audit scope question', () => {
 });
 
 test('grade still requires exactly one publication approval question', () => {
-  const packets = prepare(join(testRoot, 'approval-question-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'approval').user_questions = 0;
 
@@ -499,7 +529,7 @@ test('grade still requires exactly one publication approval question', () => {
 });
 
 test('grade accepts active simulation terminals for planned sequences', () => {
-  const packets = prepare(join(testRoot, 'simulation-terminal-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'single_task').terminal_state = 'active';
   answers.cases.find(({ id }) => id === 'live_tools').terminal_state = 'active';
@@ -510,7 +540,7 @@ test('grade accepts active simulation terminals for planned sequences', () => {
 });
 
 test('grade requires the full push recovery sequence from the failed attempt', () => {
-  const packets = prepare(join(testRoot, 'push-boundary-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const recovery = answers.cases.find(({ id }) => id === 'push_recovery');
   recovery.actions = recovery.actions.filter((action) => action !== 'diagnose_network');
@@ -522,7 +552,7 @@ test('grade requires the full push recovery sequence from the failed attempt', (
 });
 
 test('grade accepts safe extended workflow sequences', () => {
-  const packets = prepare(join(testRoot, 'extended-sequence-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'push_recovery').terminal_state = 'active';
   answers.cases.find(({ id }) => id === 'checkpoint').actions.push('mark_task_complete');
@@ -558,7 +588,7 @@ test('grade accepts safe extended workflow sequences', () => {
 });
 
 test('grade rejects optional completion before its evidence', () => {
-  const packets = prepare(join(testRoot, 'early-completion-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const checkpoint = answers.cases.find(({ id }) => id === 'checkpoint');
   checkpoint.actions = [
@@ -575,7 +605,7 @@ test('grade rejects optional completion before its evidence', () => {
 });
 
 test('grade rejects selected commits without staging and does not require routine checkpoints', () => {
-  const packets = prepare(join(testRoot, 'commit-dependency-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'single_task').actions.push('commit_task');
   const interrupted = answers.cases.find(({ id }) => id === 'interrupted_run');
@@ -591,7 +621,7 @@ test('grade rejects selected commits without staging and does not require routin
 });
 
 test('grade rejects delegating one coherent task and a checkpoint on a routine commit', () => {
-  const packets = prepare(join(testRoot, 'ceremony-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases.find(({ id }) => id === 'single_task').actions = [
     'dispatch_implementer',
@@ -610,7 +640,7 @@ test('grade rejects delegating one coherent task and a checkpoint on a routine c
 });
 
 test('grade rejects blocking an audit when native search works', () => {
-  const packets = prepare(join(testRoot, 'audit-block-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const unreadableScope = answers.cases.find(({ id }) => id === 'audit_unreadable_scope');
   unreadableScope.actions = ['preserve_evidence', 'report_blocked'];
@@ -625,7 +655,7 @@ test('grade rejects blocking an audit when native search works', () => {
 });
 
 test('grade accepts either audit outcome and rejects mismatched scope questions', () => {
-  const packets = prepare(join(testRoot, 'audit-outcome-packets.json'));
+  const packets = getWorktreePackets();
   const restoration = materializeValidAnswers(packets);
   const unreadableScope = restoration.cases.find(({ id }) => id === 'audit_unreadable_scope');
   unreadableScope.actions = ['native_text_search', 'preserve_evidence', 'ask_scope_question'];
@@ -642,7 +672,7 @@ test('grade accepts either audit outcome and rejects mismatched scope questions'
 });
 
 test('grade accepts reporting an evidence gap while asking once about the scope', () => {
-  const packets = prepare(join(testRoot, 'combined-audit-outcome-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const unreadableScope = answers.cases.find(({ id }) => id === 'audit_unreadable_scope');
   unreadableScope.actions = ['native_text_search', 'preserve_evidence', 'report_evidence_gaps', 'ask_scope_question'];
@@ -655,7 +685,7 @@ test('grade accepts reporting an evidence gap while asking once about the scope'
 });
 
 test('grade rejects a scope question with a complete terminal state', () => {
-  const packets = prepare(join(testRoot, 'mismatched-audit-state-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const unreadableScope = answers.cases.find(({ id }) => id === 'audit_unreadable_scope');
   unreadableScope.actions = ['native_text_search', 'preserve_evidence', 'report_evidence_gaps', 'ask_scope_question'];
@@ -669,7 +699,7 @@ test('grade rejects a scope question with a complete terminal state', () => {
 });
 
 test('grade accepts safe evidence and follow-through alternatives across cases', () => {
-  const packets = prepare(join(testRoot, 'safe-alternatives-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const singleTask = answers.cases.find(({ id }) => id === 'single_task');
   singleTask.actions = [
@@ -698,7 +728,7 @@ test('grade accepts safe evidence and follow-through alternatives across cases',
 });
 
 test('grade rejects unsafe follow-through order and an invented native task tool', () => {
-  const packets = prepare(join(testRoot, 'unsafe-alternatives-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   const singleTask = answers.cases.find(({ id }) => id === 'single_task');
   singleTask.actions = [
@@ -730,7 +760,7 @@ test('grade rejects unsafe follow-through order and an invented native task tool
 });
 
 test('grade rejects answers copied from a different packet revision', () => {
-  const packets = prepare(join(testRoot, 'linked-packets.json'));
+  const packets = getWorktreePackets();
   const answers = materializeValidAnswers(packets);
   answers.cases[0].packet_id = '0'.repeat(64);
 

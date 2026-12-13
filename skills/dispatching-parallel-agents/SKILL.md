@@ -1,6 +1,6 @@
 ---
 name: dispatching-parallel-agents
-description: Runs independent problems in parallel with one self-contained subagent each, then reviews and integrates the results. Use when facing 2+ independent tasks outside a written plan (separate test failures, parallel research, unrelated subsystems) that share no state and have no order between them. Not for tasks from an approved plan (razorback:subagent-driven-development).
+description: Dispatches independent problems in parallel with one subagent each and integrates results. Use for 2+ unrelated, stateless tasks outside a written plan (separate failures, research, subsystems). Not for approved plan tasks (razorback:subagent-driven-development).
 ---
 
 # Dispatching Parallel Agents

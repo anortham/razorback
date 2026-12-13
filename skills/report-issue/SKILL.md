@@ -1,6 +1,6 @@
 ---
 name: report-issue
-description: Files a GitHub issue against razorback with an environment bundle (razorback version, harness, model, OS, optional tools) after the user approves the exact text. Use when the user runs /report-issue, says a razorback skill or hook misbehaved, or asks to file a bug or feature request against razorback.
+description: Files a user-approved GitHub issue against razorback with a redacted environment bundle. Use when running /report-issue, reporting a misbehaving razorback skill or hook, or requesting a razorback feature.
 ---
 
 # Report a razorback Issue

@@ -1,11 +1,11 @@
 ---
 name: fixing-small-issues
-description: Fixes a small, local defect on the current checkout after an objective size check, and verifies only the affected scope, with no worktree and no baseline suite. Runs a list of such items as one batch on one branch with one branch gate and one PR. Use when a reported defect or requested tweak looks small and local (a button not disabled, a double-submit, an off-by-one, a wrong label, CSS/styling adjustments, copy changes, config value fixes), before invoking brainstorming, systematic-debugging, or test-driven-development, creating a worktree, or running any test suite.
+description: Fixes small, local defects on the current checkout (or batches a list on one branch/PR) with affected-scope checks only. Use for minor tweaks (off-by-one, label, CSS, copy, config) before brainstorming, debugging, worktrees, or test suites.
 ---
 
 # Fixing Small Issues
 
-Triage-first path for small, local, reversible changes: locate, measure against objective criteria, fix in place, verify the affected scope. No worktree, no baseline suite run, no design doc, no implementer dispatch. A list of such items is one batch (see Batch mode): one branch, one branch gate, one PR.
+Triage-first path for small, local, reversible changes: locate, measure against objective criteria, fix in place, verify affected scope. No worktree, baseline suite, design doc, or worker dispatch. Lists of such items run as one batch (Batch mode): one branch, one gate, one PR.
 
 **Announce at start:** "I'm using the fixing-small-issues skill to triage this."
 
@@ -15,19 +15,19 @@ Triage-first path for small, local, reversible changes: locate, measure against 
 NO INFRASTRUCTURE BEFORE INVESTIGATION
 ```
 
-No worktree, no project setup, no baseline or full-suite run until the change target is located and the tier is chosen. Running a 6-minute suite before opening the implicated file is the failure this skill exists to prevent.
+No worktree, setup, or baseline/full-suite run until the target is located and the tier is chosen.
 
-**Not for:** new features or components; public APIs, schemas, dependencies, or security behavior; anything investigation shows is bigger than the criteria. When in doubt, run Step 1 — the criteria decide.
+**Not for:** new features/components; public APIs, schemas, dependencies, or security behavior; anything exceeding the criteria. When unsure, run Step 1.
 
 ## Step 1: Investigate (no infrastructure)
 
-- Locate the target: a search for the symptom or error text, then a file read. If the target might be shared, search for its callers.
-- Defects: reproduce the symptom and name the root cause with evidence before any fix. Load razorback:systematic-debugging only when the cause is still unclear after that first look.
-- Tweaks: confirm the exact target (selector, constant, string) in current source.
+- Locate target via search + file read; check callers if possibly shared.
+- Defects: reproduce and name root cause with evidence before fixing (`razorback:systematic-debugging` only if still unclear).
+- Tweaks: confirm exact selector, constant, or string in current source.
 
 ## Step 2: Triage (measure, don't vibe)
 
-The quick-fix tier applies only when ALL criteria hold. Project instructions may tune the numbers; the criteria are not optional.
+Quick-fix applies only when ALL criteria hold (project instructions may tune numbers):
 
 | Criterion | Threshold |
 |-----------|-----------|
@@ -35,49 +35,48 @@ The quick-fix tier applies only when ALL criteria hold. Project instructions may
 | Files | ≤ 2 source files (tests excluded) |
 | Lines | ~20 changed lines (tests excluded) |
 | Contracts | No public API, schema, persisted-data, config-contract, security-behavior, or dependency changes |
-| Structure | No new modules or components (a new test file is fine) |
+| Structure | No new modules or components (new test file is fine) |
 | Reversibility | A single `git revert` cleanly undoes it |
 
-**Any criterion fails or cannot be measured → exit this skill.** Name the failed criterion and route to razorback:brainstorming triage, which picks the process from uncertainty and consequence. An unknown is a failure, not a pass.
+**Any criterion fails/unmeasurable → exit.** Name it and route to `razorback:brainstorming` triage. An unknown is a failure, not a pass.
 
-**All pass →** announce: "Quick-fix tier: <summary> (N files, ~M lines)." No user consent is needed to proceed — the tier is pre-authorized policy, and using-git-worktrees is never invoked on this tier.
+**All pass →** announce: "Quick-fix tier: <summary> (N files, ~M lines)." No user consent is needed to proceed — pre-authorized policy; `using-git-worktrees` is never invoked.
 
 ## Step 3: Fix in place
 
-- Work on the current checkout. Protected branch → plain feature branch, never a worktree.
-- TDD applies when suitable automation can test the behavior: add a failing regression test first, watch it fail for the expected reason, then make the minimal fix. Load razorback:test-driven-development only when the test shape is unclear. A missing test is not an exception. Only when there is no suitable automated test surface because automation is unsuitable for the behavior, not merely absent from the current test suite, may you use a manual check; record why automation is unsuitable and a concrete observable before-and-after result. Stricter project instructions can prohibit this exception, and it does not waive tests for other behavior in the same change.
-- One fix at a time. No while-I'm-here improvements.
-- If the fix cuts a real corner with a known ceiling, mark it: `# razorback: <ceiling>, <upgrade trigger>` (`//` in C-family languages), e.g. `# razorback: global lock, per-account locks if throughput matters`. razorback:harvesting-debt collects markers into a ledger later; an unmarked shortcut rots.
+- Edit on current checkout (protected branch → plain feature branch, never a worktree).
+- TDD applies when suitable automation can test the behavior: write a failing regression test first, watch it fail for the expected reason, then make the minimal fix (`razorback:test-driven-development` only if test shape is unclear). A missing test is not an exception. Only when there is no suitable automated test surface (unsuitable, not merely absent from the current test suite) may you use a manual check — record why automation is unsuitable and an observable before-and-after result. Stricter project instructions can prohibit this exception, and it does not waive tests for other behavior in the change.
+- One fix at a time; no drive-by edits.
+- If the fix cuts a real corner with a known ceiling, mark it `# razorback: <ceiling>, <upgrade trigger>` (`//` in C-family). `razorback:harvesting-debt` collects markers later.
 
 ## Step 4: Verify the affected scope only
 
-- Identify affected callers and tests with native search and file reads, and reconfirm the symptom is gone. A failing test iterates on its own id until it passes; the impacted set runs once after. Claim the fix only with that fresh output (razorback:verification-before-completion).
+- Find affected callers/tests natively; confirm symptom is gone. A failing test iterates on its own id until it passes; the impacted set runs once after. Claim fixed only with fresh output (`razorback:verification-before-completion`).
 - The full suite never runs per fix. It runs once, at the branch gate.
-- Commit with a clear message. The PR belongs to the branch, not to the item: with more items queued, go to the next item (Batch mode). When the branch is done, run the branch gate once. Push and open one PR with a plain body (items done, items left out and why, gate result) when the request or project instructions already granted push and PR; otherwise ask once, after the gate.
-- In the closing summary, list any `# razorback:` markers left (`<file>:<line>` + ceiling), or say "no markers left."
+- Commit clearly. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized, otherwise ask once, after the gate.
+- List any `# razorback:` markers left (`<file>:<line>` + ceiling) or say "no markers left."
 
 ## Batch mode: a list of small items
 
-A list of small, independent items (a backlog, a review's nits, a to-do list) is one batch: not N separate quick fixes with N PRs, and not a plan. Announce: "Batch mode: <N> items on branch <name>."
+A list of small, independent items is one batch — not N PRs and not a plan. Announce: "Batch mode: <N> items on branch <name>."
 
-- One branch for the whole batch. Protected branch → one plain feature branch, never one branch per item.
-- Triage each item against the Step 2 criteria when you reach it. Fix it (Step 3), verify its affected scope (Step 4), commit it, move on. A harness task list tracks the items.
-- Measure the criteria and the escalation triggers per item, never against the sum of the branch. Eleven two-file fixes are eleven quick fixes, not a 22-file change.
-- An item that fails a criterion or fires a trigger leaves the batch: note it, finish the other items, then route the leftover through razorback:brainstorming triage. One hard item never promotes the whole list to a plan.
-- The full suite and any slow suite run once, after the last item, as the branch gate. Then one PR for the batch, under the push rule in Step 4. Never a gate or a PR per item.
-- No plan file, no worker, no ledger, no task report, no morning report. A plan file needs a handoff, a multi-session effort, or a coordination need (razorback:writing-plans), never an item count.
-- Independent items may run in parallel subagents with disjoint files (razorback:dispatching-parallel-agents). The lead reviews each diff, then one gate and one PR.
+- One branch for the whole batch (protected → one plain feature branch).
+- Triage each item per Step 2 as reached; fix, verify affected scope, commit, move on (track with harness task list).
+- Measure criteria/triggers per item, never against the sum of the branch.
+- Failed/triggered items leave the batch: note them, finish the rest, then route leftovers to `razorback:brainstorming` triage. One hard item never promotes the whole list to a plan.
+- Full/slow suites run once after the last item as the branch gate, then one PR (Step 4 push rule). Never a gate or a PR per item.
+- No plan file, worker, ledger, task report, or morning report (`razorback:writing-plans` is for handoff/multi-session/coordination, never item count).
+- Disjoint items may use `razorback:dispatching-parallel-agents`; lead reviews each diff, then one gate and one PR.
 
 ## Escalation triggers
 
 Checked continuously while fixing:
-
-- The change needs a **3rd source file** or **~2× the line budget**
-- The root cause lands in **shared or public code** (API, schema, shared state, security boundary) — check callers and impact with a search
+- Needs a **3rd source file** or **~2× line budget**
+- Root cause in **shared or public code** (API, schema, shared state, security boundary) — check callers
 - A **second fix attempt fails**
-- The fix needs a **dependency change or a new module**
+- Needs a **dependency change or new module**
 
-On any trigger: STOP, commit WIP, promote to razorback:brainstorming or razorback:writing-plans with the evidence. Escalation is a tier change, not a failure.
+On any trigger: STOP, commit WIP, promote to `razorback:brainstorming` or `razorback:writing-plans` with evidence. Escalation is a tier change, not a failure.
 
 ## Rationalization Table — Both Directions
 
@@ -99,23 +98,15 @@ Downscaling abuse and ceremony reflex are both violations.
 
 ## Red Flags — STOP
 
-- Creating a worktree for a change you haven't located yet
 - Running any test suite before opening the implicated code
-- Writing a design doc for a measured quick-fix change
 - Dispatching an implementer subagent for a ≤ 20-line fix
-- Proceeding while a criterion is unmeasured
-- Continuing past an escalation trigger
 - Opening a PR, or running the full suite, after each item of a batch
-- Writing a plan file for a list of items that each pass the criteria
 
 ## It's working if
 
-- The tier was announced with its measurements before any fix landed.
-- The affected scope ran and the symptom is gone; the full suite never ran in the inner loop.
-- Every deliberate corner carries a `# razorback:` marker, and the closing summary lists them or says none.
-- Escalation triggers were honored the moment they fired.
-- A list of items shipped on one branch with one branch gate and one PR.
+- Tier announced with measurements first; affected scope ran and full suite stayed out of the inner loop.
+- Corners carry `# razorback:` markers and closing summary reports them; triggers fired immediately; batches shipped on one branch with one gate and one PR.
 
 ## Integration
 
-**Entered from:** the user directly, razorback:brainstorming triage, or razorback:systematic-debugging Phase 4. **Exits to:** the standard flow on any trigger or failed criterion. **Never calls:** razorback:using-git-worktrees. Project instructions supply threshold tuning and affected-scope verification commands.
+**Entered from:** user, `razorback:brainstorming` triage, or `razorback:systematic-debugging` Phase 4. **Exits to:** standard flow on trigger/failed criterion. **Never calls:** razorback:using-git-worktrees. Project instructions supply threshold tuning and affected-scope commands.

@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { removeTree } from './helpers/git-fixture.mjs';
 import { read, root } from './helpers/repo.mjs';
 
 const checker = path.join(root, 'scripts', 'check-rule-copies.mjs');
@@ -25,8 +26,9 @@ function runChecker(targetRoot) {
 
 // Build a throwaway copy of just the files the checker reads, so a fixture can
 // drift one of them without touching the real repo.
-function makeFixture() {
+function makeFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'razorback-rule-copies-'));
+  t.after(() => removeTree(dir));
   for (const rel of [CANONICAL, SKILL, SUBAGENT, ...COPIES]) {
     const dest = path.join(dir, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -51,8 +53,8 @@ test('canonical carries no Skill-tool or razorback: skill references', () => {
   assert.equal(/\bSkill tool\b/i.test(canonical), false, 'canonical references the Skill tool');
 });
 
-test('checker fails when a host copy drifts from the canonical body', () => {
-  const dir = makeFixture();
+test('checker fails when a host copy drifts from the canonical body', (t) => {
+  const dir = makeFixture(t);
   edit(dir, '.clinerules/razorback.md', (text) => `${text}\nDrifted line.\n`);
 
   const result = runChecker(dir);
@@ -60,8 +62,8 @@ test('checker fails when a host copy drifts from the canonical body', () => {
   assert.match(result.stderr, /\.clinerules\/razorback\.md/);
 });
 
-test('checker fails when the copilot host copy drifts from the canonical body', () => {
-  const dir = makeFixture();
+test('checker fails when the copilot host copy drifts from the canonical body', (t) => {
+  const dir = makeFixture(t);
   edit(dir, '.github/copilot-instructions.md', (text) => `${text}\nDrifted line.\n`);
 
   const result = runChecker(dir);
@@ -69,8 +71,8 @@ test('checker fails when the copilot host copy drifts from the canonical body', 
   assert.match(result.stderr, /\.github\/copilot-instructions\.md/);
 });
 
-test('checker fails when a rule invariant is missing from SKILL.md', () => {
-  const dir = makeFixture();
+test('checker fails when a rule invariant is missing from SKILL.md', (t) => {
+  const dir = makeFixture(t);
   edit(dir, SKILL, (text) => text.replace('Read the code a change touches before you edit it', 'Look at a symbol first'));
 
   const result = runChecker(dir);
@@ -78,8 +80,8 @@ test('checker fails when a rule invariant is missing from SKILL.md', () => {
   assert.match(result.stderr, /invariant/i);
 });
 
-test('checker fails when a rule invariant is missing from the canonical', () => {
-  const dir = makeFixture();
+test('checker fails when a rule invariant is missing from the canonical', (t) => {
+  const dir = makeFixture(t);
   edit(dir, CANONICAL, (text) => text.replace('Do not infer or invent API shapes', 'Guess the API shape'));
 
   const result = runChecker(dir);
@@ -90,8 +92,8 @@ test('checker fails when a rule invariant is missing from the canonical', () => 
 // subagent-rules.md restates the same exploration rules for dispatched subagents. It is not
 // byte-comparable to the canonical (different framing, extra worktree-state clause), so it
 // is held to the invariant layer only — a reworded rule there must still trip the checker.
-test('checker fails when a rule invariant is missing from subagent-rules.md', () => {
-  const dir = makeFixture();
+test('checker fails when a rule invariant is missing from subagent-rules.md', (t) => {
+  const dir = makeFixture(t);
   edit(dir, SUBAGENT, (text) =>
     text.replace("Find a symbol's callers before changing it", 'Look around a bit first')
   );

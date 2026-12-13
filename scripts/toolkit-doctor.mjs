@@ -43,56 +43,6 @@ function parseArguments(argv) {
   return options;
 }
 
-function canonicalDirectory(input, label) {
-  if (!path.isAbsolute(input)) argumentError(`${label} must be an absolute path.`);
-  try {
-    const resolved = fs.realpathSync(input);
-    if (!fs.statSync(resolved).isDirectory()) argumentError(`${label} must be a directory.`);
-    return resolved;
-  } catch {
-    argumentError(`${label} must be an existing, readable directory.`);
-  }
-  return undefined;
-}
-
-function selectedRootStatus(input, boundaries, label) {
-  return resolveExplicitRoot(input, boundaries, label, 40);
-}
-
-function resolveExplicitRoot(input, boundaries, label, linksRemaining) {
-  if (!path.isAbsolute(input)) argumentError(`${label} must be an absolute path.`);
-  if (linksRemaining < 0) return { input: path.resolve(input), rootStatus: 'unknown' };
-  const absolute = path.resolve(input);
-  const root = path.parse(absolute).root;
-  const segments = absolute.slice(root.length).split(path.sep).filter(Boolean);
-  let current = root;
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    current = path.join(current, segment);
-    let item;
-    try {
-      item = fs.lstatSync(current);
-    } catch (error) {
-      if (error.code === 'ENOENT') argumentError(`${label} must be an existing directory.`);
-      argumentError(`${label} must be a readable directory.`);
-    }
-    if (!item.isSymbolicLink()) continue;
-    let target;
-    try {
-      target = path.resolve(path.dirname(current), fs.readlinkSync(current));
-    } catch {
-      return { input: absolute, rootStatus: 'unknown' };
-    }
-    if (!boundaries.some(boundary => isWithin(boundary, target))) return { input: absolute, rootStatus: 'unknown' };
-    return {
-      ...resolveExplicitRoot(path.join(target, ...segments.slice(index + 1)), boundaries, label, linksRemaining - 1),
-      input: absolute,
-    };
-  }
-  const resolved = canonicalDirectory(absolute, label);
-  return { input: absolute, root: resolved, rootStatus: 'pass' };
-}
-
 function isWithin(root, candidate) {
   const relative = path.relative(root, candidate);
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
@@ -100,6 +50,68 @@ function isWithin(root, candidate) {
 
 function containingRoot(candidate, roots) {
   return roots.find(root => isWithin(root, candidate));
+}
+
+function walkSegments(startDir, segments, boundaries, linksRemaining, onSymlinkTarget) {
+  let current = startDir;
+  let leafStat = null;
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+    if (segment === '' || segment === '.') continue;
+    current = path.join(current, segment);
+    let item;
+    try {
+      item = fs.lstatSync(current);
+    } catch (error) {
+      return { status: error.code === 'ENOENT' ? 'missing' : 'unknown', lstatError: error };
+    }
+    if (item.isSymbolicLink()) {
+      if (linksRemaining <= 0) return { status: 'unknown' };
+      let target;
+      try {
+        target = path.resolve(path.dirname(current), fs.readlinkSync(current));
+      } catch {
+        return { status: 'unknown' };
+      }
+      if (!containingRoot(target, boundaries)) return { status: 'outside' };
+      const rest = segments.slice(index + 1);
+      return onSymlinkTarget(path.join(target, ...rest), boundaries, linksRemaining - 1);
+    }
+    leafStat = item;
+  }
+  if (!leafStat) {
+    try {
+      leafStat = fs.lstatSync(current);
+    } catch (error) {
+      return { status: error.code === 'ENOENT' ? 'missing' : 'unknown', lstatError: error };
+    }
+  }
+  return { status: 'ok', path: current, stat: leafStat };
+}
+
+function resolveExplicitCandidate(candidate, boundaries, linksRemaining) {
+  const absolute = path.resolve(candidate);
+  const root = path.parse(absolute).root;
+  const segments = absolute.slice(root.length).split(path.sep).filter(Boolean);
+  return walkSegments(root, segments, boundaries, linksRemaining, resolveExplicitCandidate);
+}
+
+function selectedRootStatus(input, boundaries, label) {
+  if (!path.isAbsolute(input)) argumentError(`${label} must be an absolute path.`);
+  const absolute = path.resolve(input);
+  const walked = resolveExplicitCandidate(absolute, boundaries, 40);
+  if (walked.lstatError) {
+    if (walked.lstatError.code === 'ENOENT') argumentError(`${label} must be an existing directory.`);
+    argumentError(`${label} must be a readable directory.`);
+  }
+  if (walked.status !== 'ok') return { input: absolute, rootStatus: 'unknown' };
+  if (!walked.stat.isDirectory()) argumentError(`${label} must be a directory.`);
+  try {
+    return { input: absolute, root: fs.realpathSync(walked.path), rootStatus: 'pass' };
+  } catch {
+    argumentError(`${label} must be an existing, readable directory.`);
+  }
+  return undefined;
 }
 
 function resolveSelectedPath(candidate, roots, linksRemaining = 40) {
@@ -110,39 +122,24 @@ function resolveSelectedPath(candidate, roots, linksRemaining = 40) {
 
   const relative = path.relative(selectedRoot, absolute);
   const segments = relative ? relative.split(path.sep) : [];
-  let current = selectedRoot;
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    if (segment === '' || segment === '.') continue;
-    current = path.join(current, segment);
-    let item;
-    try {
-      item = fs.lstatSync(current);
-    } catch (error) {
-      return error.code === 'ENOENT' ? { status: 'missing' } : { status: 'unknown' };
-    }
-    if (!item.isSymbolicLink()) continue;
+  return walkSegments(selectedRoot, segments, roots, linksRemaining, resolveSelectedPath);
+}
 
-    let target;
-    try {
-      target = path.resolve(path.dirname(current), fs.readlinkSync(current));
-    } catch {
-      return { status: 'unknown' };
-    }
-    if (!containingRoot(target, roots)) return { status: 'outside' };
-    const rest = segments.slice(index + 1);
-    return resolveSelectedPath(path.join(target, ...rest), roots, linksRemaining - 1);
+function resolveFromVerified(verifiedDir, relativePath, roots, linksRemaining = 40) {
+  const candidate = path.resolve(verifiedDir, relativePath);
+  if (!isWithin(verifiedDir, candidate)) {
+    return resolveSelectedPath(candidate, roots, linksRemaining);
   }
-
-  return { status: 'ok', path: current };
+  const relative = path.relative(verifiedDir, candidate);
+  const segments = relative ? relative.split(path.sep) : [];
+  return walkSegments(verifiedDir, segments, roots, linksRemaining, resolveSelectedPath);
 }
 
 function safeJson(root, relativePath, roots) {
-  const resolved = resolveSelectedPath(path.join(root, relativePath), roots);
+  const resolved = resolveFromVerified(root, relativePath, roots);
   if (resolved.status !== 'ok') return resolved;
   try {
-    const metadata = fs.statSync(resolved.path);
-    if (!metadata.isFile() || metadata.size > 1024 * 1024) return { status: 'invalid' };
+    if (!resolved.stat.isFile() || resolved.stat.size > 1024 * 1024) return { status: 'invalid' };
     return { status: 'ok', value: JSON.parse(fs.readFileSync(resolved.path, 'utf8')) };
   } catch {
     return { status: 'invalid' };
@@ -150,24 +147,15 @@ function safeJson(root, relativePath, roots) {
 }
 
 function safeDirectory(root, relativePath, roots) {
-  const resolved = resolveSelectedPath(path.join(root, relativePath), roots);
+  const resolved = resolveFromVerified(root, relativePath, roots);
   if (resolved.status !== 'ok') return resolved;
-  try {
-    if (!fs.statSync(resolved.path).isDirectory()) return { status: 'invalid' };
-    return resolved;
-  } catch {
-    return { status: 'invalid' };
-  }
+  return resolved.stat.isDirectory() ? resolved : { status: 'invalid' };
 }
 
 function safeFileExists(root, relativePath, roots) {
-  const resolved = resolveSelectedPath(path.join(root, relativePath), roots);
+  const resolved = resolveFromVerified(root, relativePath, roots);
   if (resolved.status !== 'ok') return resolved;
-  try {
-    return fs.statSync(resolved.path).isFile() ? { status: 'ok' } : { status: 'invalid' };
-  } catch {
-    return { status: 'invalid' };
-  }
+  return resolved.stat.isFile() ? { status: 'ok' } : { status: 'invalid' };
 }
 
 function installationLayout(root, roots, host) {
@@ -222,21 +210,13 @@ function listSkills(installation, roots) {
   const names = [];
   let unknown = false;
   for (const entry of entries) {
-    const entryPath = path.join(layout.resolvedSkills.path, entry.name);
-    const resolvedEntry = resolveSelectedPath(entryPath, roots);
+    const resolvedEntry = resolveFromVerified(layout.resolvedSkills.path, entry.name, roots);
     if (resolvedEntry.status === 'outside' || resolvedEntry.status === 'unknown') {
       unknown = true;
       continue;
     }
     if (resolvedEntry.status !== 'ok') continue;
-    let isDirectory;
-    try {
-      isDirectory = fs.statSync(resolvedEntry.path).isDirectory();
-    } catch {
-      unknown = true;
-      continue;
-    }
-    if (!isDirectory) continue;
+    if (!resolvedEntry.stat.isDirectory()) continue;
     const skillFile = safeFileExists(resolvedEntry.path, 'SKILL.md', roots);
     if (skillFile.status === 'ok') {
       if (SAFE_SKILL_NAME.test(entry.name)) names.push(entry.name);
@@ -359,9 +339,21 @@ function createReport(projectRootInput, host, rootInputs) {
   const installs = selected.installs;
   const projectRoot = selected.projectRoot.root ?? selected.projectRoot.input;
   const rootGroups = new Map();
+  const installsByInput = new Map();
   for (const install of installs) {
+    let byInput = installsByInput.get(install.input);
+    if (!byInput) {
+      byInput = [];
+      installsByInput.set(install.input, byInput);
+    }
+    byInput.push(install);
     if (!install.root) continue;
-    rootGroups.set(install.root, [...(rootGroups.get(install.root) ?? []), install.input]);
+    let group = rootGroups.get(install.root);
+    if (!group) {
+      group = [];
+      rootGroups.set(install.root, group);
+    }
+    group.push(install.input);
   }
   const duplicateRoots = [...rootGroups]
     .filter(([, selectedPaths]) => selectedPaths.length > 1)
@@ -370,13 +362,19 @@ function createReport(projectRootInput, host, rootInputs) {
   const skillsByName = new Map();
   for (const install of installs) {
     for (const name of install.skills.names) {
-      skillsByName.set(name, [...(skillsByName.get(name) ?? []), install.input]);
+      let rootsForSkill = skillsByName.get(name);
+      if (!rootsForSkill) {
+        rootsForSkill = [];
+        skillsByName.set(name, rootsForSkill);
+      }
+      rootsForSkill.push(install.input);
     }
   }
   const duplicateSkills = [...skillsByName]
     .filter(([, matchedRoots]) => matchedRoots.length > 1)
     .map(([name, matchedRoots]) => {
-      const preferred = preferredRoot(installs.filter(install => matchedRoots.includes(install.input)));
+      const matchedInstalls = [...new Set(matchedRoots)].flatMap(input => installsByInput.get(input) ?? []);
+      const preferred = preferredRoot(matchedInstalls);
       return {
         name,
         roots: matchedRoots,
@@ -393,8 +391,9 @@ function createReport(projectRootInput, host, rootInputs) {
   const capabilityStatuses = installs.map(install => install.capabilities.status);
   const capabilitiesStatus = capabilityStatuses.includes('fail') ? 'fail'
     : capabilityStatuses.includes('unknown') ? 'unknown' : 'pass';
-  const hookStatus = installs.map(install => install.hooks.status).includes('fail') ? 'fail'
-    : installs.map(install => install.hooks.status).includes('unknown') ? 'unknown' : 'pass';
+  const hookStatuses = installs.map(install => install.hooks.status);
+  const hookStatus = hookStatuses.includes('fail') ? 'fail'
+    : hookStatuses.includes('unknown') ? 'unknown' : 'pass';
 
   const duplicateRootStatus = installs.some(install => install.rootStatus === 'unknown') ? 'unknown'
     : duplicateRoots.length > 0 ? 'warning' : 'pass';

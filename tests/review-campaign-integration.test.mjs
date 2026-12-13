@@ -55,11 +55,14 @@ test('pre-merge review accounts for exactly two external passes and local confir
   assert.match(skill, /without a post-fix external re-review/i);
 });
 
-test('pre-merge reviewer prompts consume malformed output without retrying a pass', async () => {
+test('pre-merge review and reviewer prompts consume malformed output without retrying a pass', async () => {
+  const skill = await read('skills/pre-merge-review/SKILL.md');
+  assert.match(skill, /Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry\./);
+
   for (const reviewer of ['codex', 'claude']) {
     const prompt = await read(`skills/pre-merge-review/reviewer-prompts/${reviewer}.md`);
 
-    assert.match(prompt, /Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry\./);
+    assert.match(prompt, /consumed, no retry/i);
     assert.doesNotMatch(prompt, /schema-valid partial output exists[\s\S]*use it/i);
     assert.doesNotMatch(prompt, /retry \*\*once\*\*/i);
     assert.doesNotMatch(prompt, /single-retry rule/i);

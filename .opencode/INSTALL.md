@@ -67,6 +67,11 @@ rm -rf ~/.config/opencode/node_modules/razorback
 Remove-Item -Recurse -Force "$env:USERPROFILE\.config\opencode\node_modules\razorback"
 ```
 
+If the cached copy still persists after that, clear Bun's global install cache as well:
+
+- macOS/Linux: `rm -rf ~/.bun/install/cache`
+- Windows (PowerShell): `Remove-Item -Recurse -Force "$env:USERPROFILE\.bun\install\cache"`
+
 Then restart OpenCode.
 
 ## Troubleshooting
@@ -82,6 +87,12 @@ Then restart OpenCode.
 1. Use the `skill` tool to list what's discovered
 2. Confirm the plugin is loading (see above) — if it is, the skills directory is registered automatically
 3. Confirm you don't have a stale `skills.paths` entry pointing at a symlinked location
+
+### Bootstrap not appearing
+
+1. Confirm your OpenCode version supports the `experimental.chat.messages.transform` hook
+2. Restart OpenCode after changing `opencode.json`
+3. The bootstrap lives in `skills/using-razorback/SKILL.md` inside the fetched plugin. If it's missing there, the plugin install itself failed.
 
 ### Tool mapping
 

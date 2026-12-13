@@ -1,6 +1,6 @@
 ---
 name: using-razorback
-description: Explains how razorback matches process to a task (direct work, a plan, or delegation) and how to load its skills and tools. Use at session start, when deciding how much process a task needs, or when choosing between razorback skills.
+description: Routes tasks to the right razorback process (direct work, plan, or delegation) and explains skill loading. Use at session start, when sizing process to a task, or choosing between razorback skills.
 ---
 
 <SUBAGENT-STOP>
@@ -9,17 +9,15 @@ If you were dispatched as a subagent to execute a specific task, skip this skill
 
 ## Choosing Process
 
-Match the process to the task. Clear, ordinary work proceeds directly: understand it, do it, verify it. Load a skill when the task matches the skill's description or the user names it.
+Match process to the task. Clear, ordinary work proceeds directly: understand, do, verify. Load a skill when the task matches its description or the user names it.
 
-Choose how much process a task needs from three questions:
+Size process from three signals:
 
-- **Uncertainty:** Is it unclear what to build, or could two readings of the request give different results? Ask the question that separates them, or use `razorback:brainstorming`.
-- **Consequence:** Is a choice hard to reverse, or does it change a public contract, stored data, security, or other people's work? Give that choice explicit attention and get the user's agreement unless they already made it.
-- **Coordination:** Does the work span sessions, agents, or people? Use a plan or delegation where the handoff needs one.
+- **Uncertainty:** Unclear goal or two valid readings? Ask the clarifying question, or use `razorback:brainstorming`.
+- **Consequence:** Hard to reverse, or changes a public contract, stored data, security, or others' work? Get explicit agreement unless already decided.
+- **Coordination:** Spans sessions, agents, or people? Use a plan or delegation where the handoff needs one.
 
-A file or line count alone is not a risk assessment. A one-line change to an auth check is consequential; a wide mechanical rename may not be.
-
-Announce each invocation: "Using [skill] to [purpose]". Drop a skill that turns out to be wrong.
+A file or line count alone is not a risk assessment (a one-line auth edit is consequential; a wide mechanical rename may not be). Announce skill loads ("Using [skill] to [purpose]") and drop any skill that does not fit.
 
 ## Red Flags
 
@@ -44,41 +42,32 @@ System and developer instructions keep their host-defined priority. Within them,
 **In Claude Code:** Load a skill with the `Skill` tool and follow the loaded content directly; never Read a SKILL.md to load it. Read a skill's reference files when the skill points to them.
 <!-- /harness -->
 <!-- harness:cursor -->
-**In Cursor:** Use the `Skill` tool; skills auto-register via the razorback plugin.
+**In Cursor:** Use the `Skill` tool; skills auto-register via the razorback plugin. Skills use Claude Code tool names; substitute Cursor's equivalent.
 <!-- /harness -->
 <!-- harness:codex -->
-**In Codex (CLI or desktop app):** Skills are discovered natively from `~/.agents/skills/`; follow the SKILL.md directly.
-<!-- /harness -->
-<!-- harness:opencode -->
-**In OpenCode:** Use the native `skill` tool; skills auto-register via the razorback plugin.
-<!-- /harness -->
-
-Skills use Claude Code tool names; substitute your platform's equivalent.
-
-<!-- harness:codex -->
+**In Codex (CLI or desktop app):** Skills are discovered natively from `~/.agents/skills/`; follow the SKILL.md directly. Skills use Claude Code tool names; substitute your platform's equivalent.
 - **Codex:** see `references/codex-tools.md`; the live callable tool schemas are the source of truth.
 <!-- /harness -->
 <!-- harness:opencode -->
+**In OpenCode:** Use the native `skill` tool; skills auto-register via the razorback plugin. Skills use Claude Code tool names; substitute your platform's equivalent.
 - **OpenCode:** the plugin bootstrap injects the mapping (Task→opencode's Task tool, TodoWrite→todowrite).
 <!-- /harness -->
 
 ## Execution Model
 
-- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Run focused tests for the change before reviewing the result.
-- **A written plan the current agent runs** (dependent tasks, no delegation, or single-agent execution selected): `razorback:executing-plans`.
-- **Independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted:** `razorback:subagent-driven-development`. If this session cannot delegate, use `razorback:executing-plans`.
-- **A plan file** exists only for a handoff, a multi-session effort, or a coordination boundary: `razorback:writing-plans`.
+- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Run focused tests before reviewing.
+- **Single-agent plan run** (dependent tasks or no delegation): `razorback:executing-plans`.
+- **Delegated plan run** (independent or isolation-worthy tasks, when delegation is available and permitted): `razorback:subagent-driven-development` (otherwise `razorback:executing-plans`).
+- **Plan file** (handoff, multi-session, or coordination boundary only): `razorback:writing-plans`.
 - **Ad-hoc parallel work:** `razorback:dispatching-parallel-agents`.
-- **Small, local, reversible fix:** `razorback:fixing-small-issues` — triage, fix on the current checkout, verify the affected scope only. No worktree, no baseline suite.
-- **A list of small, independent items:** `razorback:fixing-small-issues` Batch mode — one branch, one gate, one PR; focused checks per item, the full suite once. An item count alone never calls for a plan file or a worker.
+- **Small, local, reversible fix:** `razorback:fixing-small-issues` (current checkout, affected-scope checks only).
+- **A list of small, independent items:** `razorback:fixing-small-issues` Batch mode (one branch, one gate, one PR; never a plan or worker for item count alone).
 
-The agent reviews its completed changes (spec compliance + code quality) on every path. When a process skill (brainstorming, debugging) applies, it sets HOW and runs before domain skills. Rigid skills (TDD, debugging) are followed exactly once loaded. A bug fix still finds the root cause.
+Review completed changes (spec compliance + code quality) on every path. Process skills (brainstorming, debugging) run before domain skills; rigid skills (TDD, debugging) are followed strictly once loaded. A bug fix still finds the root cause.
 
 ## Suggestions
 
-A suggestion is one line in the final report that names a skill worth a run. It never stops, delays, or gates the work. Give each one once, and never for something the task already did.
-
-A row matches only when this task's own change did what the row says. What the rest of the repo holds does not count: a wording fix in a hospital app gets no suggestion.
+Add one final-report line per matching row (once each, never for work already done). It never stops, delays, or gates the work. A row matches only when this task's own change did what the row says — unrelated repo context does not count.
 
 | This task's change | Suggest |
 |---|---|
@@ -91,7 +80,7 @@ No row matches: no suggestion.
 
 ## Evidence Rules
 
-These rules apply to the lead and to every native implementer, reviewer, and fix worker. They name the evidence, not the tool: use the search, file read, and code navigation tools your host provides.
+Applies to the lead and every native implementer, reviewer, and fix worker; use your host's search, read, and code-navigation tools.
 
 1. Read the code a change touches before you edit it.
 2. Find a symbol's callers before changing it, to check impact. A search that finds no caller is not proof that none exists.

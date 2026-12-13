@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bashBlocks } from './helpers/markdown.mjs';
 import { read } from './helpers/repo.mjs';
+import { REVIEWER_DOCUMENTS } from './helpers/reviewer-documents.mjs';
 
 function commandBlockHasBare(text) {
   return /```bash[\s\S]*?claude -p[\s\S]*?\n\s*--bare \\/.test(text);
@@ -19,6 +20,17 @@ test('claude-cli skill says bare mode is not used', () => {
     /All invocations use `opus` with `--bare --no-session-persistence`/,
   );
   assert.equal(commandBlockHasBare(skill), false);
+});
+
+test('claude-cli offloads sessions and error handling to references/troubleshooting.md', () => {
+  const skill = read('skills/claude-cli/SKILL.md');
+  const troubleshooting = read('skills/claude-cli/references/troubleshooting.md');
+
+  assert.match(skill, /references\/troubleshooting\.md/);
+  assert.match(troubleshooting, /## Sessions and Other Projects/);
+  assert.match(troubleshooting, /## Error Handling/);
+  assert.match(troubleshooting, /claude auth login/);
+  assert.equal(commandBlockHasBare(troubleshooting), false);
 });
 
 test('pre-merge claude reviewer prompt keeps auth-compatible defaults', () => {
@@ -113,15 +125,7 @@ test('Claude review payloads use the shared prompt file instead of a positional 
 });
 
 test('active reviewer docs never accept schema-valid partial output', () => {
-  const docs = [
-    'skills/claude-cli/SKILL.md',
-    'skills/codex-cli/SKILL.md',
-    'skills/pre-merge-review/SKILL.md',
-    'skills/pre-merge-review/reviewer-prompts/claude.md',
-    'skills/pre-merge-review/reviewer-prompts/codex.md',
-  ];
-
-  for (const rel of docs) {
+  for (const rel of REVIEWER_DOCUMENTS) {
     assert.doesNotMatch(
       read(rel),
       /schema-valid partial output exists[\s\S]*?(?:use it|proceed with)/i,

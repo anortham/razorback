@@ -1,6 +1,6 @@
 ---
 name: building-feedback-loops
-description: Builds and keeps a check that runs the changed behavior for real (a run script, a fake upstream service on localhost, fixture data, a browser or terminal driver) so the agent verifies its own work without a human. Use when the repo has no way to run the change locally, when unit tests mock the boundary that matters (webhooks, HTTP clients, UI, CLI output), or before handing verification back to the user. Not for claim-time evidence rules (razorback:verification-before-completion).
+description: Builds a reusable local check (script, localhost fake, fixtures, UI/CLI driver) that runs real behavior. Use when no local check exists, tests mock the real boundary (HTTP, webhooks, UI, CLI), or before handing verification to a human. Not for claim gates (razorback:verification-before-completion).
 ---
 
 # Building Feedback Loops

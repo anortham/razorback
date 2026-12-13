@@ -10,7 +10,7 @@ import { read, root } from './helpers/repo.mjs';
 
 const script = join(root, 'skills/claude-cli/scripts/render-system-prompt');
 const TEMPLATES = [
-  'skills/claude-cli/adversarial-prompt.txt',
+  'skills/codex-cli/adversarial-prompt.txt',
   'skills/security-review/security-adversarial-prompt.txt',
 ];
 const CLAUDE_SYSTEM_PROMPT_DOCS = [

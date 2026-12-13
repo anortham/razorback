@@ -1,6 +1,6 @@
 # Reviewer Prompt: codex
 
-Invocation for `codex` as the pre-merge adversarial reviewer. Background: `razorback:codex-cli`. `$SKILL_DIR` is the pre-merge-review skill's own base directory, announced when the skill loads.
+Invocation for `codex` as the pre-merge adversarial reviewer. Background: `razorback:codex-cli`. `$SKILL_DIR` is the pre-merge-review skill's own base directory, announced when the skill loads. Payload transport, 30-min failsafe timeout, and generic error/cleanup rules live in `SKILL.md` and [`shared-cli-review.md`](../../codex-cli/references/shared-cli-review.md).
 
 ## Preconditions
 
@@ -16,11 +16,11 @@ Read `$SKILL_DIR/../codex-cli/adversarial-prompt.txt` and substitute:
 - `{{USER_FOCUS}}` ← `$USER_FOCUS` or `"none specified"`.
 - `{{REVIEW_INPUT}}` ← `$FILE_STAT`, `$COMMIT_LOG`, `$SOURCE_EVIDENCE`, `$DIFF` under the labelled `Target:`, `File stat:`, `Commit log:`, `Lead source evidence:`, `Diff:` headings.
 
-Write the rendered prompt to `$PAYLOAD_FILE`, filter it through `$SKILL_DIR/../security-review/scripts/redact-outbound`, and apply [`review-payload.md`](../../security-review/review-payload.md) with `prepare-review-artifact`. That yields `$REVIEW_PROMPT_FILE` and `$REVIEW_ARTIFACT`: the complete redacted review prompt at or below 128 KiB, or the bounded static wrapper `Read and follow the complete redacted review bundle at:` plus the artifact path (`.razorback-review/review-input.md` inside `$REVIEW_ROOT`) above it. Codex reads the artifact with its read-only tools; never pass the large payload through `echo`, stdin, or a positional argument.
+Pass the filled prompt as `$RENDERED_PROMPT` to `prepare-review-bundle` per `SKILL.md` to produce `$REVIEW_PROMPT_FILE` and `$REVIEW_ARTIFACT`.
 
 ## Invocation
 
-OpenAI structured outputs reject the canonical schema's `uniqueItems`, `minItems`, `minLength`, and `minimum` keywords (HTTP 400 `invalid_json_schema` before the model runs). Sanitize with `openai-schema`; `validate-review-output` still enforces every constraint on the result.
+OpenAI structured outputs reject `uniqueItems`, `minItems`, `minLength`, and `minimum` (HTTP 400 `invalid_json_schema`), so sanitize with `openai-schema`; `validate-review-output` enforces every constraint afterwards.
 
 ```bash
 PASS=general
@@ -42,56 +42,30 @@ cd "$REVIEW_ROOT" && cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/../codex-cli/script
   --output-schema "$SCHEMA_FILE" \
   - \
   > "$OUT_DIR/reviewer-output-$PASS.json" 2> "$OUT_DIR/reviewer-stderr-$PASS.log"
-```
-
-`$OUT_DIR` comes from the skill's Step 1, outside both `$PROJECT_DIR` and `$REVIEW_ROOT`, and holds the schema file and the output of both passes. Set no `trap` on it: the skill removes `$OUT_DIR` and `$REVIEW_ROOT` after it has parsed both passes.
-
-Flags:
-
-- `codex-exec` — forwards to `codex exec`. On Windows it runs a sandbox preflight first: the Microsoft Store `pwsh` under `WindowsApps` rejects the restricted sandbox token (`CreateProcessAsUserW failed: 5`), so codex reads zero files while still consuming the invocation. The wrapper prefers the MSI `pwsh` and proves the spawn with `codex sandbox` before any model turn.
-- `-s read-only` — the CLI-layer write block; the prompt's read-only instruction is backup, not the mechanism.
-- `--skip-git-repo-check` — the exported tree has no `.git`.
-- `--ignore-user-config --ignore-rules` — user/project config and branch-controlled rules are not reviewer input.
-- `--output-schema` — sanitized shared schema. A completed result has `review_completed: true`, non-empty unique `files_inspected`, a `commands_run` array (may be empty), non-empty file/line/observation `evidence`; `needs-attention` requires a finding.
-- `-` — prompt from stdin (`$REVIEW_PROMPT_FILE`; only the small wrapper for large bundles).
-- `2> reviewer-stderr-$PASS.log` — diagnostics for a blocker report; do not re-run to recover stderr.
-
-**Timeout:** Bash `timeout` `1800000` (30 min), a failsafe for a hung process, not a budget. Do not lower it, and do not raise it and re-run.
-
-## Parsing
-
-No envelope. The validator exits non-zero on missing completion evidence or malformed output:
-
-```bash
 "$SKILL_DIR/../codex-cli/scripts/validate-review-output" "$OUT_DIR/reviewer-output-$PASS.json" > "$OUT_DIR/reviewer-normalized-$PASS.json"
-jq '.findings[]?' < "$OUT_DIR/reviewer-normalized-$PASS.json"
 ```
 
-Do not gate on `jq -e '.findings[]'` (exit 4 on a valid empty array). Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. A partial output is not completion evidence. Record `$OUT_DIR/reviewer-stderr-$PASS.log` in the blocker report.
+`$OUT_DIR` comes from Step 1 (outside `$PROJECT_DIR` and `$REVIEW_ROOT`); set no `trap` on it — `SKILL.md` removes `$OUT_DIR` and `$REVIEW_ROOT` after both passes.
 
-**Cost:** codex reports no per-request token counts; render the morning-report cost line as "not reported by codex-cli".
+- `codex-exec` — forwards to `codex exec`. On Windows it runs a sandbox preflight first (preferring MSI `pwsh` over Store `WindowsApps` and proving `codex sandbox` before any model turn).
+- `-s read-only` — CLI-layer write block; `--skip-git-repo-check` — exported tree has no `.git`.
+- `--ignore-user-config --ignore-rules` — user/project config and branch-controlled rules are not reviewer input.
+- `--output-schema` — sanitized shared schema; `-` — prompt from stdin (`$REVIEW_PROMPT_FILE`).
+- **Output & cost:** no envelope; codex reports no per-request token counts, so render the morning-report cost line as "not reported by codex-cli".
 
 ## Error handling
 
-Reviewer unavailability is a blocker: stop, do NOT push, do NOT create a PR, emit a partial morning report with `Status: Blocked` and the failure in `Blockers hit`.
+Generic unavailability, timeout, and schema/completion failures follow `SKILL.md` Step 3 (all blocker #1, never #5; consumed, no retry). Codex-specific cases:
 
 | Trigger | Blocker | Note |
 |---|---|---|
 | `codex login status` non-zero | #1 | Tell the user to run `codex login`. |
-| Rate limit exhausted | #1 | Suggest retry after cooldown. |
 | `codex-exec` preflight exits 2 before any model turn (stderr names the `pwsh` it could not spawn) | none | Not a consumed invocation. Fix the host (MSI PowerShell 7 or `RAZORBACK_PWSH_DIR`) and dispatch again. |
-| Empty stdout | #1 | Cite `reviewer-stderr-$PASS.log`. Consumed; do not re-run. |
-| Schema violation / malformed output | #1 | The reviewer is unavailable for this run. Consumed; do not re-run. |
-| 30-minute failsafe trips without complete output | #1 | Consumed. Do NOT raise the timeout and re-run, and do NOT split the diff and re-run. |
-
-A run of 10-20+ minutes is working, not stuck. Wait for it.
 
 ## Security pass
 
-Same invocation, same flags, schema file, model handling, timeout, and stdin pipe, run a second time from the same `$REVIEW_ROOT`. Only the pass name and the prompt differ:
+Re-run the same Invocation from the same `$REVIEW_ROOT` after rendering `$SKILL_DIR/../security-review/security-adversarial-prompt.txt` (with the same `$SOURCE_EVIDENCE`) through `prepare-review-bundle` into a fresh `$REVIEW_PROMPT_FILE`, changing only:
 
 ```bash
 PASS=security
 ```
-
-Render `$SKILL_DIR/../security-review/security-adversarial-prompt.txt` with the same `$SOURCE_EVIDENCE` section into a fresh `PAYLOAD_FILE`, redact it, apply `prepare-review-artifact`, and pipe the fresh `$REVIEW_PROMPT_FILE`. Reusing the general prompt yields two general reviews and no security review. `$PASS` sends stdout to `$OUT_DIR/reviewer-output-security.json`, so `reviewer-output-general.json` is preserved. Apply the same parsing, cost, and error rules; a security-pass failure is reviewer unavailability, never a silent skip. If it fails, record the stderr log, then remove `"$REVIEW_ROOT"` and `"$OUT_DIR"` before returning the blocker.

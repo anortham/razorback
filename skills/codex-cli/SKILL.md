@@ -1,32 +1,22 @@
 ---
 name: codex-cli
-description: Runs Codex (OpenAI) headless for second opinions, code reviews, adversarial reviews, and delegated tasks, with outbound redaction and a validated review result. Use when the user says "ask codex", "get codex's take", "codex review", "have codex look at this", "delegate to codex", or names Codex/OpenAI as the perspective they want, or asks for a "second opinion from a different model" without naming one. Not for loops until two models agree (razorback:cross-model-convergence).
+description: Runs Codex (OpenAI) headless for reviews, second opinions, and delegated tasks with redaction. Use when asked to "ask codex", "codex review", "delegate to codex", for Codex/OpenAI, or for an unnamed second-model opinion. Not for convergence loops (razorback:cross-model-convergence).
 ---
 
 # Codex CLI
 
 Second opinions, code review, adversarial review, and delegation through
 `codex exec`. Read [`references/shared-cli-review.md`](references/shared-cli-review.md) before
-the first call: policy gate, redaction, payload transport, completion
-contract, and evaluation rules live there. Provider for this skill: `openai`
-(policy check in razorback:security-review). Other models: razorback:claude-cli,
-razorback:grok-cli, razorback:agy-cli.
+the first call: policy gate, redaction, payload transport, uncapped/failsafe
+rules, completion contract, and evaluation rules live there. Provider for this
+skill: `openai` (policy check in razorback:security-review). Other models:
+razorback:claude-cli, razorback:grok-cli, razorback:agy-cli.
 
 **Requires:** `codex`, `git`, and Node.js on `PATH`; the bundled redaction and validation helpers run on Node.js. Check with `command -v git node`.
 
 ## Running These Recipes
 
-Run every step of a recipe in ONE shell invocation. Shell variables do not
-survive between harness tool calls, so a step run alone sees an empty
-`$SKILL_DIR`, `$REVIEW_ROOT`, `$DIFF`, and `$TARGET`. Start the command with:
-
-```bash
-SKILL_DIR=<absolute path to this skill's own directory>
-set -u
-```
-
-`$SKILL_DIR` is the directory that holds this SKILL.md; substitute the literal
-path. Recipes reach shared helpers through `$SKILL_DIR/..`.
+Run every recipe in ONE shell invocation starting with `SKILL_DIR=<this skill's directory>` and `set -u` (shell variables do not survive between harness tool calls; full rules in [`references/shared-cli-review.md`](references/shared-cli-review.md)).
 
 ## Defaults
 
@@ -51,13 +41,8 @@ path. Recipes reach shared helpers through `$SKILL_DIR/..`.
   forever.
 - **Working directory**: `-C <dir>`. **Clean capture**: `-o <file>` writes the
   final message to a file.
-- **No per-invocation turn/spend caps**: pass no turn cap, spend cap, or other
-  ceiling. Every CLI call counts once against the caller's campaign
-  `external_invocation_budget`; one internally uncapped invocation does not
-  waive the campaign budget. Before a second review call or any multi-reviewer
-  dispatch, load `razorback:managing-review-campaigns`.
-- **Timeout is a failsafe, not a budget**: 1800000ms (30 min) on every review
-  call. Never lower it.
+- **Caps & timeout**: uncapped (no turn/spend caps) with a 30-min harness
+  failsafe and campaign accounting per `references/shared-cli-review.md`.
 - **Auth**: ChatGPT OAuth. If `codex login status` fails, the user runs
   `codex login`.
 
@@ -90,70 +75,27 @@ optional `--title`, `--output-schema`, `-o`. Exec-level flags (`-C`, `-s`,
 **Step 1**: resolve `$DIFF`, `$TARGET`, `$RANGE`, and foreground/background per
 [`review-targeting.md`](../using-razorback/references/review-targeting.md).
 
-**Step 2: Build the prompt**
+**Step 2: Export tree, redact, and package bundle** (128 KiB artifact rule in `references/shared-cli-review.md`):
 
 ```bash
-PROJECT_DIR=$(git rev-parse --show-toplevel)
-REVIEW_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/razorback-review-tree.XXXXXX")
-if ! "$SKILL_DIR/../pre-merge-review/scripts/prepare-review-tree" \
-  "$PROJECT_DIR" HEAD "$REVIEW_ROOT" >/dev/null; then
-  rm -rf -- "$REVIEW_ROOT"; exit 1
-fi
-if [ -n "${RANGE:-}" ]; then
-  FILE_STAT=$(git -C "$PROJECT_DIR" diff --stat "$RANGE")
-  COMMIT_LOG=$(git -C "$PROJECT_DIR" log --oneline "$RANGE")
-else
-  FILE_STAT=$(git -C "$PROJECT_DIR" diff --stat --cached; git -C "$PROJECT_DIR" diff --stat)
-  COMMIT_LOG=$(git -C "$PROJECT_DIR" log -1 --oneline HEAD)
-fi
-REVIEW_INSTRUCTION="Review the complete code-change bundle for bugs, security issues, correctness problems, and material improvements. Return only the required completion schema with review_completed=true, files_inspected, commands_run, and concrete file/line evidence."
-
-PAYLOAD_FILE=$(mktemp); REDACTED_PAYLOAD_FILE=$(mktemp)
-{
-  printf '%s\n\n' "$REVIEW_INSTRUCTION"
-  if [ -n "${FOCUS:-}" ]; then printf 'Focus area: %s\n\n' "$FOCUS"; fi
-  printf 'Target: %s\nFile stat:\n%s\nCommit log:\n%s\nDiff:\n%s' "$TARGET" "$FILE_STAT" "$COMMIT_LOG" "$DIFF"
-} > "$PAYLOAD_FILE"
-if ! "$SKILL_DIR/../security-review/scripts/redact-outbound" < "$PAYLOAD_FILE" > "$REDACTED_PAYLOAD_FILE"; then
-  rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE"; rm -rf -- "$REVIEW_ROOT"
-  echo "outbound redaction failed" >&2
-  exit 1
-fi
-rm -f -- "$PAYLOAD_FILE"
-if ! REVIEW_ARTIFACT=$("$SKILL_DIR/../security-review/scripts/prepare-review-artifact" "$REVIEW_ROOT" "$REDACTED_PAYLOAD_FILE"); then
-  rm -f -- "$REDACTED_PAYLOAD_FILE"; rm -rf -- "$REVIEW_ROOT"
-  echo "review artifact preparation failed" >&2
-  exit 1
-fi
-REVIEW_PROMPT_FILE="$REDACTED_PAYLOAD_FILE"
-if [ "$REVIEW_ARTIFACT" != inline ]; then
-  REVIEW_PROMPT_FILE=$(mktemp)
-  printf '%s\n\n%s\n%s\n%s\n\n%s\n' \
-    'Read and follow the complete redacted review bundle at:' "$REVIEW_ARTIFACT" \
-    'The bundle contains the complete review instructions; follow them.' \
-    'Use the available read-only tools to inspect that file.' \
-    'Return only the required completion schema with review_completed=true, files_inspected, commands_run, and concrete file/line evidence.' \
-    > "$REVIEW_PROMPT_FILE"
-fi
+BUNDLE=$(printf '%s' "$DIFF" | "$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
+  --target "$TARGET" ${RANGE:+--range "$RANGE"} ${FOCUS:+--focus "$FOCUS"}) || exit 1
+eval "$BUNDLE"
 ```
-
-A payload over 128 KiB is written by `prepare-review-artifact` to
-`.razorback-review/review-input.md` inside `$REVIEW_ROOT`; the prompt is then
-the concise wrapper naming the artifact path. Do not reload the artifact into
-an argument, stdin, or `--prompt-file`.
 
 **Step 3: Send**
 
 ```bash
 cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
   -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" - 2>/dev/null
-rm -f -- "$REDACTED_PAYLOAD_FILE" "$REVIEW_PROMPT_FILE"; rm -rf -- "$REVIEW_ROOT"
+rm -f -- "$REVIEW_PROMPT_FILE"; rm -rf -- "$REVIEW_ROOT"
 ```
 
 ## Adversarial Review
 
-**Step 2**: run Code Review Step 2 with the instruction rendered from the
-template (see shared-cli-review.md; the block below is the canonical form):
+**Step 2**: render `$ADVERSARIAL_INSTRUCTION` from the shared template, then
+run `prepare-review-bundle` with `--instruction "$ADVERSARIAL_INSTRUCTION"`
+(omit `--focus`; focus is already in the template):
 
 ```bash
 TEMPLATE=$(cat "$SKILL_DIR/adversarial-prompt.txt")
@@ -161,6 +103,9 @@ HEAD=${TEMPLATE%%'{{TARGET_LABEL}}'*};  REST=${TEMPLATE#*'{{TARGET_LABEL}}'}
 MID=${REST%%'{{USER_FOCUS}}'*};         REST=${REST#*'{{USER_FOCUS}}'}
 TAIL=${REST%%'{{REVIEW_INPUT}}'*}
 ADVERSARIAL_INSTRUCTION="${HEAD}${TARGET}${MID}${FOCUS:-none specified}${TAIL}"
+BUNDLE=$(printf '%s' "$DIFF" | "$SKILL_DIR/../security-review/scripts/prepare-review-bundle" \
+  --instruction "$ADVERSARIAL_INSTRUCTION" --target "$TARGET" ${RANGE:+--range "$RANGE"}) || exit 1
+eval "$BUNDLE"
 ```
 
 **Step 3**: OpenAI structured outputs reject `uniqueItems`, `minItems`,
@@ -171,7 +116,7 @@ enforces the stripped constraints afterwards.
 ```bash
 SCHEMA_FILE=$(mktemp); RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp)
 "$SKILL_DIR/scripts/openai-schema" > "$SCHEMA_FILE" || { echo "schema preparation failed" >&2; exit 1; }
-trap 'rm -f "$REDACTED_PAYLOAD_FILE" "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
+trap 'rm -f "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
 cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
   -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" --output-schema "$SCHEMA_FILE" -o "$RESULT_FILE" - 2>/dev/null
 "$SKILL_DIR/scripts/validate-review-output" "$RESULT_FILE" > "$NORMALIZED_RESULT_FILE" \
@@ -219,4 +164,4 @@ rejects the arguments before any model turn.
 - **`--full-auto is deprecated`**: use `--sandbox workspace-write`.
 - **`unexpected argument '-a'`**: drop `-a never`; `exec` never prompts.
 - **Rate limit** (5-hour rolling window), **timeout tripped**, **empty output**:
-  see shared-cli-review.md. Do not re-run a burned attempt.
+  see `references/shared-cli-review.md`. Do not re-run a burned attempt.

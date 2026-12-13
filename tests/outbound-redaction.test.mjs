@@ -152,6 +152,14 @@ const CASES = [
     secrets: ['quoted value with spaces', 'single-value', 'another-value', 'raw-key-value', 'json-value', 'json-secret', 'camel-value'],
     mutation: 'Skipping one assignment separator or dropping its quote would leave a common credential representation exposed.',
   },
+  {
+    name: 'CLI flag secret assignments redact single-dash, double-dash, quoted, and JSON array forms',
+    input: '--password=hunter2longvalue\n-token=abcdef12345\n--api-key=abcdefghijklmnop\n--password="quoted flag secret"\n["--api-key=array-flag-secret"]',
+    expected: '--password=<REDACTED>\n-token=<REDACTED>\n--api-key=<REDACTED>\n--password="<REDACTED>"\n["--api-key=<REDACTED>',
+    environment: {},
+    secrets: ['hunter2longvalue', 'abcdef12345', 'abcdefghijklmnop', 'quoted flag secret', 'array-flag-secret'],
+    mutation: 'Excluding dashes from the assignment prefix boundary would leak CLI-flag credentials in Dockerfiles, Kubernetes manifests, and scripts.',
+  },
 ];
 
 for (const { name, input, expected, status = 0, stderrIncludes, environment, secrets, mutation } of CASES) {
@@ -172,6 +180,17 @@ for (const { name, input, expected, status = 0, stderrIncludes, environment, sec
     }
   });
 }
+
+test('long hyphenated input completes in linear time without regex backtracking', () => {
+  const input = 'a-'.repeat(50000);
+  const startedAt = Date.now();
+  const result = runRedactor(input);
+  const elapsedMs = Date.now() - startedAt;
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, input);
+  assert.ok(elapsedMs < 2000, `expected linear-time redaction (<2000ms), took ${elapsedMs}ms`);
+});
 
 test('the security review template passes redaction with GCM_CREDENTIAL_STORE=cache in the environment', () => {
   const template = read('skills/security-review/security-adversarial-prompt.txt');

@@ -92,10 +92,14 @@ remain evidence and are not rewritten to describe the new defaults.
 
 ## Active
 
-- [BRE-45](https://linear.app/breakingdevelopment/issue/BRE-45) Redaction preflight before outbound model delegation
-- [BRE-46](https://linear.app/breakingdevelopment/issue/BRE-46) Dogfood External model policy on razorback CLAUDE.md
-- [BRE-47](https://linear.app/breakingdevelopment/issue/BRE-47) Isolated credential-free reviewer checkout
-- [BRE-49](https://linear.app/breakingdevelopment/issue/BRE-49) Leftover upstream-adoption consistency follow-ups
+_(No active local items — live queue is in Linear.)_
+
+## Completed
+
+- [BRE-45](https://linear.app/breakingdevelopment/issue/BRE-45) Redaction preflight before outbound model delegation (`skills/security-review/scripts/redact-outbound`)
+- [BRE-46](https://linear.app/breakingdevelopment/issue/BRE-46) Dogfood External model policy on razorback `CLAUDE.md`
+- [BRE-47](https://linear.app/breakingdevelopment/issue/BRE-47) Isolated credential-free reviewer checkout (`skills/pre-merge-review/scripts/prepare-review-tree`)
+- [BRE-49](https://linear.app/breakingdevelopment/issue/BRE-49) Leftover upstream-adoption consistency follow-ups (`tests/upstream-consistency.test.mjs`)
 
 ## Parked
 

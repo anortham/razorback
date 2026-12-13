@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './helpers/repo.mjs';
 
+const GROK_SKILL = 'skills/grok-cli/SKILL.md';
+const GROK_TROUBLESHOOTING = 'skills/grok-cli/references/troubleshooting.md';
+
 function grokModelsLines(text) {
   return text
     .split('\n')
@@ -33,33 +36,34 @@ test('grok models lines that swallow stderr are the false-logout recipe', () => 
 });
 
 test('grok-cli never runs grok models with stderr discarded', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
-  assert.deepEqual(
-    grokModelsLines(skill).filter(({ text }) => /2>\s*\/dev\/null/.test(text)),
-    [],
-    'grok models 2>/dev/null hides command-not-found and network errors, then the skill treats empty output as logout',
-  );
+  for (const rel of [GROK_SKILL, GROK_TROUBLESHOOTING]) {
+    assert.deepEqual(
+      grokModelsLines(read(rel)).filter(({ text }) => /2>\s*\/dev\/null/.test(text)),
+      [],
+      `${rel}: grok models 2>/dev/null hides command-not-found and network errors, then the skill treats empty output as logout`,
+    );
+  }
 });
 
 test('grok-cli does not treat a failed grok models probe as logout', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const combined = `${read(GROK_SKILL)}\n${read(GROK_TROUBLESHOOTING)}`;
 
   assert.doesNotMatch(
-    skill,
+    combined,
     /If it errors or prints nothing, the user is not logged in/,
   );
   assert.doesNotMatch(
-    skill,
+    combined,
     /prints `You are logged in with grok\.com\.` plus the model list when authed, and\s+errors when not/,
   );
   assert.doesNotMatch(
-    skill,
+    combined,
     /`grok models` errors or prints no model list/,
   );
 });
 
 test('grok-cli classifies grok models by the login line, not exit status or a model list', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.match(skill, /You are logged in with grok\.com\./);
   assert.match(skill, /You are not authenticated\./);
@@ -68,7 +72,7 @@ test('grok-cli classifies grok models by the login line, not exit status or a mo
 });
 
 test('grok-cli tells the user to grok login only when auth.json is actually missing', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.match(skill, /~\/\.grok\/auth\.json/);
   assert.match(
@@ -92,21 +96,21 @@ test('grok-cli tells the user to grok login only when auth.json is actually miss
 });
 
 test('grok-cli headless invocations preserve stderr for startup diagnostics', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
-
-  assert.doesNotMatch(
-    skill,
-    /2>\s*\/dev\/null/,
-    'headless Grok recipes must leave stderr available for banners and startup failures',
-  );
+  for (const rel of [GROK_SKILL, GROK_TROUBLESHOOTING]) {
+    assert.doesNotMatch(
+      read(rel),
+      /2>\s*\/dev\/null/,
+      `${rel}: headless Grok recipes must leave stderr available for banners and startup failures`,
+    );
+  }
   assert.match(
-    skill,
+    read(GROK_SKILL),
     /Grok 1\.0\.13 puts banners and startup failures on stderr[\s\S]*stdout\/?JSON remains clean[\s\S]*stderr must remain available/i,
   );
 });
 
 test('grok-cli documents the Grok 1.0.13 built-in sandbox profiles', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
   const normalized = skill.replace(/\s+/g, ' ');
 
   assert.match(
@@ -120,9 +124,11 @@ test('grok-cli documents the Grok 1.0.13 built-in sandbox profiles', () => {
 });
 
 test('grok-cli classifies sandbox startup failures and requires a new approved fallback campaign', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
-  const normalized = skill.replace(/\s+/g, ' ');
+  const skill = read(GROK_SKILL);
+  const troubleshooting = read(GROK_TROUBLESHOOTING);
+  const normalized = troubleshooting.replace(/\s+/g, ' ');
 
+  assert.match(skill, /references\/troubleshooting\.md/);
   for (const pattern of [
     /sandbox profile resolve failed/i,
     /runtime-socket/i,
@@ -145,12 +151,11 @@ test('grok-cli classifies sandbox startup failures and requires a new approved f
   }
 });
 
-test('grok code review transports large bundles through the shared artifact contract', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+test('grok code review transports large bundles through the shared bundle helper and artifact contract', () => {
+  const skill = read(GROK_SKILL);
 
-  assert.match(skill, /complete redacted bundle/i);
-  assert.match(skill, /prepare-review-artifact/);
-  assert.match(skill, /payload over 128 KiB/i);
+  assert.match(skill, /prepare-review-bundle/);
+  assert.match(skill, /128 KiB/i);
   assert.match(skill, /prompt-file.*prompt transport.*review-artifact|review-artifact.*prompt-file.*prompt transport/is);
   assert.match(skill, /validate-review-output\s+RESULT_FILE/i);
   assert.match(skill, /review_completed/);
@@ -159,7 +164,7 @@ test('grok code review transports large bundles through the shared artifact cont
 });
 
 test('grok runs the review free-form and structures it in a second pass', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
   const codeReview = skill.slice(
     skill.indexOf('### Code Review (read-only)'),
     skill.indexOf('### Standalone Review Completion'),
@@ -187,7 +192,7 @@ test('grok runs the review free-form and structures it in a second pass', () => 
 });
 
 test('grok names the review session instead of trusting the most recent one', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
   const codeReview = skill.slice(
     skill.indexOf('### Code Review (read-only)'),
     skill.indexOf('### Standalone Review Completion'),
@@ -203,7 +208,7 @@ test('grok names the review session instead of trusting the most recent one', ()
 });
 
 test('grok does not claim a session exists without proof', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.doesNotMatch(
     skill,
@@ -213,7 +218,7 @@ test('grok does not claim a session exists without proof', () => {
 });
 
 test('grok status variables reset immediately before each invocation', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
   const codeReview = skill.slice(
     skill.indexOf('### Code Review (read-only)'),
     skill.indexOf('### Standalone Review Completion'),
@@ -224,7 +229,7 @@ test('grok status variables reset immediately before each invocation', () => {
 });
 
 test('grok rejects a one-turn answer as proof of nothing', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.match(skill, /num_turns/);
   assert.match(skill, /one turn without inspecting anything/i);
@@ -232,7 +237,7 @@ test('grok rejects a one-turn answer as proof of nothing', () => {
 });
 
 test('grok structured review is two predeclared invocations, not a retry', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.match(skill, /external_invocation_budget.*2/i);
   assert.match(skill, /structuring pass is 2\/2/i);
@@ -242,7 +247,7 @@ test('grok structured review is two predeclared invocations, not a retry', () =>
 });
 
 test('grok sandbox fallback does not use inspect as a capability probe', () => {
-  const skill = read('skills/grok-cli/SKILL.md');
+  const skill = read(GROK_SKILL);
 
   assert.match(skill, /sandbox startup failure.*no session.*continuation/is);
   assert.match(skill, /`grok inspect`.*not.*sandbox.*probe/is);

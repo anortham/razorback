@@ -1,6 +1,6 @@
 ---
 name: managing-review-campaigns
-description: Caps review rounds and external reviewer calls, records a disposition for each finding, and closes the campaign as clean, capped, or blocked. Use when a review may repeat after fixes, multiple reviewers or model CLIs participate, or an unattended goal requires a clean review.
+description: Caps review rounds and external reviewer calls, tracks finding dispositions, and closes clean, capped, or blocked. Use when a review may repeat after fixes, multiple reviewers participate, or an unattended goal needs a clean review.
 ---
 
 # Managing Review Campaigns
@@ -68,13 +68,10 @@ Extra reviewers never add rounds. They add Round 1 evidence and consume the pred
 
 Callers may choose a stricter profile, never a looser one.
 
-### Completion-aware Grok standalone calls
+### Two-call completion & preflight accounting
 
-Grok cannot review and emit the schema in one call (`razorback:grok-cli`), so the profile spends both invocations on one review: invocation 1/2 is the free-form review and invocation 2/2 is the structuring pass, which resumes the session the first call named with `--session-id` and asks only for the schema. Both are required; neither is a retry, and the pair buys no extra discovery. A resume that finds no session exits non-zero and closes the campaign there. No third call is allowed. A rejected structured result closes the campaign `blocked` or `capped` with the counters at `2/2`.
-
-A review pass that returns after one turn inspected nothing. Treat it as a failed invocation, not as evidence.
-
-A sandbox startup failure creates no session and therefore cannot use the structuring pass; close that campaign (recovery rules in `razorback:grok-cli`). A wrapper preflight that refuses to dispatch (codex `codex-exec` exit 2) happens before any model turn and consumes no invocation: the counters do not move, fix the host, and dispatch.
+- **Two-call completion profiles** (e.g. `Standalone Grok completion`, mechanics in `razorback:grok-cli`): invocation 1/2 is the free-form review and invocation 2/2 is the structuring pass resuming that same session for schema output only. Both are required; neither is a retry, the pair buys no extra discovery, and no third call is allowed. A review pass that returns after one turn inspected nothing — treat it as a failed invocation, not as evidence. A sandbox startup failure creates no session and cannot use the structuring pass; a rejected structured result closes the campaign `blocked` or `capped` at `2/2`.
+- **Wrapper preflight failures** (before any model turn, e.g. `razorback:codex-cli` sandbox preflight): a failed preflight consumes no invocation — counters do not move; fix the host and dispatch.
 
 ## Close on Evidence
 
@@ -107,11 +104,8 @@ campaign_closed: yes
 
 ## Red Flags
 
-- Dispatching beyond the declared external budget
 - Reopening broad discovery in Round 2 or Round 3
 - Adding rounds because more reviewers are available
-- Letting a reviewer assign the campaign's canonical severity
-- Resetting setup or counters after context loss
 - Continuing after `campaign_closed: yes`; it is terminal
 
 Any red flag means stop dispatching and emit the terminal status.

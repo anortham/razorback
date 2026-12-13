@@ -90,19 +90,25 @@ if [[ -n "$IDLE_TIMEOUT_MINUTES" ]]; then
   export BRAINSTORM_IDLE_TIMEOUT_MS=$(( IDLE_TIMEOUT_MINUTES * 60 * 1000 ))
 fi
 
+IS_WINDOWS_LIKE_SHELL=""
 is_windows_like_shell() {
-  case "${OSTYPE:-}" in
-    msys*|cygwin*|mingw*) return 0 ;;
-  esac
-  if [[ -n "${MSYSTEM:-}" ]]; then
-    return 0
+  if [[ -z "$IS_WINDOWS_LIKE_SHELL" ]]; then
+    IS_WINDOWS_LIKE_SHELL="false"
+    case "${OSTYPE:-}" in
+      msys*|cygwin*|mingw*) IS_WINDOWS_LIKE_SHELL="true" ;;
+    esac
+    if [[ "$IS_WINDOWS_LIKE_SHELL" == "false" && -n "${MSYSTEM:-}" ]]; then
+      IS_WINDOWS_LIKE_SHELL="true"
+    fi
+    if [[ "$IS_WINDOWS_LIKE_SHELL" == "false" ]]; then
+      local uname_s
+      uname_s="$(uname -s 2>/dev/null || true)"
+      case "$uname_s" in
+        MSYS*|MINGW*|CYGWIN*) IS_WINDOWS_LIKE_SHELL="true" ;;
+      esac
+    fi
   fi
-  local uname_s
-  uname_s="$(uname -s 2>/dev/null || true)"
-  case "$uname_s" in
-    MSYS*|MINGW*|CYGWIN*) return 0 ;;
-  esac
-  return 1
+  [[ "$IS_WINDOWS_LIKE_SHELL" == "true" ]]
 }
 
 # Some environments reap detached/background processes. Auto-foreground when detected.
@@ -194,22 +200,27 @@ disown "$SERVER_PID" 2>/dev/null
 echo "$SERVER_PID" > "$PID_FILE"
 
 # Wait for server-started message (check log file)
+started_line=""
 for _ in {1..50}; do
-  if grep -q "server-started" "$LOG_FILE" 2>/dev/null; then
+  started_line="$(grep -m 1 "server-started" "$LOG_FILE" 2>/dev/null || true)"
+  if [[ -n "$started_line" ]]; then
     # Verify server is still alive after a short window (catches process reapers)
     alive="true"
-    for _ in {1..20}; do
+    for delay in 0.1 0.4 0.5 0.5 0.5; do
       if ! kill -0 "$SERVER_PID" 2>/dev/null; then
         alive="false"
         break
       fi
-      sleep 0.1
+      sleep "$delay"
     done
+    if [[ "$alive" == "true" ]] && ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      alive="false"
+    fi
     if [[ "$alive" != "true" ]]; then
       echo "{\"error\": \"Server started but was killed. Retry in a persistent terminal with: $SCRIPT_DIR/start-server.sh${PROJECT_DIR:+ --project-dir $PROJECT_DIR} --host $BIND_HOST --url-host $URL_HOST --foreground\"}"
       exit 1
     fi
-    grep "server-started" "$LOG_FILE" | head -1
+    printf '%s\n' "${started_line%%$'\n'*}"
     exit 0
   fi
   sleep 0.1

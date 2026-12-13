@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_INSTRUCTION =
+  'Review the complete code-change bundle for bugs, security issues, correctness problems, and material improvements. Return only the required completion schema with review_completed=true, files_inspected, commands_run, and concrete file/line evidence.';
+
+const MAX_BUFFER = 64 * 1024 * 1024;
+const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
+const REDACTOR_SCRIPT = join(SCRIPTS_DIR, 'redact-outbound');
+const ARTIFACT_SCRIPT = join(SCRIPTS_DIR, 'prepare-review-artifact');
+const TREE_SCRIPT = resolve(SCRIPTS_DIR, '..', '..', 'pre-merge-review', 'scripts', 'prepare-review-tree');
+
+function fail(message) {
+  throw new Error(`prepare-review-bundle: ${message}`);
+}
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
+function createTempFile(prefix, content) {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const candidate = join(tmpdir(), `${prefix}-${randomBytes(12).toString('hex')}.md`);
+    try {
+      writeFileSync(candidate, content, { flag: 'wx', mode: 0o600 });
+      chmodSync(candidate, 0o600);
+      return candidate;
+    } catch (error) {
+      if (error && error.code === 'EEXIST') continue;
+      throw error;
+    }
+  }
+  fail('unable to allocate a temporary file');
+}
+
+function runGit(cwd, args) {
+  const result = spawnSync('git', ['-C', cwd, ...args], {
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) fail(`git ${args[0]} failed: ${result.error.message}`);
+  if (result.status !== 0) {
+    const detail = (result.stderr || '').trim();
+    fail(`git ${args[0]} failed${detail ? `: ${detail}` : ''}`);
+  }
+  return result.stdout;
+}
+
+function staticWrapper(artifactPath) {
+  return [
+    'Read and follow the complete redacted review bundle at:',
+    '',
+    artifactPath,
+    'The bundle contains the complete review instructions; follow them.',
+    'Use the available read-only tools to inspect that file.',
+    '',
+    'Return only the required completion schema with review_completed=true, files_inspected, commands_run, and concrete file/line evidence.',
+    '',
+  ].join('\n');
+}
+
+function parseArgs(argv) {
+  const options = {
+    reviewRoot: '',
+    projectDir: '',
+    ref: 'HEAD',
+    payloadFile: '',
+    payloadStdin: false,
+    instruction: '',
+    instructionFile: '',
+    target: '',
+    focus: '',
+    range: '',
+    diffFile: '',
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const flag = argv[index];
+    const nextValue = () => {
+      if (index + 1 >= argv.length) fail(`missing value for ${flag}`);
+      index += 1;
+      return argv[index];
+    };
+
+    switch (flag) {
+      case '--review-root':
+        options.reviewRoot = nextValue();
+        break;
+      case '--project-dir':
+        options.projectDir = nextValue();
+        break;
+      case '--ref':
+        options.ref = nextValue();
+        break;
+      case '--payload-file':
+        options.payloadFile = nextValue();
+        break;
+      case '--payload-stdin':
+        options.payloadStdin = true;
+        break;
+      case '--instruction':
+        options.instruction = nextValue();
+        break;
+      case '--instruction-file':
+        options.instructionFile = nextValue();
+        break;
+      case '--target':
+        options.target = nextValue();
+        break;
+      case '--focus':
+        options.focus = nextValue();
+        break;
+      case '--range':
+        options.range = nextValue();
+        break;
+      case '--diff-file':
+        options.diffFile = nextValue();
+        break;
+      default:
+        fail(`unknown option: ${flag}`);
+    }
+  }
+
+  if (options.payloadFile && options.payloadStdin) {
+    fail('cannot combine --payload-file with --payload-stdin');
+  }
+  if (options.instruction && options.instructionFile) {
+    fail('cannot combine --instruction with --instruction-file');
+  }
+
+  const rawMode = Boolean(options.payloadFile || options.payloadStdin);
+  if (rawMode) {
+    if (options.instruction || options.instructionFile || options.target || options.focus || options.range || options.diffFile) {
+      fail('cannot combine payload mode (--payload-file/--payload-stdin) with build options');
+    }
+  } else if (!options.target) {
+    fail('missing required option --target (or supply --payload-file / --payload-stdin)');
+  }
+
+  return { ...options, rawMode };
+}
+
+function buildRawPayload(options, projectDir) {
+  if (options.payloadFile) {
+    return readFileSync(options.payloadFile, 'utf8');
+  }
+  if (options.payloadStdin) {
+    return readFileSync(0, 'utf8');
+  }
+
+  const instruction = options.instructionFile
+    ? readFileSync(options.instructionFile, 'utf8').replace(/\r?\n$/, '')
+    : (options.instruction || DEFAULT_INSTRUCTION);
+
+  let fileStat;
+  let commitLog;
+  if (options.range) {
+    fileStat = runGit(projectDir, ['diff', '--stat', options.range]).replace(/\r?\n$/, '');
+    commitLog = runGit(projectDir, ['log', '--oneline', options.range]).replace(/\r?\n$/, '');
+  } else {
+    const staged = runGit(projectDir, ['diff', '--stat', '--cached']);
+    const unstaged = runGit(projectDir, ['diff', '--stat']);
+    fileStat = `${staged}${unstaged}`.replace(/\r?\n$/, '');
+    commitLog = runGit(projectDir, ['log', '-1', '--oneline', 'HEAD']).replace(/\r?\n$/, '');
+  }
+
+  const diff = options.diffFile
+    ? readFileSync(options.diffFile, 'utf8')
+    : readFileSync(0, 'utf8');
+
+  const lines = [instruction, ''];
+  if (options.focus) {
+    lines.push(`Focus area: ${options.focus}`, '');
+  }
+  lines.push(
+    `Target: ${options.target}`,
+    'File stat:',
+    fileStat,
+    'Commit log:',
+    commitLog,
+    'Diff:',
+    diff,
+  );
+  return lines.join('\n');
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  let createdReviewRoot = '';
+  let redactedFile = '';
+  let wrapperFile = '';
+
+  try {
+    let projectDir = '';
+    if (!options.reviewRoot || !options.rawMode) {
+      const probeDir = options.projectDir || process.cwd();
+      projectDir = runGit(probeDir, ['rev-parse', '--show-toplevel']).trim();
+    }
+
+    let reviewRoot = options.reviewRoot;
+    if (!reviewRoot) {
+      createdReviewRoot = mkdtempSync(join(tmpdir(), 'razorback-review-tree.'));
+      const exportResult = spawnSync('bash', [TREE_SCRIPT, projectDir, options.ref, createdReviewRoot], {
+        encoding: 'utf8',
+        maxBuffer: MAX_BUFFER,
+      });
+      if (exportResult.error) fail(`review tree export failed: ${exportResult.error.message}`);
+      if (exportResult.status !== 0) {
+        const detail = (exportResult.stderr || '').trim();
+        fail(`review tree export failed${detail ? `: ${detail}` : ''}`);
+      }
+      reviewRoot = exportResult.stdout.trim() || createdReviewRoot;
+    }
+
+    const rawPayload = buildRawPayload(options, projectDir);
+
+    const redactResult = spawnSync(process.execPath, [REDACTOR_SCRIPT], {
+      encoding: 'utf8',
+      input: rawPayload,
+      maxBuffer: MAX_BUFFER,
+    });
+    if (redactResult.error) fail(`outbound redaction failed: ${redactResult.error.message}`);
+    if (redactResult.status !== 0) {
+      const detail = (redactResult.stderr || '').trim();
+      fail(`outbound redaction failed${detail ? `: ${detail}` : ''}`);
+    }
+
+    redactedFile = createTempFile('razorback-review-prompt', redactResult.stdout);
+
+    const artifactResult = spawnSync(process.execPath, [ARTIFACT_SCRIPT, reviewRoot, redactedFile], {
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER,
+    });
+    if (artifactResult.error) fail(`review artifact preparation failed: ${artifactResult.error.message}`);
+    if (artifactResult.status !== 0) {
+      const detail = (artifactResult.stderr || '').trim();
+      fail(`review artifact preparation failed${detail ? `: ${detail}` : ''}`);
+    }
+
+    const artifact = artifactResult.stdout.trim();
+    let promptFile = redactedFile;
+    if (artifact !== 'inline') {
+      wrapperFile = createTempFile('razorback-review-prompt', staticWrapper(artifact));
+      rmSync(redactedFile, { force: true });
+      redactedFile = '';
+      promptFile = wrapperFile;
+    }
+
+    process.stdout.write(
+      `REVIEW_ROOT=${shellQuote(reviewRoot)}\n` +
+      `REVIEW_PROMPT_FILE=${shellQuote(promptFile)}\n` +
+      `REVIEW_ARTIFACT=${shellQuote(artifact)}\n`,
+    );
+  } catch (error) {
+    if (wrapperFile) rmSync(wrapperFile, { force: true });
+    if (redactedFile) rmSync(redactedFile, { force: true });
+    if (createdReviewRoot) rmSync(createdReviewRoot, { recursive: true, force: true });
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
+}
+
+main();

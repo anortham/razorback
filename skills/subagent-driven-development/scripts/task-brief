@@ -58,7 +58,8 @@ fi
 # it with a warning. The plan path goes through ENVIRON, not -v, which would
 # mangle the backslashes of a Windows path.
 rc=0
-TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
+lines=$(TASK_BRIEF_PLAN="$plan" TASK_BRIEF_OUT="$out" awk -v n="$n" '
+  BEGIN { out = ENVIRON["TASK_BRIEF_OUT"] }
   /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
   infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
   !infence && /^#+[ \t]+Task[ \t]/ {
@@ -77,10 +78,11 @@ TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
     }
   }
   !infence && /^#+[ \t]+[^ \t]+[ \t]+[A-Za-z0-9.]*[0-9]/ && shaped < 5 { shaped_heading[++shaped] = $0 }
-  intask { print; found = 1 }
+  intask { print > out; lines++ }
   END {
+    if (lines) close(out)
     where = "the code fence opened at line " fence_line " of " ENVIRON["TASK_BRIEF_PLAN"] " never closes"
-    if (infence && hidden && (intask || !found)) {
+    if (infence && hidden && (intask || !lines)) {
       print "task-brief: " where ", so no Task heading after it can be seen; close that fence in the plan and rerun" | "cat >&2"
       if (intask) exit 4
     } else if (infence && intask) {
@@ -90,16 +92,18 @@ TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
       print "task-brief: no task headings found. Task headings must use the English word \"Task\" (\"### Task 1: ...\"), even when the rest of the plan is in another language. Headings shaped like tasks:" | "cat >&2"
       for (i = 1; i <= shaped; i++) print "  " shaped_heading[i] | "cat >&2"
     }
+    print lines + 0
   }
-' "$plan" > "$out" || rc=$?
+' "$plan") || rc=$?
 if [ "$rc" -ne 0 ]; then
   if [ -f "$out" ]; then rm -f "$out"; fi
   exit "$rc"
 fi
 
-if [ ! -s "$out" ]; then
+if [ "${lines:-0}" -eq 0 ]; then
+  if [ -f "$out" ]; then rm -f "$out"; fi
   echo "task ${n} not found in ${plan} (no heading matching 'Task ${n}')" >&2
   exit 3
 fi
 
-echo "wrote ${out}: $(wc -l < "$out" | tr -d ' ') lines"
+echo "wrote ${out}: ${lines} lines"

@@ -17,7 +17,7 @@ test('campaign setup is immutable and budgets external invocations separately fr
   assert.match(skill, /\| Standalone Grok completion \| One selected reviewer \| Lead \| 2 \| 2/);
   assert.doesNotMatch(skill, /\| Standalone external \| One selected reviewer \| Lead \| 2 \| 2/);
   assert.match(skill, /structuring pass/i);
-  assert.match(skill, /resumes the session the first call named with `--session-id`/i);
+  assert.match(skill, /structuring\s+pass resuming that same session/is);
   assert.match(skill, /no third call|third invocation/i);
 });
 
@@ -102,7 +102,7 @@ test('campaign structuring pass cannot become a fresh sweep', () => {
   const skill = read('skills/managing-review-campaigns/SKILL.md');
 
   assert.match(skill, /invocation 1\/2 is the free-form review and invocation 2\/2 is the structuring\s+pass/is);
-  assert.match(skill, /resumes the session the first call named with `--session-id`/i);
+  assert.match(skill, /structuring\s+pass resuming that same session/is);
   assert.match(skill, /neither is a retry/i);
   assert.match(skill, /buys no extra discovery/i);
   assert.match(skill, /sandbox startup failure.*no session.*cannot use the\s+structuring pass/is);

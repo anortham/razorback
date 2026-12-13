@@ -1,6 +1,6 @@
 ---
 name: using-git-worktrees
-description: Sets up an isolated git worktree for feature work after taking stock of existing worktrees and branches, and verifies a clean baseline there. Use when starting feature work that needs a separate git worktree or isolation from the current workspace, or before executing implementation plans.
+description: Creates an isolated git worktree with a verified clean baseline after checking existing worktrees and branches. Use when starting isolated feature work or before executing a plan. Not for quick fixes (razorback:fixing-small-issues).
 ---
 
 # Using Git Worktrees

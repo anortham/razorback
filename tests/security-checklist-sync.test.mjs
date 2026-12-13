@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { read } from './helpers/repo.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { read, root } from './helpers/repo.mjs';
+import { PRE_MERGE_REVIEWER_PROMPTS } from './helpers/reviewer-documents.mjs';
 
 const CANONICAL_HOME = 'skills/security-review/SKILL.md';
 
@@ -26,7 +31,8 @@ const CHECKLIST_LINE_COUNT = 5;
 const REDACT_MARKER = '**Redact:**';
 const REDACT_LINE_COUNT = 3;
 const REDACT_COPY = 'skills/systematic-debugging/SKILL.md';
-const REDACTION_HELPER = /(?:skills\/security-review\/scripts\/redact-outbound|\$SKILL_DIR\/\.\.\/security-review\/scripts\/redact-outbound)/;
+const REDACTION_HELPER =
+  /(?:skills\/security-review\/scripts\/(?:redact-outbound|prepare-review-bundle)|\$SKILL_DIR\/\.\.\/security-review\/scripts\/(?:redact-outbound|prepare-review-bundle))/;
 
 function markerBlock(text, marker, lineCount) {
   const lines = text.split('\n');
@@ -161,13 +167,6 @@ test('the writing-plans verification template keeps the exact Security scope fie
   );
 });
 
-test('the morning report template renders the external-model policy status', () => {
-  assert.ok(
-    read('skills/finishing-a-development-branch/morning-report-template.md').includes('{{policy_status}}'),
-    'skills/finishing-a-development-branch/morning-report-template.md lost the {{policy_status}} placeholder — restore it to the External review section so policy outcomes reach the morning report',
-  );
-});
-
 test('the morning report renders the policy status above the replaceable External review section', () => {
   const template = read('skills/finishing-a-development-branch/morning-report-template.md');
   const placeholderIndex = template.indexOf('{{policy_status}}');
@@ -220,8 +219,66 @@ test('every enforcement point redacts its payload and fails closed before dispat
     );
     assert.ok(
       guarded,
-      `${rel} does not invoke ${REDACTION_HELPER} with a nonzero failure guard — redact the final payload before dispatch and stop on helper failure`,
+      `${rel} does not invoke redact-outbound or prepare-review-bundle with a nonzero failure guard — redact the final payload before dispatch and stop on helper failure`,
     );
+  }
+});
+
+test('prepare-review-bundle enforces redact-outbound and fails closed without leaking secrets', () => {
+  const bundleHelper = join(root, 'skills/security-review/scripts/prepare-review-bundle');
+  const sandbox = mkdtempSync(join(tmpdir(), 'razorback-bundle-redact-'));
+  const reviewRoot = join(sandbox, 'review-root');
+  const tmpWork = join(sandbox, 'tmp');
+  const reviewRootDir = mkdtempSync(join(sandbox, 'root-'));
+  const tmpDir = mkdtempSync(join(sandbox, 'work-'));
+  const basePayload = [
+    'Target: branch test',
+    'File stat:',
+    ' a.js | 1 +',
+    'Commit log:',
+    'abc1234 test',
+    'Diff:',
+    '',
+  ].join('\n');
+
+  try {
+    const shortSecret = 'p4ss';
+    const failResult = spawnSync(
+      process.execPath,
+      [bundleHelper, '--review-root', reviewRootDir, '--payload-stdin'],
+      {
+        encoding: 'utf8',
+        input: `${basePayload}+const pw = "${shortSecret}";\n`,
+        env: { ...process.env, API_KEY: shortSecret, TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir },
+      },
+    );
+    assert.notEqual(failResult.status, 0);
+    assert.equal(failResult.stdout, '');
+    assert.match(failResult.stderr, /outbound redaction failed/i);
+    assert.doesNotMatch(failResult.stderr, new RegExp(shortSecret));
+    assert.deepEqual(readdirSync(tmpDir), []);
+
+    const token = `ghp_${'Z'.repeat(36)}`;
+    const passResult = spawnSync(
+      process.execPath,
+      [bundleHelper, '--review-root', reviewRootDir, '--payload-stdin'],
+      {
+        encoding: 'utf8',
+        input: `${basePayload}+const tok = "${token}";\n`,
+        env: { ...process.env, TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir },
+      },
+    );
+    assert.equal(passResult.status, 0, passResult.stderr);
+    const promptLine = passResult.stdout.split('\n').find((line) => line.startsWith('REVIEW_PROMPT_FILE='));
+    assert.ok(promptLine);
+    const promptPath = promptLine.slice('REVIEW_PROMPT_FILE='.length).replace(/^'|'$/g, '').replaceAll("'\\''", "'");
+    const redactedText = readFileSync(promptPath, 'utf8');
+    assert.match(redactedText, /\+const tok = "<REDACTED>";/);
+    assert.doesNotMatch(redactedText, new RegExp(token));
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+    void reviewRoot;
+    void tmpWork;
   }
 });
 
@@ -266,10 +323,7 @@ test('the canonical home documents the policy block, provider mapping, and scan 
 });
 
 test('both reviewer prompt files wire the security pass', () => {
-  for (const rel of [
-    'skills/pre-merge-review/reviewer-prompts/codex.md',
-    'skills/pre-merge-review/reviewer-prompts/claude.md',
-  ]) {
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     const text = read(rel);
     assert.ok(
       text.includes('## Security pass'),

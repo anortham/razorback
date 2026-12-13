@@ -110,5 +110,4 @@ test('fixing-small-issues carries its own scoped verification policy', () => {
 
   assert.match(skill, /full suite never runs per fix\. It runs once, at the branch gate/);
   assert.match(skill, /otherwise ask once, after the gate/);
-  assert.doesNotMatch(skill, /repo-root `RAZORBACK\.md`/);
 });

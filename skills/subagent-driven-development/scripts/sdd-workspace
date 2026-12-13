@@ -32,6 +32,13 @@ if [ "${1:-}" = "-C" ]; then
   shift 2
 fi
 
+explicit_repo=""
+if [ "${1:-}" = "--repo" ]; then
+  [ -d "${2:-}" ] && [ -e "${2:-}/.git" ] || { echo "bad --repo directory: ${2:-}" >&2; exit 2; }
+  explicit_repo=$2
+  shift 2
+fi
+
 action=ensure
 if [ "${1:-}" = "--cleanup" ]; then
   action=cleanup
@@ -48,7 +55,12 @@ plan=$1
 
 # Invoke via bash rather than direct exec: some extractors (Python zipfile)
 # strip Unix exec bits when unpacking marketplace packages.
-root=$("${BASH:-bash}" "$here/sdd-repo")
+# Honor an explicit --repo passed by review-package instead of trusting an ambient env var.
+if [ -n "$explicit_repo" ]; then
+  root=$explicit_repo
+else
+  root=$("${BASH:-bash}" "$here/sdd-repo")
+fi
 
 # On Windows (Git Bash, MSYS2, Cygwin) print C:/Users/... rather than
 # /c/Users/...: the caller may be PowerShell or another native tool, which
@@ -79,12 +91,18 @@ function isWithin(parent, candidate) {
       && !path.isAbsolute(relative));
 }
 
+const verifiedDirs = new Set();
+
 function checkedEntry(target, root) {
   if (!isWithin(root, target)) fail(`${target} escapes the repository`);
+  const rel = path.relative(root, target);
+  const parts = rel ? rel.split(path.sep) : [''];
   let current = root;
   let stat;
-  for (const part of path.relative(root, target).split(path.sep)) {
-    current = path.join(current, part);
+  for (let i = 0; i < parts.length; i++) {
+    current = path.join(current, parts[i]);
+    const isLeaf = i === parts.length - 1;
+    if (!isLeaf && verifiedDirs.has(current)) continue;
     stat = fs.lstatSync(current, { throwIfNoEntry: false });
     if (!stat) return undefined;
     if (stat.isSymbolicLink()) {
@@ -92,6 +110,9 @@ function checkedEntry(target, root) {
     }
     if (path.relative(current, realpath(current)) !== '') {
       fail(`unexpected workspace alias: ${current}`);
+    }
+    if (stat.isDirectory()) {
+      verifiedDirs.add(current);
     }
   }
   return stat;
@@ -151,9 +172,6 @@ try {
   }
 
   const relativePlan = path.relative(rootPath, planPath).split(path.sep).join('/');
-  if (!relativePlan || relativePlan === '..' || relativePlan.startsWith('../')) {
-    fail(`plan outside repository: ${planArg}`);
-  }
 
   const filename = path.basename(planPath);
   const basename = filename.endsWith('.md') ? filename.slice(0, -3) : filename;

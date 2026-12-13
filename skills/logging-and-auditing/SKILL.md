@@ -1,6 +1,6 @@
 ---
 name: logging-and-auditing
-description: Sets what an app records about who did what (the audit trail) and what its logs must never hold, with tests that prove both. Use when a change reads or changes sensitive records (patient, personal, or financial data), adds or changes a login or a permission check, adds log lines near such data, or when the user asks "who did this", asks for an audit trail, or asks for a logging review. Not for secrets scans or dependency audits (razorback:security-review).
+description: Defines audit-trail events and log-redaction rules, backed by tests. Use when touching logins, permissions, sensitive records (personal, financial, medical), nearby logs, or asked for an audit trail or logging review. Not for secrets/CVE scans (razorback:security-review).
 ---
 
 # Logging and Auditing

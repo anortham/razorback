@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-description: Requires fresh command output as evidence before any claim that work is complete, fixed, or passing. Use when about to claim work is complete, fixed, or passing, before committing, creating PRs, or moving on to the next task.
+description: Requires fresh command output before any claim that work is complete, fixed, or passing. Use before claiming success, committing, opening PRs, or moving to the next task.
 ---
 
 # Verification Before Completion

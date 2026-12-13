@@ -14,8 +14,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { git, identityFlags, initRepository, removeTree } from './helpers/git-fixture.mjs';
+import { locate } from './helpers/hook-harness.mjs';
 import { bashBlocks, section } from './helpers/markdown.mjs';
 import { read, root as repositoryRoot } from './helpers/repo.mjs';
+import { PRE_MERGE_REVIEWER_PROMPTS } from './helpers/reviewer-documents.mjs';
 
 const script = join(repositoryRoot, 'skills/pre-merge-review/scripts/prepare-review-tree');
 const testRoot = mkdtempSync(join(tmpdir(), 'pre-merge-review-isolation-'));
@@ -35,6 +37,15 @@ function createRepository() {
   return { caseRoot, repo };
 }
 
+let sharedReadOnlyFixture;
+function getSharedReadOnlyRepo() {
+  if (!sharedReadOnlyFixture) {
+    sharedReadOnlyFixture = createRepository();
+    writeFileSync(join(sharedReadOnlyFixture.repo, 'untracked.txt'), 'must stay out\n');
+  }
+  return sharedReadOnlyFixture.repo;
+}
+
 function runScript(repo, ref, output) {
   return spawnSync('bash', [script, repo, ref, output], {
     cwd: repo,
@@ -42,17 +53,15 @@ function runScript(repo, ref, output) {
   });
 }
 
-function commandPath(command) {
-  const result = spawnSync('sh', ['-c', `command -v ${command}`], { encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.trim();
-}
-
 function portablePath() {
   const bin = mkdtempSync(join(testRoot, 'portable-bin-'));
   for (const command of ['bash', 'git', 'node']) {
-    symlinkSync(commandPath(command), join(bin, command));
+    const resolved = locate(command);
+    assert.ok(resolved, `missing required command on PATH: ${command}`);
+    symlinkSync(resolved, join(bin, command));
   }
+  const tarBin = locate('tar');
+  assert.ok(tarBin, 'missing required command on PATH: tar');
   const tar = join(bin, 'tar');
   writeFileSync(
     tar,
@@ -62,7 +71,7 @@ for argument do
     --no-same-owner|--no-same-permissions) exit 90 ;;
   esac
 done
-exec "${commandPath('tar')}" "$@"
+exec "${tarBin}" "$@"
 `,
   );
   chmodSync(tar, 0o755);
@@ -70,9 +79,8 @@ exec "${commandPath('tar')}" "$@"
 }
 
 test('exports the reviewed tracked tree without live git metadata or untracked files', () => {
-  const { caseRoot, repo } = createRepository();
-  writeFileSync(join(repo, 'untracked.txt'), 'must stay out\n');
-  const output = join(caseRoot, 'review-tree');
+  const repo = getSharedReadOnlyRepo();
+  const output = join(mkdtempSync(join(testRoot, 'export-')), 'review-tree');
 
   const result = runScript(repo, 'HEAD', output);
 
@@ -141,8 +149,23 @@ test('keeps tracked symlinks that resolve inside the exported tree', () => {
   assert.equal(readFileSync(join(output, 'a-dir-link', 'nested.txt'), 'utf8'), 'nested\n');
 });
 
+test('ignores tracked symlinks omitted from git archive by export-ignore', () => {
+  const { caseRoot, repo } = createRepository();
+  symlinkSync('tracked.txt', join(repo, 'ignored-link'));
+  writeFileSync(join(repo, '.gitattributes'), 'ignored-link export-ignore\n');
+  git(repo, 'add', '.gitattributes', 'ignored-link');
+  git(repo, ...gitIdentity, 'commit', '-qm', 'export-ignore symlink');
+  const output = join(caseRoot, 'review-tree');
+
+  const result = runScript(repo, 'HEAD', output);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(join(output, 'tracked.txt')), true);
+  assert.equal(existsSync(join(output, 'ignored-link')), false);
+});
+
 test('rejects an output directory inside the source repository', () => {
-  const { repo } = createRepository();
+  const repo = getSharedReadOnlyRepo();
   const output = join(repo, 'review-tree');
 
   const result = runScript(repo, 'HEAD', output);
@@ -155,8 +178,8 @@ test('rejects an output directory inside the source repository', () => {
 test('exports without external realpath or GNU-only tar flags', {
   skip: process.platform === 'win32' && 'the extensionless PATH shims need a POSIX command lookup',
 }, () => {
-  const { caseRoot, repo } = createRepository();
-  const output = join(caseRoot, 'review-tree');
+  const repo = getSharedReadOnlyRepo();
+  const output = join(mkdtempSync(join(testRoot, 'portable-')), 'review-tree');
   const env = { ...process.env, PATH: portablePath() };
 
   const result = spawnSync('bash', [script, repo, 'HEAD', output], {
@@ -231,16 +254,11 @@ test('pre-merge payload construction includes the complete diff, stat, and commi
   assert.match(codex, /\$FILE_STAT[\s\S]*?\$COMMIT_LOG[\s\S]*?\$DIFF/);
 });
 
-const REVIEWER_PROMPTS = [
-  'skills/pre-merge-review/reviewer-prompts/claude.md',
-  'skills/pre-merge-review/reviewer-prompts/codex.md',
-];
-
 test('reviewer prompts write and validate the output files, and the skill does not validate them again', () => {
   const skill = read('skills/pre-merge-review/SKILL.md');
   assert.doesNotMatch(skill, /validate-review-output" "\$OUT_DIR/);
 
-  for (const rel of REVIEWER_PROMPTS) {
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     const prompt = read(rel);
     const written = [...prompt.matchAll(/[^2]> "\$OUT_DIR\/([^"]+\.json)"/g)].map((match) => match[1]);
     assert.ok(written.length > 0, `${rel} should redirect reviewer output into $OUT_DIR`);
@@ -260,7 +278,7 @@ test('reviewer output survives until the skill has parsed both passes', () => {
   assert.match(preparationBlock, /^OUT_DIR=\$\(mktemp -d /m);
   assert.match(skill, /rm -rf -- "\$REVIEW_ROOT" "\$OUT_DIR"/);
 
-  for (const rel of REVIEWER_PROMPTS) {
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     for (const block of bashBlocks(read(rel))) {
       assert.doesNotMatch(block, /\btrap\b/, `${rel} should leave cleanup to the skill`);
       assert.doesNotMatch(block, /^OUT_DIR=/m, `${rel} should reuse the skill's $OUT_DIR for both passes`);
@@ -269,9 +287,12 @@ test('reviewer output survives until the skill has parsed both passes', () => {
 });
 
 test('reviewer failures map to the environment blocker, never to the test-failure blocker', () => {
-  for (const rel of REVIEWER_PROMPTS) {
+  const step3 = section(read('skills/pre-merge-review/SKILL.md'), '### Step 3: Run and parse each pass');
+  assert.match(step3, /schema violation \/ malformed output\) maps to blocker taxonomy #1/i);
+
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     const errors = section(read(rel), '## Error handling');
-    assert.match(errors, /\| Schema violation \/ malformed output \| #1 \|/);
-    assert.doesNotMatch(errors, /#5/, `${rel}: blocker #5 means test failures that do not converge`);
+    assert.match(errors, /blocker #1/i, `${rel} must map generic failures to blocker #1`);
+    assert.doesNotMatch(errors, /\|[^|\n]*#5[^|\n]*\|/, `${rel}: blocker #5 means test failures that do not converge`);
   }
 });

@@ -31,6 +31,16 @@ function setupRepo(name = 'repo') {
   return repo;
 }
 
+function setupCommittedRepo(name) {
+  const committed = setupRepo(name);
+  git(committed, 'add', 'plan-a.md', 'plan-b.md');
+  git(committed, ...gitIdentity, 'commit', '-qm', 'c1');
+  writeFileSync(join(committed, 'f'), 'y\n');
+  git(committed, 'add', 'f');
+  git(committed, ...gitIdentity, 'commit', '-qm', 'c2');
+  return committed;
+}
+
 const repo = setupRepo();
 const sddBase = join(repo, '.razorback', 'sdd');
 
@@ -308,13 +318,31 @@ test('the helpers take -C DIR and act on that working tree', () => {
 });
 
 test('review-package refuses an empty or non-descendant range with exit 3', () => {
-  const same = runScript(repo, 'review-package', 'plan-a.md', 'HEAD', 'HEAD');
+  const committed = setupCommittedRepo('review-range');
+
+  const same = runScript(committed, 'review-package', 'plan-a.md', 'HEAD', 'HEAD');
   assert.equal(same.status, 3);
   assert.match(same.stderr, /empty commit range/);
 
-  const reversed = runScript(repo, 'review-package', 'plan-a.md', 'HEAD', 'HEAD~1');
+  const reversed = runScript(committed, 'review-package', 'plan-a.md', 'HEAD', 'HEAD~1');
   assert.equal(reversed.status, 3);
   assert.match(reversed.stderr, /HEAD is not a descendant of BASE/);
+});
+
+test('sdd-workspace keeps artifacts worktree-local and self-ignored in a linked git worktree', () => {
+  const primary = setupCommittedRepo('worktree-primary');
+  const primaryDir = normalize(runScript(primary, 'sdd-workspace', 'plan-a.md').stdout.trim());
+
+  const worktree = join(testRoot, 'wt');
+  git(primary, 'worktree', 'add', '-q', worktree, '-b', 'wt-feature');
+  const worktreeRoot = git(worktree, 'rev-parse', '--show-toplevel').trim();
+  const worktreeDir = normalize(runScript(worktree, 'sdd-workspace', 'plan-a.md').stdout.trim());
+
+  assert.equal(worktreeDir, join(worktreeRoot, '.razorback', 'sdd', 'plan-a-622bfa9a0830'));
+  assert.notEqual(worktreeDir, primaryDir);
+
+  writeFileSync(join(worktreeDir, 'artifact.md'), 'y\n');
+  assert.equal(git(worktree, 'status', '--porcelain'), '');
 });
 
 test('task-brief matches a task id as a whole and keeps its lettered sub-tasks', () => {

@@ -1,6 +1,6 @@
 ---
 name: receiving-code-review
-description: Checks each review comment against the code before acting, pushes back with technical reasons when a comment is wrong, and fixes accepted items one at a time with a covering test. Use when receiving code review feedback, PR review comments, or external reviewer findings, before implementing suggestions, especially when feedback seems unclear or technically questionable.
+description: Verifies review comments against source, pushes back with evidence when wrong, and fixes accepted items with tests. Use when receiving PR, code, or external review feedback before acting, especially if comments are unclear or questionable.
 ---
 
 # Code Review Reception

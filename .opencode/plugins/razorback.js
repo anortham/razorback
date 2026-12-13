@@ -17,25 +17,37 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Simple frontmatter extraction (avoid dependency on skills-core for bootstrap)
-const extractAndStripFrontmatter = (content) => {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!match) return { frontmatter: {}, content };
+// Strip leading YAML frontmatter (supports LF and CRLF)
+const stripFrontmatter = (content) => {
+  const match = content.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n+|$)([\s\S]*)$/);
+  return match ? match[1] : content;
+};
 
-  const frontmatterStr = match[1];
-  const body = match[2];
-  const frontmatter = {};
+const HARNESS_OPEN = /^<!-- harness:([a-z-]+) -->$/;
+const HARNESS_CLOSE = '<!-- /harness -->';
 
-  for (const line of frontmatterStr.split('\n')) {
-    const colonIdx = line.indexOf(':');
-    if (colonIdx > 0) {
-      const key = line.slice(0, colonIdx).trim();
-      const value = line.slice(colonIdx + 1).trim().replace(/^["']|["']$/g, '');
-      frontmatter[key] = value;
+// Drop harness blocks belonging to other harnesses, matching hooks/session-start.
+// Fails open so a filter bug or all-other-harness file never injects an empty payload.
+const filterHarnessBlocks = (content, keep) => {
+  const lines = content.split(/\r?\n/);
+  const kept = [];
+  let skip = false;
+
+  for (const line of lines) {
+    const openMatch = line.match(HARNESS_OPEN);
+    if (openMatch) {
+      skip = openMatch[1] !== keep;
+      continue;
     }
+    if (line === HARNESS_CLOSE) {
+      skip = false;
+      continue;
+    }
+    if (!skip) kept.push(line);
   }
 
-  return { frontmatter, content: body };
+  const filtered = kept.join('\n').replace(/\n+$/, '');
+  return filtered || content.replace(/\r\n/g, '\n').replace(/\n+$/, '');
 };
 
 // Opening of every injected bootstrap part. The already-injected guard matches
@@ -45,14 +57,25 @@ export const BOOTSTRAP_MARKER = '<EXTREMELY_IMPORTANT>\nYou have razorback.';
 
 export const RazorbackPlugin = async ({ client, directory }) => {
   const razorbackSkillsDir = path.resolve(__dirname, '../../skills');
+  let cachedBootstrap;
 
-  // Helper to generate bootstrap content
+  // Helper to generate bootstrap content lazily once per plugin instance
   const getBootstrapContent = () => {
-    const skillPath = path.join(razorbackSkillsDir, 'using-razorback', 'SKILL.md');
-    if (!fs.existsSync(skillPath)) return null;
+    if (cachedBootstrap !== undefined) return cachedBootstrap;
 
-    const fullContent = fs.readFileSync(skillPath, 'utf8');
-    const { content } = extractAndStripFrontmatter(fullContent);
+    const skillPath = path.join(razorbackSkillsDir, 'using-razorback', 'SKILL.md');
+    let fullContent;
+    try {
+      fullContent = fs.readFileSync(skillPath, 'utf8');
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        cachedBootstrap = null;
+        return null;
+      }
+      throw err;
+    }
+
+    const content = filterHarnessBlocks(stripFrontmatter(fullContent), 'opencode');
 
     const toolMapping = `**Tool Mapping for OpenCode:**
 When skills reference tools, substitute OpenCode equivalents:
@@ -64,7 +87,7 @@ When skills reference tools, substitute OpenCode equivalents:
 
 Use OpenCode's native \`skill\` tool to list and load skills.`;
 
-    return `${BOOTSTRAP_MARKER}
+    cachedBootstrap = `${BOOTSTRAP_MARKER}
 
 **IMPORTANT: The using-razorback skill content is included below. It is ALREADY LOADED - you are currently following it. Do NOT use the skill tool to load "using-razorback" again - that would be redundant.**
 
@@ -72,6 +95,7 @@ ${content}
 
 ${toolMapping}
 </EXTREMELY_IMPORTANT>`;
+    return cachedBootstrap;
   };
 
   return {
@@ -98,11 +122,12 @@ ${toolMapping}
     // is updated. Track OpenCode release notes when upgrading.
     'experimental.chat.messages.transform': async (_input, output) => {
       try {
-        const bootstrap = getBootstrapContent();
-        if (!bootstrap || !output.messages.length) return;
+        if (!output.messages.length) return;
         const firstUser = output.messages.find(m => m.info.role === 'user');
         if (!firstUser || !firstUser.parts.length) return;
         if (firstUser.parts.some(p => p.type === 'text' && p.text.startsWith(BOOTSTRAP_MARKER))) return;
+        const bootstrap = getBootstrapContent();
+        if (!bootstrap) return;
         const ref = firstUser.parts[0];
         firstUser.parts.unshift({ ...ref, type: 'text', text: bootstrap });
       } catch (err) {

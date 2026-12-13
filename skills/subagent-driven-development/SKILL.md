@@ -1,76 +1,74 @@
 ---
 name: subagent-driven-development
-description: Runs an approved plan with a fresh implementer subagent per task, in parallel where tasks are independent, with inline review by the lead and a durable progress ledger. Use when an approved implementation plan has independent tasks that can run in parallel, or tasks whose separate context has a clear benefit, and the harness can launch subagents.
+description: Executes an approved plan via fresh implementer subagents (parallel when independent) with lead inline review and a progress ledger. Use when a plan has independent or isolation-worthy tasks and delegation is available. Not for single-agent plan runs (razorback:executing-plans).
 ---
 
 # Subagent-Driven Development
 
-Fresh subagent per delegated task. Lead reviews inline (spec + quality). Independent tasks fan out in parallel; dependent tasks run serialized. Commit mode decides who commits.
+Fresh subagent per delegated task; lead reviews inline (spec + quality). Independent tasks fan out in parallel; dependent tasks run serialized. Commit mode decides who commits.
 
-Dispatch, follow-up, and wait tool names per harness: read `references/harness-dispatch.md` before the first dispatch. Explicit Cursor/Composer delegation from another harness goes through `razorback:cursor-agent`; this lead still owns review and verification. Use the harness default model unless the user, environment, or lead selects another.
+Read `references/harness-dispatch.md` before first dispatch for harness dispatch/follow-up/wait tools. Explicit Cursor/Composer delegation from another harness uses `razorback:cursor-agent`; this lead still owns review and verification. Use the harness default model unless the user, environment, or lead selects another.
 
 ## When to Use
 
-- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` when a plan file exists. No worker.
-- Plan, but no delegation or explicitly selected single-agent → `razorback:executing-plans`.
-- Plan with independent tasks, or tasks whose separate context has a clear benefit (a large unfamiliar area, a context the lead should not fill), and delegation is available and permitted → this skill. 2+ independent tasks → parallel batches; a dependent task that still benefits from a separate context → a serialized lane.
+- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. No worker.
+- Plan without delegation or single-agent selected → `razorback:executing-plans`.
+- Plan with independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → this skill (2+ independent → parallel batch; dependent needing isolation → serialized lane).
 
 ## Step 1: Extract Tasks from the Plan
 
-`SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill. Shell variables do not survive between tool calls, so set `SKILL_DIR=<that absolute path>` at the start of each shell command that runs a script.
+Set `SKILL_DIR=<this skill's absolute directory>` at the start of every shell command that invokes a helper script (shell vars do not persist across calls).
 
-1. Read the plan once. `TaskCreate` per task. If the plan names a Spec, read that too: the spec is the authority the plan argues from, and conflicts inside the plan resolve against it. A plan with no reachable spec gets a ledger note saying so — rulings made without one are provisional.
-2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE) && cat "$ws/progress.md"`. Trust it only when its first line names this plan file; any other ledger (or a stray one at the old flat path) is another plan's — leave it, start fresh.
-3. Tasks marked complete **with a named commit** are DONE (verify with `git log`). A completion line whose SHA is missing, `pending`, or absent from `git log` is **INCOMPLETE** — the `parallel-lead-commit` crash window: `git status`, inspect the task's owned files, then re-review and commit the approved edits (Commit Mode Contract) or re-dispatch.
-4. Read the plan's areas so review can spot drift.
-5. Validate the plan's `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together. Safe = non-overlapping file ownership, no ordering dependency, `Serialization required: No`. Serialized lanes need `Serialization required: Yes` plus a `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
-6. **Pre-dispatch conflict scan:** before dispatching Task 1, read `references/preflight.md` (this directory), write its conflict table to the ledger, and rule on every conflict it finds.
+1. Read the plan once and `TaskCreate` per task. If the plan names a Spec, read that too — conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
+2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE) && cat "$ws/progress.md"`. Trust it only if line 1 names this plan file; ignore other ledgers or a stray `.razorback/sdd/progress.md`.
+3. Tasks complete **with a named commit** in `git log` are DONE. Missing, `pending`, or unverifiable SHAs are **INCOMPLETE** (`parallel-lead-commit` crash window): check `git status`, inspect owned files, then re-review and commit per Commit Mode Contract or re-dispatch.
+4. Read the plan's code areas so review catches drift.
+5. Validate `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together (disjoint file ownership, no ordering dependency, `Serialization required: No`). Serialized lanes require `Serialization required: Yes` + `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
+6. **Pre-dispatch conflict scan:** before Task 1, read `references/preflight.md`, write its conflict table to the ledger, and rule on every conflict.
 
 ## Step 2: Dispatch Implementer Subagent
 
-Template: `./implementer-prompt.md`. Record `BASE=$(git rev-parse HEAD)` first; review packages and fix diffs build from this BASE, never `HEAD~1`. Save the agent ID every dispatch returns.
+Template: `./implementer-prompt.md`. Record `BASE=$(git rev-parse HEAD)` first (build review packages/fix diffs from `BASE`, never `HEAD~1`). Save every returned agent ID.
 
-**The brief file is the single source of task requirements.** Task text and every exact value live only in `task-N-brief.md`, never in the spawn prompt, which introduces the brief path as "read this first — it is your requirements, with the exact values to use verbatim".
+**The brief file is the single source of requirements.** Task text and exact values live only in `task-N-brief.md`, never in the spawn prompt ("read this first — it is your requirements, with the exact values to use verbatim").
 
-Fill every section of the template: scene-setting, earlier-task interfaces and lead rulings (never prior-task summaries), file ownership, evidence directives, the API-shape evidence requirement, gate invariant, TDD, verification scope, commit mode, architecture-quality context, and the report path under `.razorback/sdd/<plan-key>/` (the worker returns only status, commits, test summary, concerns).
+Fill every template section: scene-setting, prior interfaces and lead rulings (no prior-task summaries), file ownership, evidence directives, the API-shape evidence requirement, gate invariant, TDD, verification scope, commit mode, architecture-quality context, and report path under `.razorback/sdd/<plan-key>/` (worker returns only status, commits, test summary, concerns).
 
-**Verification scopes** (`references/verification-scopes.md`, read before the first dispatch): workers run `worker-red-green` / `worker-ceiling`; the lead owns `affected-change`, `branch-gate`, `expensive-specialist` and the verification ledger. The plan's slow tier (browser, end-to-end, real database) runs once at the branch gate against all tasks, never after each task. A passing ledger entry for the same HEAD and scope is reusable.
+**Verification scopes** (`references/verification-scopes.md`, read before first dispatch): workers run `worker-red-green`/`worker-ceiling`; lead owns `affected-change`, `branch-gate`, `expensive-specialist`, and verification ledger. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. Passing ledger entries for the same HEAD + scope are reusable.
 
 ### Commit Mode Contract
 
-Every dispatch copies one mode into the worker prompt; fix rounds keep it.
+Copy one mode into every dispatch and fix prompt:
+- `serial-worker-commit`: single-threaded lane; after verification passes, worker stages only owned files and commits (with checkpoint artifact only when warranted).
+- `parallel-lead-commit`: safe batch of 2+; worker edits owned files, writes report, runs no `git add`/`git commit`; lead stages and commits after inline review.
 
-- `serial-worker-commit`: single-threaded lane. After assigned verification passes, the worker stages only its owned files and commits (with a checkpoint artifact only when the checkpoint policy calls for one).
-- `parallel-lead-commit`: safe batch of 2+. The worker edits owned files, writes the report, runs no `git add`/`git commit`. The lead stages and commits after inline review.
+Approved scope authorizes local commits. If user/host rules forbid commits, preserve the reviewed diff and report that boundary; never fabricate a SHA.
 
-Local commits in both modes are authorized by the approved scope. If a user or host instruction prohibits commits, preserve the reviewed diff and report that approval boundary; never fabricate a completion SHA.
+**Lead staging (`parallel-lead-commit`):** tick the task's acceptance-criteria checkboxes. When the checkpoint policy calls for a checkpoint, the lead writes it before the commit. Explicitly stage the reviewed task's owned files plus the plan file, and that checkpoint artifact when one exists — `git add <owned paths> <plan file> [<checkpoint>]` — then commit. Never `git add -A`, `git add .`, or `git commit -a` (sibling workers hold unreviewed edits).
 
-**Lead staging (`parallel-lead-commit`):** tick the task's acceptance-criteria checkboxes. When the checkpoint policy calls for a checkpoint, the lead writes it before the commit. Explicitly stage the reviewed task's owned files plus the plan file, and that checkpoint artifact when one exists — `git add <owned paths> <plan file> [<checkpoint>]` — then commit. Never `git add -A`, `git add .`, or `git commit -a`: sibling workers hold unreviewed in-flight edits.
-
-**Commit before you record:** commit first, then write the durable-progress line with the real commit SHA. A completion record without a verifiable commit strands work in the crash window.
+**Commit before you record:** commit first, then write the durable-progress line with the real commit SHA.
 
 ## File Handoffs
 
-Scripts live in this skill's `scripts/` (`"$SKILL_DIR/scripts/…"`), not the target repo. They need bash, git, and Node.js on `PATH`. Run each by its absolute path from the working tree you execute in, never by `cd` into the skill directory; `-C DIR` points a helper at another checkout or worktree. They act on the current directory's repository and stop with exit 2 outside one or before its first commit (a new project needs `git init` and a first commit first). `task-brief PLAN_FILE N` writes `task-N-brief.md` under the plan's workspace and prints the path. The worker writes `task-N-report.md` beside it; fix rounds append. `review-package PLAN_FILE BASE HEAD` builds a focused diff for the lead; no reviewer subagents.
+Helpers live in `"$SKILL_DIR/scripts/"` (`sdd-workspace`, `task-brief`, `review-package`). Run by absolute path from the working tree (`-C DIR` for another checkout). `"$SKILL_DIR/scripts/task-brief" PLAN_FILE N` writes `task-N-brief.md` (worker writes `task-N-report.md` beside it); `"$SKILL_DIR/scripts/review-package" PLAN_FILE BASE HEAD` builds the lead's focused diff (no reviewer subagents). Details and exit codes: `references/ledger.md`.
 
 ## Durable Progress
 
-Workspace: `"$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE` prints `<repo-root>/.razorback/sdd/<plan-key>/` (git-ignored; other plans' directories are never yours; a stray `.razorback/sdd/progress.md` is another plan's). Ledger `<workspace>/progress.md`, first line `# Razorback SDD ledger — plan: <plan file path>`; line formats in `references/ledger.md` (this directory). Commit before you record: a completion line carries the real commit SHA.
+Workspace: `"$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE` → git-ignored `<repo-root>/.razorback/sdd/<plan-key>/` (ignore stray `.razorback/sdd/progress.md`). Ledger `<workspace>/progress.md` starts with `# Razorback SDD ledger — plan: <plan file path>`. Commit before recording a real commit SHA. Formats and cleanup: `references/ledger.md`.
 
 ### Parallel Dispatch (Independent Tasks)
 
-One call per task in a single turn; file ownership per subagent. Coupled tasks (same files, shared state, ordering) run one at a time with the `Dependency reason` recorded. Review each task inline as it returns; never batch reviews. After a completed batch of file writes, re-read the changed source before the next dispatch.
+One call per task in a single turn; disjoint file ownership. Coupled tasks run serialized with `Dependency reason`. Review each task inline as it returns; never batch reviews. After a completed batch of file writes, re-read the changed source before the next dispatch.
 
 ### Batch Small Same-Shape Work
 
-When the plan lists several tasks that are each a small, independent edit of the same kind — the same one-line fix, constant change, or field addition repeated across files — do not dispatch one subagent per task. Compose ONE dispatch brief listing every file and its change, send the whole batch to a single subagent, and review its diff as one unit. Reserve one-dispatch-per-task for work that needs its own judgment, its own tests, or its own review surface.
-
+For several small, independent same-shape edits (repeated one-line fix, constant, or field addition), send ONE dispatch brief to one subagent and review its diff as one unit. Reserve per-task dispatch for work needing its own judgment, tests, or review surface.
 
 ## Step 3: Lead Inline Review
 
 One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt.md`, `./code-quality-reviewer-prompt.md`.
 
-**Spec:** everything requested, nothing extra, no misread requirement. A logged better approach that keeps the task's binding parts is not a deviation. Read the changed files. The report must show API-shape evidence for every symbol, signature, config shape, route, CLI flag, or public contract — a guessed shape goes back.
+**Spec:** everything requested, nothing extra (logged better approaches keeping binding parts are valid). Read changed files; reports must prove every symbol, signature, config shape, route, CLI flag, or public contract from source.
 
 **architecture-quality:** the worker preserved the approved architecture or reported a plan mismatch; reject worker-local redesigns of that shape, not a logged better approach inside it.
 - Does this keep complexity local?
@@ -80,29 +78,27 @@ One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt
 - Did this avoid speculative extensibility?
 - Did it fix the structural cause, not only the symptom?
 
-**Quality:** tests assert meaningful values; no duplication, tight coupling, unclear names, missing error paths. Read the key symbols and search for the callers of a changed API. Do not ask a reviewer or yourself to re-run tests the implementer already ran on the same code — the implementer's report carries the test evidence. Reviewers will not re-run tests for you; if evidence is missing or illegible, re-read the report or bounce it back to the worker to provide pristine test output rather than rerunning full test suites. Concrete plans get a quality-focused pass; ambiguous or safety-sensitive tasks get the full pass.
+**Quality:** meaningful assertions; no duplication, tight coupling, unclear names, or missing error paths. Read key symbols and search callers of changed APIs. Reviewers will not re-run tests the implementer already ran on the same code — if evidence is missing/illegible, re-read the report or bounce it back. Concrete plans get a quality-focused pass; ambiguous/safety-sensitive tasks get the full pass.
 
-**Severity:** only Critical and Important enter the fix loop (Step 4). Minor → `minor (deferred)` ledger line for Step 4a.
+**Severity:** Critical/Important enter Step 4; Minor → `minor (deferred)` ledger line for Step 4a.
 
-**Review cap: 3 iterations.** If the 3rd still fails: (1) dispatch a fresh implementer with reframed context (`./fix-prompt.md`, "Reframed-Context Attempt") — the 4th attempt's value is the reframing; skip it if no honest reframe exists; (2) if that fails, adjudicate.
+**Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). Procedure: `references/fix-loop.md`.
 
-**Cap adjudication** (only at the cap). Rule each open finding: **Contested** (wrong or not required by the plan) or **Real but deferred** (no later task builds on it) → record, continue; **Real and load-bearing** (later tasks depend on it) → stop per blocker taxonomy #5. Every ruling is a ledger line and appears in the morning report's "Blockers hit"; an unruled open finding is a broken run.
-
-**Approved:** `parallel-lead-commit` → lead stages and commits per the Commit Mode Contract. Either mode → `TaskUpdate` complete and move on; bookkeeping, not a stop.
+**Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → `TaskUpdate` complete and continue.
 
 ## Step 4: Fixes
 
-Read `references/fix-loop.md` (this directory) before every fix round, even when you read it earlier in this session: it holds the resume path to the saved implementer, the scoped re-review, the fix-round ledger line, and the review campaign boundary. Iterations 1-3 resume the worker; the 4th attempt is the reframed fresh dispatch from Step 3.
+Read `references/fix-loop.md` before every fix round (even if read earlier): it holds resume routing, scoped re-review, 4th-attempt/cap adjudication, ledger lines, and the campaign boundary. Iterations 1–3 resume the saved worker; 4th is a reframed fresh dispatch.
 
 ## Step 4a: Pre-merge external review (if chosen)
 
-Reviewer choice `codex` or `claude`: ensure the ledger has a passing `branch-gate` for the current HEAD (run it now if not). Branch-gate includes the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`); `none declared` skips them and is rendered in the morning report. Then invoke `razorback:pre-merge-review` with the plan path, reviewer choice, verification strategy, verification ledger, and the ledger's deferred lines. `none` skips this step. Pre-merge-review owns the bounded campaign — one general pass plus one security pass, classification, fix dispatch, verification, the terminal `REVIEW CAMPAIGN STATUS` block; fixes verify locally with no post-fix external re-review. Then Step 5.
+Reviewer `codex` or `claude`: ensure a passing `branch-gate` ledger entry for current HEAD (run now if missing, including the plan's declared Security scope `security-secrets`/`security-deps` — `razorback:security-review`; `none declared` skips them). Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, verification ledger, and deferred ledger lines (`none` skips Step 4a). It owns the bounded campaign: one general pass plus one security pass, fixes, local verification (no post-fix external re-review), and terminal `REVIEW CAMPAIGN STATUS`. Then Step 5.
 
 ## Step 5: Complete
 
-1. **Collect rulings:** collect every `Ruling:` and `cap ruling` ledger line into the final message under "Rulings I made", in the order made, each with what it costs if wrong.
-2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), which is Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once, and a passing ledger entry for this HEAD is reused.
-3. **Clean up only after the finish skill reports `Complete`:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE`. The helper checks the plan ledger and removes only known artifacts. If it refuses a link, unknown file, or ledger mismatch, report the reason and leave the workspace intact. Never delete a workspace by hand. On `Blocked`, `Partial`, or `Awaiting publication approval`, keep the workspace: the resumed run reads its ledger.
+1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong.
+2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once.
+3. **Clean up only after the finish skill reports `Complete`:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
 
 ## Blockers
 
@@ -123,27 +119,13 @@ Anything else: pick the plan-consistent option, note the choice in your report, 
 
 ## Checkpoints
 
-Write a `goldfish:checkpoint` only when it carries information a later session needs: a consequential decision (with the rejected alternative), a surprising failure with evidence, or unfinished work that needs a handoff. When a checkpoint is warranted for a commit, write it before that commit and explicitly stage the checkpoint artifact with the files that commit owns. Routine commits and phase boundaries need no checkpoint. If Goldfish is unavailable, record the same facts in the plan, the ledger, or the run report.
+Follow `razorback:using-razorback` `references/checkpoint-policy.md` (warranted commits, likely context loss, pre/post Step 4a review; routine commits/phase boundaries need none; non-blocking).
 
-In `parallel-lead-commit` workers neither checkpoint nor commit; the lead owns both.
-
-The lead also checkpoints at these handoff moments:
-
-1. **Likely context loss** — before compaction or a session end with work unfinished: current task, decisions made, next step, branch and worktree path. A multi-phase plan runs in one worktree by default; a phase that opens its own runs Step 0b of `razorback:using-git-worktrees` first.
-2. **Pre-review** — before Step 4a begins (if a reviewer was chosen): reviewer choice, diff range, verification strategy, the immutable REVIEW CAMPAIGN setup and current counters.
-3. **Post-review** — after Step 4a completes: findings, classifications, fix commits, and the terminal `REVIEW CAMPAIGN STATUS` block.
-
-`razorback:finishing-a-development-branch` owns the checkpoint of an unfinished stop at the end of the run. A run that ends with an open PR saves no further checkpoint.
-
-Save another checkpoint only when durable task state changes; an unchanged resume does not create a duplicate checkpoint.
-
-Never create a checkpoint-only follow-up commit; it would need another checkpoint and recurse.
-
-A checkpoint is a fast, non-blocking memory write — never a stop, a review gate, or a reason to ask the user anything. A phase boundary is not a stop: finishing a phase never means pausing for confirmation. Write it and immediately continue.
+In `parallel-lead-commit`, workers neither checkpoint nor commit; the lead owns both.
 
 ## Recovery
 
-On a resumed run only (a post-compaction note, a mismatch between expected and actual conversation state, or the user says "resume"), follow the orientation sequence in the `razorback:using-razorback` skill's `references/run-recovery.md` before continuing, including its "Delegated runs" section. A fresh run enters at Step 1 and skips it.
+On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` including "Delegated runs". Fresh runs enter at Step 1.
 
 ## Rationalizations
 
@@ -159,24 +141,11 @@ On a resumed run only (a post-compaction note, a mismatch between expected and a
 ## Red Flags
 
 **Never:**
-- Start implementation on main/master branch without explicit user consent
-- Skip inline review (it consistently catches real issues)
-- Proceed to the next task while any review has open issues
-- Dispatch parallel implementer subagents on overlapping files (conflicts)
-- Let parallel-batch workers race on `git add` or `git commit`
-- Stage a `parallel-lead-commit` task outside the Commit Mode Contract, or record it complete before its lead commit exists with a real SHA
-- Make the subagent read the plan file, or paste task text and exact values into the dispatch prompt (point the worker at its task brief — Step 2)
-- Skip scene-setting context (the subagent needs to know where the task fits)
-- Ignore subagent questions (answer before letting them proceed)
-- Skip the re-review after a fix
-- Extend the fix loop with Minor findings or with observations outside the fix diff — both go to the deferred list
-- Close an open finding at the cap without a recorded ruling
-- Dispatch a separate reviewer subagent when the lead can review inline
-- Approve work from an implementer who cannot show the evidence behind its API shapes
-- Open a new phase worktree without running the Step 0b inventory against the prior phase's
-- Reach Step 5 without the list of every worktree and branch the run and its subagents created
-- Pause for user input between tasks: the plan is approved, so run it to completion; only the blocker taxonomy stops it
+- Start implementation on main/master without explicit user consent
+- Ignore subagent questions (answer before they proceed)
+- Make a subagent read the plan file or paste exact task text into the spawn prompt (use `task-N-brief.md`)
+- Pause for user input between tasks: only the blocker taxonomy stops an approved plan
 
 ## Integration
 
-`razorback:using-git-worktrees` first (Step 0b inventories outstanding worktrees; `source-control-hygiene.md` Check A before creating one; Check B runs once, in the finish skill). `razorback:writing-plans` produces the plan; `razorback:requesting-code-review` supplies inline review criteria; `razorback:finishing-a-development-branch` finishes. `razorback:executing-plans` covers single-agent or no-delegation runs.
+`razorback:using-git-worktrees` first (Step 0b + `source-control-hygiene.md` Check A; Check B runs once in finish). `razorback:writing-plans` writes the plan; `razorback:requesting-code-review` supplies review criteria; `razorback:finishing-a-development-branch` finishes; `razorback:executing-plans` handles single-agent runs.

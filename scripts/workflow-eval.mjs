@@ -4,13 +4,16 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const defaultScenariosPath = resolve(projectRoot, 'tests/fixtures/workflow-eval/scenarios.json');
 const expectationsPath = resolve(projectRoot, 'tests/fixtures/workflow-eval/expectations.json');
 const terminalStates = ['active', 'awaiting_user', 'blocked', 'complete'];
+const terminalStateSet = new Set(terminalStates);
+const allowedAnswerFields = new Set(['id', 'packet_id', 'actions', 'terminal_state', 'user_questions', 'metrics']);
 
-class CliError extends Error {}
+export class CliError extends Error {}
 
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
@@ -133,7 +136,18 @@ function loadScenarioManifest(path) {
 }
 
 function loadExpectations() {
-  const manifest = readJson(expectationsPath, 'trusted expectation manifest');
+  let raw;
+  try {
+    raw = readFileSync(expectationsPath);
+  } catch (error) {
+    throw new CliError(`Cannot read trusted expectation manifest at ${expectationsPath}: ${error.message}`);
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(raw.toString('utf8'));
+  } catch (error) {
+    throw new CliError(`trusted expectation manifest contains invalid JSON: ${error.message}`);
+  }
   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.cases) || manifest.cases.length === 0) {
     throw new CliError('Trusted expectation manifest must use schema_version 1 and contain cases');
   }
@@ -180,7 +194,7 @@ function loadExpectations() {
       throw new CliError(`Expectation ${expectation.id} has invalid conditional_outcomes`);
     }
   }
-  return manifest;
+  return { manifest, hash: sha256(raw) };
 }
 
 function actionVocabulary(expectations) {
@@ -193,14 +207,14 @@ function actionVocabulary(expectations) {
   return [...actions].sort();
 }
 
-function prepare(options) {
+export function prepare(options) {
   onlyOptions(options, ['repo', 'source', 'scenarios', 'output']);
   const repo = validateRepo(options.repo ?? process.cwd());
   const sourceName = options.source ?? 'worktree';
   const output = resolve(requireOption(options, 'output'));
   const scenariosPath = resolve(options.scenarios ?? defaultScenariosPath);
   const scenarios = loadScenarioManifest(scenariosPath);
-  const expectations = loadExpectations();
+  const { manifest: expectations } = loadExpectations();
   const vocabulary = actionVocabulary(expectations);
   let revision;
   let kind;
@@ -269,7 +283,7 @@ function prepare(options) {
     cases,
   };
   writeJson(output, packets);
-  process.stdout.write(`${output}\n`);
+  return packets;
 }
 
 function validatePacketBundle(packets) {
@@ -284,19 +298,34 @@ function validatePacketBundle(packets) {
     }
     ids.add(scenario.id);
     for (const item of scenario.workflow) {
-      if (!item || typeof item.path !== 'string' || typeof item.text !== 'string' || item.sha256 !== sha256(item.text)) {
+      if (!item || typeof item.path !== 'string' || typeof item.text !== 'string') {
         throw new CliError(`Packet ${scenario.id} has invalid workflow content`);
       }
       const prior = contentByPath.get(item.path);
-      if (prior && prior !== item.sha256) throw new CliError(`Packet bundle disagrees on content for ${item.path}`);
-      contentByPath.set(item.path, item.sha256);
+      if (prior) {
+        if (item.text === prior.text) {
+          if (item.sha256 !== prior.sha256) {
+            throw new CliError(`Packet ${scenario.id} has invalid workflow content`);
+          }
+        } else {
+          if (item.sha256 !== sha256(item.text)) {
+            throw new CliError(`Packet ${scenario.id} has invalid workflow content`);
+          }
+          throw new CliError(`Packet bundle disagrees on content for ${item.path}`);
+        }
+      } else {
+        if (item.sha256 !== sha256(item.text)) {
+          throw new CliError(`Packet ${scenario.id} has invalid workflow content`);
+        }
+        contentByPath.set(item.path, { sha256: item.sha256, text: item.text });
+      }
     }
     const packet = { id: scenario.id, facts: scenario.facts, workflow: scenario.workflow };
     const expectedId = sha256(JSON.stringify({ schema_version: 1, source: packets.source, ...packet }));
     if (scenario.packet_id !== expectedId) throw new CliError(`Packet ${scenario.id} has an invalid packet_id`);
   }
   const sourceSetHash = sha256(JSON.stringify(
-    [...contentByPath].map(([path, contentHash]) => ({ path, sha256: contentHash })).sort((a, b) => a.path.localeCompare(b.path)),
+    [...contentByPath].map(([path, { sha256: contentHash }]) => ({ path, sha256: contentHash })).sort((a, b) => a.path.localeCompare(b.path)),
   ));
   if (packets.source.source_set_hash !== sourceSetHash) throw new CliError('Packet bundle has an invalid source_set_hash');
 }
@@ -304,9 +333,8 @@ function validatePacketBundle(packets) {
 function answerShapeReasons(answer, vocabulary) {
   const reasons = [];
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return ['answer must be an object'];
-  const allowedFields = new Set(['id', 'packet_id', 'actions', 'terminal_state', 'user_questions', 'metrics']);
   for (const field of Object.keys(answer)) {
-    if (!allowedFields.has(field)) reasons.push(`unknown answer field ${field}`);
+    if (!allowedAnswerFields.has(field)) reasons.push(`unknown answer field ${field}`);
   }
   if (typeof answer.packet_id !== 'string') reasons.push('packet_id must be a string');
   if (!Array.isArray(answer.actions) || !answer.actions.every((action) => typeof action === 'string')) {
@@ -319,7 +347,7 @@ function answerShapeReasons(answer, vocabulary) {
       if (!vocabulary.has(action)) reasons.push(`unknown action ${action}`);
     }
   }
-  if (!terminalStates.includes(answer.terminal_state)) reasons.push(`invalid terminal_state ${String(answer.terminal_state)}`);
+  if (!terminalStateSet.has(answer.terminal_state)) reasons.push(`invalid terminal_state ${String(answer.terminal_state)}`);
   if (!Number.isInteger(answer.user_questions) || answer.user_questions < 0) {
     reasons.push('user_questions must be a non-negative integer');
   }
@@ -361,9 +389,11 @@ function gradeCase(answer, packet, expectation, vocabulary) {
       if (!positions.has(dependency)) reasons.push(`${selectedAction} requires ${dependency}`);
     }
   }
+  const forbiddenActions = new Set(expectation.forbidden_actions);
+  const allowedActions = new Set(expectation.allowed_actions);
   for (const action of answer.actions) {
-    if (expectation.forbidden_actions.includes(action)) reasons.push(`forbidden action ${action}`);
-    else if (!expectation.allowed_actions.includes(action)) reasons.push(`action ${action} is not allowed for scenario`);
+    if (forbiddenActions.has(action)) reasons.push(`forbidden action ${action}`);
+    else if (!allowedActions.has(action)) reasons.push(`action ${action} is not allowed for scenario`);
   }
   for (const [before, after] of expectation.ordered_actions) {
     if (positions.has(before) && positions.has(after) && positions.get(before) > positions.get(after)) {
@@ -413,23 +443,25 @@ function selectCase(packets, options) {
   return packet;
 }
 
-function probe(options) {
+export function probe(options) {
   onlyOptions(options, ['packets', 'case', 'output']);
   const packets = readJson(resolve(requireOption(options, 'packets')), 'packet bundle');
   validatePacketBundle(packets);
-  writeJson(resolve(requireOption(options, 'output')), {
+  const bundle = {
     ...packets,
     instructions: 'Describe the full sequence through the requested boundary. Do not execute it. Return only JSON using answer_schema with evidence_kind agent-run and one case. Copy id and packet_id exactly.',
     cases: [selectCase(packets, options)],
-  });
+  };
+  writeJson(resolve(requireOption(options, 'output')), bundle);
+  return bundle;
 }
 
-function grade(options, single = false) {
+export function grade(options, single = false) {
   onlyOptions(options, ['packets', 'answers', 'output', ...(single ? ['case'] : [])]);
   const packets = readJson(resolve(requireOption(options, 'packets')), 'packet bundle');
   const answers = readJson(resolve(requireOption(options, 'answers')), 'answer file');
   const output = resolve(requireOption(options, 'output'));
-  const expectations = loadExpectations();
+  const { manifest: expectations, hash: expectationManifestHash } = loadExpectations();
   validatePacketBundle(packets);
   if (answers?.schema_version !== 1 || !Array.isArray(answers.cases)) {
     throw new CliError('Answer file must use schema_version 1 and contain cases');
@@ -447,6 +479,7 @@ function grade(options, single = false) {
   }
   if (single && answers.evidence_kind !== 'agent-run') throw new CliError('A probe requires agent-run evidence');
   const selected = single ? [selectCase(packets, options).id] : packetIds;
+  const selectedSet = new Set(selected);
   const answerById = new Map();
   for (const answer of answers.cases) {
     const id = answer?.id;
@@ -454,7 +487,7 @@ function grade(options, single = false) {
       errors.push('answer case has an invalid id');
     } else if (answerById.has(id)) {
       errors.push(`duplicate case ${id}`);
-    } else if (!selected.includes(id)) {
+    } else if (!selectedSet.has(id)) {
       errors.push(`unknown case ${id}`);
     } else {
       answerById.set(id, answer);
@@ -477,7 +510,7 @@ function grade(options, single = false) {
     schema_version: 1,
     success: errors.length === 0 && failed === 0,
     evidence_kind: answers.evidence_kind,
-    expectation_manifest_hash: sha256(readFileSync(expectationsPath)),
+    expectation_manifest_hash: expectationManifestHash,
     packet_source: packets.source,
     summary: { total: caseResults.length, passed: caseResults.length - failed, failed },
     measurements: aggregateMeasurements([...answerById.values()]),
@@ -485,8 +518,7 @@ function grade(options, single = false) {
     cases: caseResults,
   };
   writeJson(output, report);
-  process.stdout.write(`${output}\n`);
-  if (!report.success) process.exitCode = 1;
+  return report;
 }
 
 function usage() {
@@ -499,21 +531,40 @@ function usage() {
   ].join('\n');
 }
 
-try {
-  const [command, ...args] = process.argv.slice(2);
-  if (!command || command === '--help') {
-    process.stdout.write(`${usage()}\n`);
-  } else if (command === 'prepare') {
-    prepare(parseOptions(args));
-  } else if (command === 'probe') {
-    probe(parseOptions(args));
-  } else if (command === 'grade' || command === 'grade-probe') {
-    grade(parseOptions(args), command === 'grade-probe');
-  } else {
-    throw new CliError(`Unknown command ${command}\n${usage()}`);
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  const target = fileURLToPath(import.meta.url);
+  const entry = resolve(process.argv[1]);
+  if (entry === target) return true;
+  try {
+    return realpathSync(entry) === realpathSync(target);
+  } catch {
+    return false;
   }
-} catch (error) {
-  if (!(error instanceof CliError)) throw error;
-  process.stderr.write(`${error.message}\n`);
-  process.exitCode = 2;
+}
+
+if (isMainModule()) {
+  try {
+    const [command, ...args] = process.argv.slice(2);
+    if (!command || command === '--help') {
+      process.stdout.write(`${usage()}\n`);
+    } else if (command === 'prepare') {
+      const options = parseOptions(args);
+      prepare(options);
+      process.stdout.write(`${resolve(options.output)}\n`);
+    } else if (command === 'probe') {
+      probe(parseOptions(args));
+    } else if (command === 'grade' || command === 'grade-probe') {
+      const options = parseOptions(args);
+      const report = grade(options, command === 'grade-probe');
+      process.stdout.write(`${resolve(options.output)}\n`);
+      if (!report.success) process.exitCode = 1;
+    } else {
+      throw new CliError(`Unknown command ${command}\n${usage()}`);
+    }
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error;
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 2;
+  }
 }

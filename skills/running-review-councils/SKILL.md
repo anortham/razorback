@@ -1,6 +1,6 @@
 ---
 name: running-review-councils
-description: Runs a council (several reviewers, one topic each) over a diff or a subsystem and writes one findings file that a later fix session can work through. Use when the user asks for a council, a panel, a deep or multi-perspective review, a review before a release or a handoff, or an overnight review. Not for the normal review of a finished change (razorback:requesting-code-review), one external reviewer before merge (razorback:pre-merge-review), or two models that check each other (razorback:cross-model-convergence).
+description: Runs a multi-seat review council over a diff or subsystem and writes one findings file without fixes. Use for a council, panel, deep, overnight, or pre-release review. Not for normal (razorback:requesting-code-review), pre-merge (razorback:pre-merge-review), or convergence reviews (razorback:cross-model-convergence).
 ---
 
 # Running Review Councils

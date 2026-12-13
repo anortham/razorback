@@ -12,11 +12,7 @@
 // Usage: node scripts/check-rule-copies.mjs [root]   (root defaults to the repo root)
 import fs from 'node:fs';
 import path from 'node:path';
-
-const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(import.meta.dirname, '..');
-
-const read = (relPath) =>
-  fs.readFileSync(path.join(root, relPath), 'utf8').replace(/\r\n/g, '\n').trim();
+import { fileURLToPath } from 'node:url';
 
 const stripFrontmatter = (text) => text.replace(/^---\n[\s\S]*?\n---\n*/, '').trim();
 const trim = (text) => text.trim();
@@ -35,7 +31,7 @@ const COPIES = [
 ];
 
 // Load-bearing rules that must appear verbatim in EVERY invariant source below.
-const INVARIANTS = [
+export const INVARIANTS = [
   'Read the code a change touches before you edit it',
   "Find a symbol's callers before changing it",
   'A search that finds no caller is not proof that none exists',
@@ -52,36 +48,59 @@ const INVARIANTS = [
 // and subagent-rules.md is the dispatched-subagent restatement.
 const INVARIANT_SOURCES = [CANONICAL_PATH, SKILL_PATH, SUBAGENT_PATH];
 
-const canonical = read(CANONICAL_PATH);
+export function checkRuleCopies(root = path.join(import.meta.dirname, '..')) {
+  const read = (relPath) =>
+    fs.readFileSync(path.join(root, relPath), 'utf8').replace(/\r\n/g, '\n').trim();
 
-let failed = false;
+  const canonical = read(CANONICAL_PATH);
 
-for (const [relPath, normalize] of COPIES) {
-  if (normalize(read(relPath)) !== canonical) {
-    console.error(`${relPath} drifted from ${CANONICAL_PATH}`);
-    failed = true;
-  }
-}
+  let failed = false;
 
-for (const label of INVARIANT_SOURCES) {
-  const text = read(label);
-  for (const phrase of INVARIANTS) {
-    if (!text.includes(phrase)) {
-      console.error(`${label} is missing rule invariant: "${phrase}"`);
+  for (const [relPath, normalize] of COPIES) {
+    if (normalize(read(relPath)) !== canonical) {
+      console.error(`${relPath} drifted from ${CANONICAL_PATH}`);
       failed = true;
     }
   }
-}
 
-if (failed) {
-  console.error(
-    `Update the copied rule text, or propagate the rule wording across: ${INVARIANT_SOURCES.join(', ')}.`
+  for (const label of INVARIANT_SOURCES) {
+    const text = label === CANONICAL_PATH ? canonical : read(label);
+    for (const phrase of INVARIANTS) {
+      if (!text.includes(phrase)) {
+        console.error(`${label} is missing rule invariant: "${phrase}"`);
+        failed = true;
+      }
+    }
+  }
+
+  if (failed) {
+    console.error(
+      `Update the copied rule text, or propagate the rule wording across: ${INVARIANT_SOURCES.join(', ')}.`
+    );
+    return false;
+  }
+
+  console.log(
+    `${COPIES.length} rule copies match ${CANONICAL_PATH}; ` +
+      `${INVARIANTS.length} rule invariants present in all ${INVARIANT_SOURCES.length} sources ` +
+      `(${INVARIANT_SOURCES.join(', ')}).`
   );
-  process.exit(1);
+  return true;
 }
 
-console.log(
-  `${COPIES.length} rule copies match ${CANONICAL_PATH}; ` +
-    `${INVARIANTS.length} rule invariants present in all ${INVARIANT_SOURCES.length} sources ` +
-    `(${INVARIANT_SOURCES.join(', ')}).`
-);
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  const target = fileURLToPath(import.meta.url);
+  const entry = path.resolve(process.argv[1]);
+  if (entry === target) return true;
+  try {
+    return fs.realpathSync(entry) === fs.realpathSync(target);
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
+  const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(import.meta.dirname, '..');
+  if (!checkRuleCopies(root)) process.exit(1);
+}

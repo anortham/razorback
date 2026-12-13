@@ -1,6 +1,6 @@
 ---
 name: prototyping
-description: Builds a throwaway prototype (a logic harness or UI variants) to answer one design question, and keeps it on its own branch. Use when a design question resists discussion (a state model with more edge cases than discussion can hold, a UI the user keeps flip-flopping on because nobody can picture it, or behavior only knowable by running it), or when the user asks for a prototype, mockup, or side-by-side variants, before writing a design doc or implementation plan for that question.
+description: Builds a throwaway prototype (logic harness or UI variants) on its own branch to answer one design question. Use when behavior or UI must be seen running rather than discussed, or when asked for a prototype, mockup, or variants, before writing a design doc or plan.
 ---
 
 # Prototyping

@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-description: Finds and proves the root cause of a bug before any fix is proposed. Use when encountering any bug, error or stack trace, failing or flaky test, build failure, or unexpected behavior, before proposing fixes.
+description: Finds and proves root cause before any fix is proposed. Use for any bug, error, stack trace, failing/flaky test, build failure, or unexpected behavior. Not for slowness (razorback:diagnosing-performance).
 ---
 
 # Systematic Debugging

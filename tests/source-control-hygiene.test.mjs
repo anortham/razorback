@@ -19,6 +19,7 @@ test('provenance covers every location using-git-worktrees actually creates', ()
   const reference = read(REFERENCE);
   const worktrees = read('skills/using-git-worktrees/SKILL.md');
   const finishing = read('skills/finishing-a-development-branch/SKILL.md');
+  const interactive = read('skills/finishing-a-development-branch/references/interactive-mode.md');
 
   for (const location of ['`.worktrees/`', '`worktrees/`', '`~/.config/razorback/worktrees/']) {
     assert.ok(
@@ -26,8 +27,8 @@ test('provenance covers every location using-git-worktrees actually creates', ()
       `${REFERENCE} omits the razorback-managed location ${location} from its provenance rule`,
     );
     assert.ok(
-      finishing.includes(location),
-      `skills/finishing-a-development-branch/SKILL.md omits ${location} from its provenance rule — cleanup silently no-ops for worktrees razorback itself created`,
+      interactive.includes(location),
+      `skills/finishing-a-development-branch/references/interactive-mode.md omits ${location} from its provenance rule — cleanup silently no-ops for worktrees razorback itself created`,
     );
   }
 
@@ -36,11 +37,16 @@ test('provenance covers every location using-git-worktrees actually creates', ()
     'skills/using-git-worktrees/SKILL.md no longer documents the locations the provenance rule depends on',
   );
 
-  assert.doesNotMatch(
-    finishing,
-    /\.claude\/worktrees\//,
-    'skills/finishing-a-development-branch/SKILL.md gates worktree cleanup on `.claude/worktrees/`, a path using-git-worktrees never creates',
-  );
+  for (const [label, content] of [
+    ['skills/finishing-a-development-branch/SKILL.md', finishing],
+    ['skills/finishing-a-development-branch/references/interactive-mode.md', interactive],
+  ]) {
+    assert.doesNotMatch(
+      content,
+      /\.claude\/worktrees\//,
+      `${label} gates worktree cleanup on \`.claude/worktrees/\`, a path using-git-worktrees never creates`,
+    );
+  }
 });
 
 test('worktree creation inventories outstanding worktrees and branches first', () => {

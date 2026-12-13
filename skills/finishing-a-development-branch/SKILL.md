@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-description: Integrates a finished branch, either pushing it and opening a PR with a morning report, or offering merge, PR, keep, or discard. Use when implementation is complete, branch verification passes, and any chosen pre-merge review (razorback:pre-merge-review) is done, and the integration choice is still open.
+description: Integrates a verified branch via push/PR with a morning report, or merge, keep, or discard. Use when implementation, branch checks, and any chosen razorback:pre-merge-review pass and branch integration remains open.
 ---
 
 # Finishing a Development Branch
@@ -13,31 +13,31 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 ## Mode selection
 
-- Invoked as the final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
-- Invoked directly by the user ("finish this branch") → **Interactive Mode**. Read `references/interactive-mode.md` when the user invoked this skill directly.
+- Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
+- Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
 - Ambiguous → Autonomous.
 
 ## Autonomous Mode
 
-No options menu. With recorded authority: commit, push, open a PR with the morning-report summary, write the full report to `.memories/`, emit a one-line terminal pointer, exit.
+No options menu. With recorded authority: commit report, push, open PR with morning-report summary, write full report to `.memories/`, emit terminal pointer, exit.
 
 ### Step 0: Resolve publication authority
 
-Read the handoff's authority ledger and preserve its cited sources: `local_commit_authority` (authorized by implementation scope unless explicitly prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare the materials. If commits are explicitly prohibited, use the approval/blocker boundary once the local diff and review materials are ready.
+Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
 
-An approval pause is unfinished work. Before asking for publication authority, prepare the run report, save a checkpoint pointer when Goldfish is available, and commit them together. A report alone is not retrieved by Goldfish recall.
+An approval pause is unfinished work. Before asking for publication authority, prepare the run report, save a checkpoint pointer when Goldfish is available, and commit them together.
 
 ### Step 1: Verify branch gate
 
-Run the plan's `branch-gate` scope, or reuse a passing verification-ledger entry for current HEAD. Add required `expensive-specialist` scopes. Running the branch gate includes running the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`); `none declared` skips them and the report says so.
+Run the plan's `branch-gate` scope (or reuse a passing ledger entry for current HEAD) plus required `expensive-specialist` scopes and the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`; `none declared` skips them and the report says so).
 
-On failure: keep the branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against the failing test ids through the runner's own filter (razorback:systematic-debugging Phase 4); rerun the failed scope once when every id passes, not after each repair. Follow razorback:security-review for scanner or security-finding failures. Record each attempt and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
+On failure: keep branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against failing test ids via the runner's filter (`razorback:systematic-debugging` Phase 4); rerun the failed scope once when every id passes, not after each repair. Follow `razorback:security-review` for security failures. Record attempts and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
 
-Only after recovery paths are exhausted, classify with the blocker taxonomy (#5 for unfixable test failures, #1 for environmental). No PR. Render a partial report with `Status: Blocked` (failure in `Tests`, blocker in `Blockers hit`), write it to `.memories/autonomous-run-YYYY-MM-DD-<slug>.md`, then save a Goldfish checkpoint before committing when Goldfish is available. Use the Step 4 checkpoint contents, include the blocker, and set `next` to the recovery action. Stage the checkpoint with the report. Emit `Blocked. Report: <path>`, exit.
+Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfixable tests, #1 environment). No PR. Write partial report (`Status: Blocked`) to `.memories/autonomous-run-YYYY-MM-DD-<slug>.md`. When Goldfish is available, save a checkpoint before committing using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`), including the blocker and `next` recovery action, and stage it with the report. Emit `Blocked. Report: <path>`, exit.
 
 ### Step 2: Determine base branch and merge-base commit
 
-Resolve two values: `$BASE_BRANCH` for `gh pr create --base`, `$BASE_SHA` for diff ranges.
+Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
 if [ -n "$PLAN_BASE" ]; then BASE_BRANCH="$PLAN_BASE"
@@ -48,11 +48,11 @@ fi
 BASE_SHA=$(git merge-base HEAD "$BASE_BRANCH")
 ```
 
-Merge-base with `main` alone is wrong for repos whose PRs target `develop` or `release/*`. If either value cannot be resolved: blocker taxonomy #3. Render `Status: Blocked` per Step 1, do not push.
+Do not assume `main` when repos target `develop` or `release/*`. Unresolvable → blocker #3 (`Status: Blocked` per Step 1, do not push).
 
 ### Step 2a: Reconcile source-control state
 
-Run Check B of the `razorback:using-razorback` skill's `references/source-control-hygiene.md`. Last chance to notice finished-but-unintegrated work.
+Run Check B of `razorback:using-razorback` `references/source-control-hygiene.md`:
 
 ```bash
 git status --short --branch
@@ -61,60 +61,45 @@ git -C <path> status --short --branch        # per listed worktree
 git log --oneline "$BASE_BRANCH".."<branch>"
 ```
 
-Classify every worktree and branch:
-
 | Class | Meaning | Action |
 |-------|---------|--------|
-| Landed | Commits are ancestors of this branch or merged into base | None |
-| Riding along | Commits are on the branch about to be pushed | None |
-| Stranded | Commits absent from base and this branch, or uncommitted changes in a worktree this run created | Land it or name it; after the last landing, rerun Step 1 once — the diff changed |
-| The user's | Worktree outside razorback-managed locations, or a branch this run did not create | Report the path; change nothing |
+| Landed | Ancestors of this branch or merged into base | None |
+| Riding along | On the branch about to be pushed | None |
+| Stranded | Absent from base/this branch, or uncommitted changes in a worktree this run created | Land or name it; after the last landing, rerun Step 1 once |
+| The user's | Outside razorback-managed locations, or branch not created by this run | Report path; change nothing |
 
-Stranded work deliberately left is a `Next steps` item, not a blocker; the run still reports `Complete`. Stranded work you can neither land nor explain is a judgment call to log, not a reason to withhold the report. Autonomous Mode never removes worktrees.
+Deliberately left stranded work goes in `Next steps` (`Status: Complete`). Unexplained stranded work is a logged judgment call. Autonomous Mode never removes worktrees.
 
 ### Step 3: Render morning report
 
-Fill `./morning-report-template.md` from the fields accumulated during execution (plan name and path, branch, phases and tasks complete/total, duration, publication authority with sources, judgment calls, external review outcome, tests, blockers, `git diff --stat $BASE_SHA..HEAD`, Step 2a source-control state, next steps).
+Fill `./morning-report-template.md` from run fields (plan, branch, tasks, duration, publication authority + sources, judgment calls, external review, tests, blockers, `git diff --stat $BASE_SHA..HEAD`, Step 2a state, next steps).
 
-Render `Status: Awaiting publication approval` when `push_authority` or `pr_authority` is missing. The report carries this status before its commit; Step 4a asks using the prepared report and does not dirty committed metadata to mark the wait.
+Render `Status: Awaiting publication approval` when `push_authority` or `pr_authority` is missing so Step 4a asks using the prepared report without dirtying committed metadata.
 
-Three renderings:
 - **Full report** — every section, for `.memories/`.
-- **PR summary** — status, What shipped, External review, Blockers, Next steps. Judgment calls are not inlined; the PR body links the `.memories/` file (committed in Step 4, so the link is live when the PR opens).
-- **Report digest (opt-in)** — the full report's `.html` sibling (same basename) per the `razorback:using-razorback` skill's `references/digest-kit.md`. Write it only when the user asked for a digest in this session or in project instructions. When no digest was requested, skip every digest step below.
+- **PR summary** — status, What shipped, External review, Blockers, Next steps; link committed `.memories/` file instead of inlining judgment calls.
+- **Report digest (opt-in)** — `.html` sibling per `razorback:using-razorback` `references/digest-kit.md`, written only when requested in this session or project instructions.
 
 ### Step 4: Write full report + commit
 
-Write `.memories/autonomous-run-YYYY-MM-DD-<slug>.md` (plus the `.html` sibling when requested); `<slug>` is a short kebab-case plan identifier. Render `{{pr_url}}` as `opened after this report: gh pr view <branch>`. The report is committed before the PR exists, and no later commit writes the URL back: the PR and the terminal pointer carry it.
+Write `.memories/autonomous-run-YYYY-MM-DD-<slug>.md` (plus `.html` sibling if requested). Render `{{pr_url}}` as `opened after this report: gh pr view <branch>`. The report is committed before PR creation, and no later commit writes the URL back.
 
-The report is the run's handoff record. If the run will stop with unfinished work (`Blocked`, `Partial`, or `Awaiting publication approval`), save one `goldfish:checkpoint` before this commit when Goldfish is available. A run that ends `Complete` saves no checkpoint here: the PR and the committed report are the record.
-
-**Step 4 checkpoint contents.** Pass the absolute project/worktree root as `workspace`. Structure the markdown body with **WHAT**, **WHY**, **HOW**, and **IMPACT**: describe the run and task in WHAT, the unfinished state in WHY, the report path and source-control, test, and authority evidence in HOW, and the resume action in IMPACT. Include the workspace-relative report path, plan/task identity, current branch and worktree, source commit actually tested, and publication authority state with its source. Set the tool's `next` field to the concrete resume action. Record the tested source commit in the report's `Tests` entry and checkpoint body from the verification ledger, before metadata-only report commits. Goldfish captures branch and commit metadata too, but that metadata may describe a later report commit.
-
-Three rules hold for every checkpoint this skill saves; the later steps name only the moment and the `next` value:
-
-- Read the checkpoint response's `Saved:` path and stage that artifact with the report (and digest when requested) in the same commit. Do not make a checkpoint-only follow-up commit.
-- On a resumed run, compare the latest checkpoint with the report state and authority source. Save a checkpoint only when that durable state changed; an unchanged resume reuses the existing checkpoint.
-- If Goldfish is unavailable, the report and git state remain sufficient for recovery.
-
-For `Awaiting publication approval`, call `goldfish:checkpoint` once after rendering the report's waiting status and before committing it or making the request. For other unfinished-work outcomes, use the same checkpoint contents and include the blocker or partial result.
+The report is the run's handoff record. If stopping with unfinished work (`Blocked`, `Partial`, or `Awaiting publication approval`), read `references/checkpoint-and-recovery.md` for exact Step 4 checkpoint contents and save one `goldfish:checkpoint` before this commit when Goldfish is available (stage its `Saved:` artifact in the same commit; never a checkpoint-only follow-up commit). A run that ends `Complete` saves no checkpoint here. If Goldfish is unavailable, the report and git state remain sufficient for recovery.
 
 ```bash
-git add .memories/autonomous-run-YYYY-MM-DD-<slug>.md   # plus the .html sibling when requested, and a warranted checkpoint
+git add .memories/autonomous-run-YYYY-MM-DD-<slug>.md   # plus .html sibling if requested, and warranted checkpoint
 git commit -m "docs: autonomous run report for <plan name>"
 ```
 
-This commit is metadata-only (`.memories/` only), so Step 1 evidence carries over. Any change outside `.memories/` after Step 1 invalidates the evidence: rerun the branch gate before pushing. When a digest exists, every later report mutation updates the digest's matching field and stages both files in the same commit.
+Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. Any edit outside `.memories/` invalidates evidence and requires rerunning the branch gate before push. Later report mutations update any digest sibling in the same commit.
 
 ### Step 4a: Request missing publication authority once
 
-Skip this step when Step 0 found push and PR authority recorded. Skip the question also when the ledger records `declined at approval`: keep the branch local, report `Status: Awaiting publication approval`, and exit. `razorback:writing-plans` and `razorback:brainstorming` ask for both with the approval that starts the run, so this stop is the fallback for a run that started without them.
+Skip if Step 0 found push/PR authority recorded, or if `declined at approval` (keep branch local, report `Status: Awaiting publication approval`, exit). `razorback:writing-plans` and `razorback:brainstorming` ask at approval, so this stop is the fallback.
 
-After Steps 1–4 have produced local verification, source-control reconciliation, the committed prepared report, and its checkpoint when Goldfish is available, ask using the prepared report once for all missing push and PR actions. This is an approval boundary, not a blocker. Emit a local terminal pointer and stop until the user answers.
+After Steps 1–4 finish local materials, report, and checkpoint (when Goldfish is available), ask using the prepared report once for all missing push/PR actions (approval boundary, not blocker). Emit local terminal pointer and stop.
 
-On resumption, recall the checkpoint with the absolute project/worktree root as `workspace`, read its workspace-relative report path, then verify the live branch, worktree, HEAD, tested source commit, verification evidence, and authority source before continuing. If Goldfish is unavailable, read the committed report and git state. Preserve every previously authorized entry and its source; update only what the answer grants; never repeat granted questions. A checkpoint records prior user-granted authority; it does not grant authority or make implementation approval imply push or PR permission.
-
-Persist report status and authority metadata updates. When the authority state changes, save a new checkpoint using the Step 4 checkpoint contents, with `next` set to the push and the PR, before committing the updated report (and digest). Stage the report, checkpoint, and digest together, commit, then run the source-control state check before push. If anything outside `.memories/` changed, rerun the affected branch gate. If authority remains missing, keep `Status: Awaiting publication approval`; do not call the work blocked or failed. An unchanged resume does not create a duplicate checkpoint.
+Read `references/checkpoint-and-recovery.md` when resuming: recall/live-state checks, authority metadata updates, conditional checkpoint update, and source-control state check before push.
 
 ### Step 5: Push branch
 
@@ -122,26 +107,18 @@ Persist report status and authority metadata updates. When the authority state c
 git push -u origin <branch>
 ```
 
-Capture exact output and exit status. On failure, inspect the exact failure and remote branch state before deciding whether to retry:
-
-- Refresh the remote ref and compare with local HEAD; a push that already landed is success.
-- Transient network failures only: at most two retries with bounded backoff and a fresh remote-state check before each.
-- Auth or permission failures: do not retry unchanged.
-- Non-fast-forward: fetch and inspect both histories; reconcile only via an authorized, plan-consistent fast-forward or ordinary merge/rebase into the feature branch. Any reconciliation that changes HEAD invalidates prior evidence: rerun Step 1's affected gate, Step 2a, and the authority check before retrying.
-- History rewriting returns to the approval boundary. Never force push.
-
-Declare a blocker only after these paths are exhausted: record the blocker and diagnostics in the report, add a checkpoint before committing if Goldfish is available, set `Status: Blocked`, emit the terminal pointer, exit.
+Capture exact output and exit status. On failure, read `references/checkpoint-and-recovery.md` and walk its recovery ladder: inspect the exact failure and remote branch state (already-landed check, bounded transient retries, no unchanged auth retry, non-fast-forward reconciliation with re-verification, never force push). Emit `Status: Blocked` with report + checkpoint only after recovery paths are exhausted.
 
 ### Step 6: Create PR
 
-Walk the forge ladder; stop at the first rung that succeeds.
+Walk the forge ladder, stopping at the first rung that succeeds:
 
-1. `gh pr create --base "$BASE_BRANCH" --title "<plan or feature name>" --body "$(rendered_pr_summary)"` — capture the URL for the terminal pointer.
-2. Another forge CLI (`glab mr create`, `tea pr create`) with equivalent arguments — capture the URL.
-3. The creation URL the forge printed on push — record `PR: not created — open <creation-url>`; `next` is to open that URL.
-4. No rung worked — record the failure in `Blockers hit`; `next` is to retry PR creation after resolving the recorded failure.
+1. `gh pr create --base "$BASE_BRANCH" --title "<plan or feature name>" --body "$(rendered_pr_summary)"` — capture URL.
+2. Another forge CLI (`glab mr create`, `tea pr create`) with equivalent args — capture URL.
+3. Creation URL printed on push — record `PR: not created — open <creation-url>`; `next` = open URL.
+4. No rung worked — record in `Blockers hit`; `next` = retry PR creation after resolving failure.
 
-Rungs 1 and 2 end the run `Complete` with no further commit: the report stays as Step 4 committed it. Rungs 3 and 4 end the run `Status: Partial`: when Goldfish is available, save a checkpoint using the Step 4 checkpoint contents with that `next`, unless the latest checkpoint already captures this state. Stage the report, checkpoint, and digest when present together, commit, push the committed artifacts, emit the pointer (with the creation URL on rung 3), and exit.
+Rungs 1–2 end `Complete` with no further commit. Rungs 3–4 end `Status: Partial`: when Goldfish is available, save a checkpoint using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`) with that `next` unless already captured. Stage the report, checkpoint, and digest when present together, commit, push, emit pointer (with creation URL on rung 3), exit.
 
 ### Step 7: Emit terminal pointer
 
@@ -149,20 +126,16 @@ Rungs 1 and 2 end the run `Complete` with no further commit: the report stays as
 Done. PR: <url>. Report: .memories/autonomous-run-YYYY-MM-DD-<slug>.md.
 ```
 
-Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when a digest was requested.
+Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested.
 
 ### Autonomous Mode rules
 
-- **Never merge the PR or target branch.** Integrating reviewed remote changes into the feature branch under Step 5 is not a merge of the PR.
-- **Never show an options menu.** The only routine prompt is Step 4a's single request after local work and review materials are ready. Genuine credential, safety, or history blockers use the smallest question the blocker taxonomy allows.
-- **Never fall back to Interactive Mode mid-run.** On a failed step, emit `Status: Blocked` or `Status: Partial` and exit.
-- **Always write the report to `.memories/`**, on every outcome.
-- **Never report `Complete` with unaccounted source-control state.** Step 2a lands stranded work or names it in `Source control`.
-- **Never remove a worktree in Autonomous Mode.** The PR is open; disposition is the user's call.
-
-## Provenance rule (worktree removal, Interactive Mode)
-
-Canonical definition: the `razorback:using-razorback` skill's `references/source-control-hygiene.md`. A worktree is yours to remove when this run created it, or when its path lies under a razorback-managed location — `.worktrees/`, `worktrees/`, or `~/.config/razorback/worktrees/<project>/` — the locations `razorback:using-git-worktrees` Step 1 creates. Any other worktree belongs to the host or the user: leave it and report its path.
+- **Never merge the PR or target branch** (integrating remote changes into the feature branch under Step 5 is not merging the PR).
+- **Never show an options menu or fall back to Interactive Mode mid-run.** Step 4a is the only routine prompt after local work and review materials are ready; on failure, emit `Status: Blocked` or `Status: Partial` and exit.
+- **Never merge, push, or offer options with a failing/unverified branch gate; never force-push without explicit request.**
+- **Always write the report to `.memories/`** on every outcome.
+- **Never report `Complete` with unaccounted source-control state.** Run Check B (`source-control-hygiene.md`); Step 2a lands or names stranded work.
+- **Never remove a worktree in Autonomous Mode.** Disposition behind an open PR is the user's call.
 
 ## Rationalizations
 
@@ -176,22 +149,7 @@ Canonical definition: the `razorback:using-razorback` skill's `references/source
 | "Removing the worktree now saves the user a step" | The branch is live behind an open PR. Disposition is the user's call. |
 | "Removal refused — `--force` is just finishing the cleanup" | The refusal means files exist only in that worktree. `--force` destroys them permanently. Show the user and ask. |
 
-## Red Flags
-
-**Never:**
-- Claim the work is finished without running Check B (the `razorback:using-razorback` skill's `references/source-control-hygiene.md`), or with stranded commits unnamed in the report
-- Remove a worktree outside a razorback-managed location
-- Merge, push, or offer options with the branch gate failing or unverified
-- Delete work without typed confirmation
-- Force-push without explicit request
-- Break an Autonomous Mode rule — that list is the contract, not advice
-
-**Always:**
-- Reconcile source-control state (Check B) before reporting the work finished
-- In Interactive Mode, present exactly 4 options and clean up the worktree for Options 1 & 4 only
-- In Autonomous Mode, emit the morning report to all three destinations (PR summary, `.memories/` file, terminal one-liner) regardless of outcome
-
 ## Integration
 
 - **Called by:** `razorback:executing-plans`, `razorback:subagent-driven-development` (Autonomous); direct user invocation (Interactive).
-- **Pairs with:** `razorback:using-git-worktrees` (worktree cleanup, Interactive Options 1 & 4); `morning-report-template.md` (rendered by Step 3).
+- **Pairs with:** `razorback:using-git-worktrees` (Interactive Options 1 & 4); `morning-report-template.md` (Step 3).

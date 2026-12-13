@@ -37,6 +37,12 @@ function createSourceRoot(name) {
   return sourceRoot;
 }
 
+let sharedSourceRoot;
+function getSharedSourceRoot() {
+  if (!sharedSourceRoot) sharedSourceRoot = createSourceRoot('shared-source');
+  return sharedSourceRoot;
+}
+
 function writeConfig(name, goldfish) {
   const configPath = join(testRoot, `${name}.json`);
   writeFileSync(configPath, JSON.stringify({ goldfish }));
@@ -77,7 +83,7 @@ test('explicit integration does not print config values or execute a configured 
 });
 
 test('explicit integration rejects a shell executable reached through a symlink', { skip: process.platform === 'win32' }, () => {
-  const goldfishRoot = createSourceRoot('shell-alias-goldfish-source');
+  const goldfishRoot = getSharedSourceRoot();
   const shellAlias = join(testRoot, 'shell-alias');
   const sideEffect = join(testRoot, 'shell-alias-side-effect');
   symlinkSync('/bin/sh', shellAlias);
@@ -93,7 +99,7 @@ test('explicit integration rejects a shell executable reached through a symlink'
 });
 
 test('explicit integration rejects invalid record shapes before launching commands', () => {
-  const sourceRoot = createSourceRoot('invalid-record-source');
+  const sourceRoot = getSharedSourceRoot();
   const configPath = writeConfig(
     'invalid-record',
     { ...sourceRecord(sourceRoot), args: 'not-an-argument-array' },
@@ -105,7 +111,7 @@ test('explicit integration rejects invalid record shapes before launching comman
 });
 
 test('explicit integration reports an unavailable executable without printing config values', () => {
-  const sourceRoot = createSourceRoot('missing-executable-source');
+  const sourceRoot = getSharedSourceRoot();
   const sentinel = 'missing-executable-secret-sentinel';
   const configPath = writeConfig(
     'missing-executable',
@@ -147,7 +153,7 @@ test('explicit integration requires clean source revisions before starting servi
 
 test('server environment replaces inherited home and secret values with temporary values', () => {
   const tempRoot = join(testRoot, 'environment');
-  const sourceRoot = createSourceRoot('environment-source');
+  const sourceRoot = getSharedSourceRoot();
   const originalSecret = process.env.RAZORBACK_INTEGRATION_SECRET;
   process.env.RAZORBACK_INTEGRATION_SECRET = 'toolkit-env-secret-sentinel';
   try {
@@ -176,7 +182,7 @@ test('integration report version matches the exact installed SDK pin', () => {
 });
 
 test('integration transport receives command arguments directly in a scrubbed temporary environment', () => {
-  const goldfishRoot = createSourceRoot('argv-goldfish-source');
+  const goldfishRoot = getSharedSourceRoot();
   const argvProbe = join(testRoot, 'argv-probe.mjs');
   const capturePath = join(testRoot, 'argv-capture.json');
   writeFileSync(argvProbe, [

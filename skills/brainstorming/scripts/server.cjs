@@ -151,8 +151,14 @@ const MIME_TYPES = {
 
 // ========== Templates and Constants ==========
 
-function waitingPage() {
-  return renderBranding(`<!DOCTYPE html>
+const BRAND_MARKUP = '<div class="brand"><a href="https://github.com/anortham/razorback"><span class="brand-copy">Razorback v' + escapeHtmlText(RAZORBACK_VERSION) + '</span></a></div>';
+
+const frameTemplate = fs.readFileSync(path.join(__dirname, 'frame-template.html'), 'utf-8');
+const helperScript = fs.readFileSync(path.join(__dirname, 'helper.js'), 'utf-8');
+const helperInjection = '<script>\n' + helperScript + '\n</script>';
+const brandedFrameTemplate = renderBranding(frameTemplate);
+
+const WAITING_PAGE = renderBranding(`<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Brainstorm Companion</title>
 <style>
@@ -165,8 +171,8 @@ h1 { color: #333; } p { color: #666; }
 </style>
 </head>
 <body><!-- BRANDING --><h1>Brainstorm Companion</h1>
-<p>Waiting for the agent to push a screen...</p></body></html>`);
-}
+<p>Waiting for the agent to push a screen...</p></body></html>`)
+  .replace('</body>', () => helperInjection + '\n</body>');
 
 const FORBIDDEN_PAGE = `<!DOCTYPE html>
 <html>
@@ -191,10 +197,6 @@ location.replace('/');
 </body>
 </html>`;
 }
-
-const frameTemplate = fs.readFileSync(path.join(__dirname, 'frame-template.html'), 'utf-8');
-const helperScript = fs.readFileSync(path.join(__dirname, 'helper.js'), 'utf-8');
-const helperInjection = '<script>\n' + helperScript + '\n</script>';
 
 // ========== Helper Functions ==========
 
@@ -225,13 +227,8 @@ function escapeHtmlText(value) {
     .replace(/"/g, '&quot;');
 }
 
-function brandMarkup() {
-  const version = escapeHtmlText(RAZORBACK_VERSION);
-  return '<div class="brand"><a href="https://github.com/anortham/razorback"><span class="brand-copy">Razorback v' + version + '</span></a></div>';
-}
-
 function renderBranding(html) {
-  return html.split('<!-- BRANDING -->').join(brandMarkup());
+  return html.split('<!-- BRANDING -->').join(BRAND_MARKUP);
 }
 
 function isFullDocument(html) {
@@ -240,20 +237,31 @@ function isFullDocument(html) {
 }
 
 function wrapInFrame(content) {
-  return renderBranding(frameTemplate).replace('<!-- CONTENT -->', content);
+  return brandedFrameTemplate.replace('<!-- CONTENT -->', () => content);
 }
 
 function getNewestScreen() {
-  const files = fs.readdirSync(CONTENT_DIR)
-    .filter(f => !f.startsWith('.') && f.endsWith('.html'))
-    .map(f => {
-      const fp = path.join(CONTENT_DIR, f);
-      if (!isRegularFileInsideContentDir(fp)) return null;
-      return { path: fp, mtime: fs.statSync(fp).mtime.getTime() };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.mtime - a.mtime);
-  return files.length > 0 ? files[0].path : null;
+  let realContentDir;
+  try {
+    realContentDir = fs.realpathSync(CONTENT_DIR);
+  } catch (e) {
+    return null;
+  }
+  const realContentPrefix = realContentDir + path.sep;
+  let newestPath = null;
+  let newestMtime = -Infinity;
+  for (const f of fs.readdirSync(CONTENT_DIR)) {
+    if (f.startsWith('.') || !f.endsWith('.html')) continue;
+    const fp = path.join(CONTENT_DIR, f);
+    const stat = statRegularFileInsideContentDir(fp, realContentPrefix);
+    if (!stat) continue;
+    const mtime = stat.mtimeMs;
+    if (mtime > newestMtime) {
+      newestMtime = mtime;
+      newestPath = fp;
+    }
+  }
+  return newestPath;
 }
 
 function urlHostForHttp(host) {
@@ -280,19 +288,24 @@ function browserLauncherForPlatform(url, {
   return null;
 }
 
-function isRegularFileInsideContentDir(filePath) {
-  let stat, realContentDir, realFilePath;
+function statRegularFileInsideContentDir(filePath, realContentPrefix) {
+  let stat, realFilePath;
   try {
     stat = fs.lstatSync(filePath);
-    if (stat.isSymbolicLink()) return false;
-    if (!stat.isFile()) return false;
-    if (stat.nlink !== 1) return false;
-    realContentDir = fs.realpathSync(CONTENT_DIR);
+    if (stat.isSymbolicLink()) return null;
+    if (!stat.isFile()) return null;
+    if (stat.nlink !== 1) return null;
+    const prefix = realContentPrefix || (fs.realpathSync(CONTENT_DIR) + path.sep);
     realFilePath = fs.realpathSync(filePath);
+    if (!realFilePath.startsWith(prefix)) return null;
+    return stat;
   } catch (e) {
-    return false;
+    return null;
   }
-  return realFilePath.startsWith(realContentDir + path.sep);
+}
+
+function isRegularFileInsideContentDir(filePath) {
+  return statRegularFileInsideContentDir(filePath) !== null;
 }
 
 // ========== Authentication ==========
@@ -315,31 +328,27 @@ function parseCookies(header) {
   return out;
 }
 
-// A request is authorized if it carries the session key as ?key= or as the
-// session cookie. Both are compared in constant time.
-function isAuthorized(req) {
-  const q = req.url.indexOf('?');
+function authorizeRequest(req) {
+  const url = req.url;
+  const q = url.indexOf('?');
+  const pathname = q >= 0 ? url.slice(0, q) : url;
   if (q >= 0) {
-    const params = new URLSearchParams(req.url.slice(q + 1));
+    const params = new URLSearchParams(url.slice(q + 1));
     if (params.has('key')) {
       const key = params.get('key');
-      return Boolean(key && timingSafeEqualStr(key, TOKEN));
+      const ok = Boolean(key && timingSafeEqualStr(key, TOKEN));
+      return { authorized: ok, pathname, queryKey: ok ? key : null };
     }
   }
   const cookie = parseCookies(req.headers['cookie'])[COOKIE_NAME];
-  if (cookie && timingSafeEqualStr(cookie, TOKEN)) return true;
-  return false;
+  const ok = Boolean(cookie && timingSafeEqualStr(cookie, TOKEN));
+  return { authorized: ok, pathname, queryKey: null };
 }
 
-function pathnameOf(url) {
-  const q = url.indexOf('?');
-  return q >= 0 ? url.slice(0, q) : url;
-}
-
-function queryKey(url) {
-  const q = url.indexOf('?');
-  if (q < 0) return null;
-  return new URLSearchParams(url.slice(q + 1)).get('key');
+// A request is authorized if it carries the session key as ?key= or as the
+// session cookie. Both are compared in constant time.
+function isAuthorized(req) {
+  return authorizeRequest(req).authorized;
 }
 
 function securityHeaders(headers = {}) {
@@ -364,7 +373,8 @@ function isAllowedWebSocketOrigin(req) {
 // ========== HTTP Request Handler ==========
 
 function handleRequest(req, res) {
-  if (!isAuthorized(req)) {
+  const auth = authorizeRequest(req);
+  if (!auth.authorized) {
     res.writeHead(403, securityHeaders({ 'Content-Type': 'text/html; charset=utf-8' }));
     res.end(FORBIDDEN_PAGE);
     return;
@@ -377,21 +387,23 @@ function handleRequest(req, res) {
   res.setHeader('Set-Cookie',
     COOKIE_NAME + '=' + TOKEN + '; HttpOnly; SameSite=Strict; Path=/');
 
-  const pathname = pathnameOf(req.url);
-  const keyFromQuery = queryKey(req.url);
-  if (req.method === 'GET' && pathname === '/' && keyFromQuery && timingSafeEqualStr(keyFromQuery, TOKEN)) {
+  const { pathname, queryKey: keyFromQuery } = auth;
+  if (req.method === 'GET' && pathname === '/' && keyFromQuery) {
     res.writeHead(200, securityHeaders({ 'Content-Type': 'text/html; charset=utf-8' }));
     res.end(bootstrapPage(keyFromQuery));
   } else if (req.method === 'GET' && pathname === '/') {
     const screenFile = getNewestScreen();
-    let html = screenFile
-      ? (raw => isFullDocument(raw) ? raw : wrapInFrame(raw))(fs.readFileSync(screenFile, 'utf-8'))
-      : waitingPage();
-
-    if (html.includes('</body>')) {
-      html = html.replace('</body>', helperInjection + '\n</body>');
+    let html;
+    if (screenFile) {
+      const raw = fs.readFileSync(screenFile, 'utf-8');
+      html = isFullDocument(raw) ? raw : wrapInFrame(raw);
+      if (html.includes('</body>')) {
+        html = html.replace('</body>', () => helperInjection + '\n</body>');
+      } else {
+        html += helperInjection;
+      }
     } else {
-      html += helperInjection;
+      html = WAITING_PAGE;
     }
 
     res.writeHead(200, securityHeaders({ 'Content-Type': 'text/html; charset=utf-8' }));
@@ -420,6 +432,44 @@ function handleRequest(req, res) {
 
 const clients = new Set();
 
+function peekHeader(chunks, needed) {
+  if (chunks[0].length >= needed) return chunks[0];
+  const header = Buffer.allocUnsafe(needed);
+  let offset = 0;
+  for (let i = 0; i < chunks.length && offset < needed; i++) {
+    const take = Math.min(chunks[i].length, needed - offset);
+    chunks[i].copy(header, offset, 0, take);
+    offset += take;
+  }
+  return header;
+}
+
+function inspectFrameLength(chunks, bufferedBytes) {
+  if (bufferedBytes < 2) return null;
+  const h2 = peekHeader(chunks, 2);
+  const secondByte = h2[1];
+  if ((secondByte & 0x80) === 0) throw new Error('Client frames must be masked');
+  let payloadLen = secondByte & 0x7F;
+  let offset = 2;
+  if (payloadLen === 126) {
+    if (bufferedBytes < 4) return null;
+    payloadLen = peekHeader(chunks, 4).readUInt16BE(2);
+    offset = 4;
+  } else if (payloadLen === 127) {
+    if (bufferedBytes < 10) return null;
+    const extendedLen = peekHeader(chunks, 10).readBigUInt64BE(2);
+    if (extendedLen > BigInt(MAX_FRAME_PAYLOAD_BYTES)) {
+      throw new Error('WebSocket frame payload exceeds maximum allowed size');
+    }
+    payloadLen = Number(extendedLen);
+    offset = 10;
+  }
+  if (payloadLen > MAX_FRAME_PAYLOAD_BYTES) {
+    throw new Error('WebSocket frame payload exceeds maximum allowed size');
+  }
+  return offset + 4 + payloadLen;
+}
+
 function handleUpgrade(req, socket) {
   if (!isAuthorized(req) || !isAllowedWebSocketOrigin(req)) { socket.destroy(); return; }
 
@@ -434,22 +484,52 @@ function handleUpgrade(req, socket) {
     'Sec-WebSocket-Accept: ' + accept + '\r\n\r\n'
   );
 
-  let buffer = Buffer.alloc(0);
+  let chunks = [];
+  let bufferedBytes = 0;
+  let expectedLen = 0;
   clients.add(socket);
 
   socket.on('data', (chunk) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    while (buffer.length > 0) {
+    chunks.push(chunk);
+    bufferedBytes += chunk.length;
+    while (bufferedBytes > 0) {
+      if (expectedLen === 0) {
+        try {
+          expectedLen = inspectFrameLength(chunks, bufferedBytes) || 0;
+        } catch (e) {
+          chunks = [];
+          bufferedBytes = 0;
+          socket.end(encodeFrame(OPCODES.CLOSE, Buffer.alloc(0)));
+          clients.delete(socket);
+          return;
+        }
+        if (expectedLen === 0) break;
+      }
+
+      if (bufferedBytes < expectedLen) break;
+
+      const buffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, bufferedBytes);
       let result;
       try {
         result = decodeFrame(buffer);
       } catch (e) {
+        chunks = [];
+        bufferedBytes = 0;
         socket.end(encodeFrame(OPCODES.CLOSE, Buffer.alloc(0)));
         clients.delete(socket);
         return;
       }
       if (!result) break;
-      buffer = buffer.slice(result.bytesConsumed);
+
+      const remaining = buffer.length - result.bytesConsumed;
+      if (remaining > 0) {
+        chunks = [buffer.slice(result.bytesConsumed)];
+        bufferedBytes = remaining;
+      } else {
+        chunks = [];
+        bufferedBytes = 0;
+      }
+      expectedLen = 0;
 
       switch (result.opcode) {
         case OPCODES.TEXT:

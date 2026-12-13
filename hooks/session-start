@@ -19,20 +19,22 @@ case "$0" in
 esac
 PLUGIN_ROOT="${SCRIPT_DIR}/.."
 
-# Read using-razorback content with the read builtin (no external command, for
-# the same PATH-independence reason, and no subshell). read returns 1
-# at end of file, hence || true; the loop drops trailing newlines as command
+# Read using-razorback content lazily with the read builtin (no external command,
+# for the same PATH-independence reason, and no subshell). Only invoked for the
+# unknown-platform fallback or when filter_harness_blocks fails open. read returns
+# 1 at end of file, hence || true; the loop drops trailing newlines as command
 # substitution did.
 skill_md="${PLUGIN_ROOT}/skills/using-razorback/SKILL.md"
 using_razorback_content="Error reading using-razorback skill"
-skill_readable=0
-if [ -r "$skill_md" ]; then
-  skill_readable=1
-  IFS= read -r -d '' using_razorback_content < "$skill_md" || true
-  while [[ $using_razorback_content == *$'\n' ]]; do
-    using_razorback_content="${using_razorback_content%$'\n'}"
-  done
-fi
+
+read_raw_skill() {
+    if [ -r "$skill_md" ]; then
+        IFS= read -r -d '' using_razorback_content < "$skill_md" || true
+        while [[ $using_razorback_content == *$'\n' ]]; do
+            using_razorback_content="${using_razorback_content%$'\n'}"
+        done
+    fi
+}
 
 # Escape string for JSON embedding using bash parameter substitution.
 # Each ${s//old/new} is a single C-level pass - orders of magnitude
@@ -48,16 +50,39 @@ escape_for_json() {
     json_escaped="$s"
 }
 
-# Drop the harness blocks that belong to other harnesses. SKILL.md marks each
-# harness-specific paragraph with <!-- harness:<id> --> ... <!-- /harness -->.
-# The loop reads the skill file line by line with the read builtin and stores
-# the kept lines in the filtered variable. Fails open: an unmarked file or an
-# empty result yields the full unfiltered content, so a filter bug can never
-# inject an empty payload.
+# Drop leading YAML frontmatter and harness blocks that belong to other
+# harnesses. SKILL.md marks each harness-specific paragraph with
+# <!-- harness:<id> --> ... <!-- /harness -->.
+# The loop reads the skill file line by line with the read builtin and collects
+# kept lines in an array (O(L)) before joining once into filtered. Fails open:
+# an unmarked file keeps its body verbatim, and an empty result yields the full
+# unfiltered content, so a filter bug can never inject an empty payload.
 filter_harness_blocks() {
-    local keep="$1" file="$2" line id skip=0 have_line=0
+    local keep="$1" file="$2" line id skip=0 first_line=1 in_frontmatter=0 after_frontmatter=0
+    local -a kept=()
     filtered=""
     while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        if [ "$first_line" -eq 1 ]; then
+            first_line=0
+            if [ "$line" = "---" ]; then
+                in_frontmatter=1
+                continue
+            fi
+        fi
+        if [ "$in_frontmatter" -eq 1 ]; then
+            if [ "$line" = "---" ]; then
+                in_frontmatter=0
+                after_frontmatter=1
+            fi
+            continue
+        fi
+        if [ "$after_frontmatter" -eq 1 ]; then
+            after_frontmatter=0
+            if [ -z "$line" ]; then
+                continue
+            fi
+        fi
         case "$line" in
             '<!-- harness:'*' -->')
                 id="${line#'<!-- harness:'}"
@@ -78,17 +103,17 @@ filter_harness_blocks() {
         if [ "$skip" -eq 1 ]; then
             continue
         fi
-        if [ "$have_line" -eq 1 ]; then
-            filtered="${filtered}"$'\n'"${line}"
-        else
-            filtered="$line"
-            have_line=1
-        fi
+        kept+=("$line")
     done < "$file"
+    if [ "${#kept[@]}" -gt 0 ]; then
+        local IFS=$'\n'
+        filtered="${kept[*]}"
+    fi
     while [[ $filtered == *$'\n' ]]; do
         filtered="${filtered%$'\n'}"
     done
     if [ -z "$filtered" ]; then
+        read_raw_skill
         filtered="$using_razorback_content"
     fi
 }
@@ -102,7 +127,7 @@ build_session_context() {
 # fallback gets every harness, since we cannot tell which one is reading.
 select_harness_content() {
     local keep="$1"
-    if [ "$skill_readable" -eq 1 ]; then
+    if [ -r "$skill_md" ]; then
         filter_harness_blocks "$keep" "$skill_md"
         build_session_context "$filtered"
     else
@@ -144,6 +169,7 @@ elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
 else
   # unknown platform fallback -- SDK standard format
+  read_raw_skill
   build_session_context "$using_razorback_content"
   emit_json '{\n  "additionalContext": "%s"\n}\n' "$session_context"
 fi

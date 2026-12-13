@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { section } from './helpers/markdown.mjs';
 import { read } from './helpers/repo.mjs';
+
+const SHARED_CLI_REVIEW = 'skills/codex-cli/references/shared-cli-review.md';
 
 const DELEGATION_SKILLS = [
   'skills/claude-cli/SKILL.md',
@@ -12,12 +15,16 @@ const DELEGATION_SKILLS = [
 
 const HEADING = '## Running These Recipes';
 
-const section = (source) => {
-  const start = source.indexOf(HEADING);
-  if (start < 0) return null;
-  const next = source.indexOf('\n## ', start + HEADING.length);
-  return source.slice(start, next < 0 ? source.length : next).trimEnd();
-};
+const preamble = (source) => section(source, HEADING, { includeHeading: true, skipFences: true }).trimEnd();
+
+test('shared-cli-review.md owns the canonical Running These Recipes contract', () => {
+  const body = preamble(read(SHARED_CLI_REVIEW));
+
+  assert.match(body, /ONE shell invocation/);
+  assert.match(body, /do not\s+survive between harness tool calls/);
+  assert.match(body, /^SKILL_DIR=/m);
+  assert.match(body, /^set -u$/m);
+});
 
 for (const rel of DELEGATION_SKILLS) {
   test(`${rel} defines SKILL_DIR before the first recipe uses it`, () => {
@@ -33,21 +40,17 @@ for (const rel of DELEGATION_SKILLS) {
     );
   });
 
-  test(`${rel} requires one shell invocation per recipe`, () => {
-    const body = section(read(rel));
+  test(`${rel} keeps the single-invocation SKILL_DIR + set -u reminder pointing to shared-cli-review.md`, () => {
+    const body = preamble(read(rel));
     assert.match(body, /ONE shell invocation/);
+    assert.match(body, /SKILL_DIR=/);
+    assert.match(body, /`set -u`/);
     assert.match(body, /do not\s+survive between harness tool calls/);
-    assert.match(body, /^set -u$/m);
+    assert.match(body, /shared-cli-review\.md/);
   });
 }
 
-test('every delegation skill carries the identical execution preamble', () => {
-  const [first, ...rest] = DELEGATION_SKILLS.map((rel) => [rel, section(read(rel))]);
-  for (const [rel, body] of rest) {
-    assert.equal(
-      body,
-      first[1],
-      `${rel} drifted from the preamble in ${first[0]} — keep the copies byte-identical`,
-    );
-  }
+test('cursor-agent does not reference review-only variables in Running These Recipes', () => {
+  const body = preamble(read('skills/cursor-agent/SKILL.md'));
+  assert.doesNotMatch(body, /\$REVIEW_ROOT|\$DIFF|\$TARGET/);
 });

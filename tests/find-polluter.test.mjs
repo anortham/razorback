@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
+import { removeTree } from './helpers/git-fixture.mjs';
 import { root } from './helpers/repo.mjs';
 
 const scriptUnderTest = join(root, 'skills/systematic-debugging/find-polluter.sh');
 
 const testRoot = mkdtempSync(join(tmpdir(), 'find-polluter-'));
-test.after(() => rmSync(testRoot, { recursive: true, force: true }));
+test.after(() => removeTree(testRoot));
 
 function setupProject() {
   const project = join(testRoot, 'project');
-  rmSync(project, { recursive: true, force: true });
+  removeTree(project);
   mkdirSync(join(project, 'src', 'feature'), { recursive: true });
   mkdirSync(join(project, 'bin'), { recursive: true });
   writeFileSync(join(project, 'src', 'top.test.ts'), "test('top')\n");
@@ -40,13 +41,19 @@ function runPolluter(pattern, { prePolluted = false, env = {} } = {}) {
   return { output: `${result.stdout}${result.stderr}`, status: result.status };
 }
 
+let cachedDefaultPolluter;
+function runDefaultPolluter() {
+  if (!cachedDefaultPolluter) cachedDefaultPolluter = runPolluter('src/**/*.test.ts');
+  return cachedDefaultPolluter;
+}
+
 test('documented pattern runs tests and detects pollution', () => {
-  const { output } = runPolluter('src/**/*.test.ts');
+  const { output } = runDefaultPolluter();
   assert.match(output, /FOUND POLLUTER/);
 });
 
 test('documented pattern matches nested and top-level test files', () => {
-  const { output } = runPolluter('src/**/*.test.ts');
+  const { output } = runDefaultPolluter();
   assert.match(output, /Found 2 test files/);
 });
 

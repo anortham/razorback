@@ -5,13 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { git, identityFlags, initRepository, removeTree } from './helpers/git-fixture.mjs';
+import { bashBlocks, section } from './helpers/markdown.mjs';
 import { read } from './helpers/repo.mjs';
 
+const reviewSkill = read('skills/requesting-code-review/SKILL.md');
+
 function review(repo, scope, env = {}) {
-  const skill = read('skills/requesting-code-review/SKILL.md');
-  const section = skill.split('### ' + scope + '\n')[1];
-  const command = section?.match(/```bash\n([\s\S]*?)\n```/)?.[1];
-  assert.ok(command, 'Missing review commands for ' + scope);
+  const body = section(reviewSkill, `### ${scope}`, { skipFences: true });
+  const [command] = bashBlocks(body);
+  assert.ok(command, `Missing review commands for ${scope}`);
   return spawnSync('bash', ['-ec', command], {
     cwd: repo, encoding: 'utf8', env: { ...process.env, ...env },
   });

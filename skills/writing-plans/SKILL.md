@@ -1,70 +1,67 @@
 ---
 name: writing-plans
-description: Writes an implementation plan file with tasks, file ownership, ordering, and verification for work that crosses sessions, agents, or people. Use when work needs a written implementation plan file (a handoff to another session or agent, a multi-session effort, or parallel work that needs file ownership and ordering), before touching code. Not for one coherent task the current agent can finish.
+description: Writes an implementation plan file with tasks, file ownership, ordering, and verification. Use before coding when work needs a handoff, spans sessions, or coordinates parallel agents. Not for one coherent task the current agent can finish.
 ---
 
 # Writing Plans
 
 **Announce:** "I'm using the writing-plans skill to create the implementation plan."
 
-Run in the task worktree razorback:brainstorming created; if not in one, run razorback:using-git-worktrees first. Save to `docs/plans/YYYY-MM-DD-<feature-name>.md`. Copy the plan header, Verification Strategy, Parallel Execution Contract, and task template from `task-templates.md` (this directory).
+Run in the task worktree from `razorback:brainstorming` (otherwise run `razorback:using-git-worktrees` first). Save to `docs/plans/YYYY-MM-DD-<feature-name>.md`. Copy templates from `task-templates.md` (this directory).
 
-**Not for:** one coherent task the current agent can finish in this session (do it directly; the design in chat or the user's request is the plan) or a small local defect (razorback:fixing-small-issues).
+**Not for:** one coherent task the current agent can finish directly, or a small local defect (`razorback:fixing-small-issues`).
 
 ## When to Write a Plan File
 
-Write a plan file only when it carries information across a boundary:
-
-- **Handoff:** another session, agent, or person executes the work.
-- **Multi-session:** the work will not finish in this session, and the next session needs the decisions.
+Write a plan file only when it crosses a boundary:
+- **Handoff:** another session, agent, or person executes it.
+- **Multi-session:** work spans sessions and needs persisted decisions.
 - **Coordination:** parallel workers need file ownership, ordering, and shared contracts.
 
-Otherwise, do the work directly. A task list in the harness is enough to track steps. An item count is never the reason: a list of small, independent items is a batch (razorback:fixing-small-issues Batch mode) on one branch with one branch gate and one PR, and no plan file.
+Otherwise use a harness task list and work directly. An item count is never the reason: small independent items are a batch (`razorback:fixing-small-issues` Batch mode: one branch, one gate, one PR, no plan file).
 
-After approval, razorback runs to completion and stops only for real blockers (`razorback:using-razorback` skill's `references/blocker-taxonomy.md`).
+After approval, razorback runs to completion and stops only for real blockers (`razorback:using-razorback` `references/blocker-taxonomy.md`).
 
 ## What a Plan Binds
 
-A plan binds outcomes and contracts, not steps. The executor reads current source and finds the path.
+A plan binds outcomes and contracts, not steps. Executors read current source and find the path.
 
-- **Binding:** the Goal and each task's acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, and approved architecture.
-- **Not binding:** a task's Approach. It is a starting point. When the code shows a better way that keeps every binding part and changes no behavior outside the task, the executor takes it and logs the choice (`razorback:using-razorback` `references/blocker-taxonomy.md`).
+- **Binding:** Goal and each task's acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, and approved architecture.
+- **Not binding:** Approach (starting point; executors may take a better path keeping binding parts and external behavior unchanged, logging the choice).
 
-Put anything the executor must not vary in a binding field, not only in the Approach. Do not prewrite the implementation: include code only for an exact contract, schema, migration, or string. The executor writes the code test-first (razorback:test-driven-development).
+Put every invariant in a binding field, not only Approach. Do not prewrite the implementation: include code only for exact contracts, schemas, migrations, or strings. Executors work test-first (`razorback:test-driven-development`).
 
 ## Before Writing
 
-1. **Scope check:** a spec covering several independent subsystems becomes one plan per subsystem, each producing working software alone.
-2. **Read the code the plan touches**, and search for the callers and tests of each symbol the plan changes. Do NOT guess file paths, line numbers, symbol names, function signatures, config shapes, route names, CLI flags, or public contracts.
-3. **External API staleness:** where training knowledge may be stale, apply razorback:grounding-in-current-docs and record the verified surface or doc URL in the task.
-4. **File structure:** map created and modified files, one responsibility each. Follow existing patterns; split an unwieldy file only when the plan already modifies it.
+1. **Scope check:** split independent subsystems into one plan each, producing working software alone.
+2. **Read touched code** and search callers/tests of changed symbols. Never guess file paths, line numbers, symbol names, function signatures, config shapes, route names, CLI flags, or public contracts.
+3. **External API staleness:** apply `razorback:grounding-in-current-docs` where knowledge may be stale and record verified surfaces/URLs.
+4. **File structure:** map created/modified files (one responsibility each); follow existing patterns; split unwieldy files only when already modified.
 
 ## Task Slicing
 
-- **Vertical slices by default:** one thin observable behavior end to end per task (query + endpoint + UI + test). Horizontal layers only when shared by several later slices or when a contract must lock before parallel fan-out. Riskiest task first.
-- **Keep it compilable:** every task ends with the repo building and worker-scope verification green, then the worker commits (`serial-worker-commit`) or hands the diff to the lead for staging and commit after inline review (`parallel-lead-commit`).
-- **Rollback-friendly order:** a partially executed plan leaves the branch shippable or cleanly revertible.
-- **Slices are not stop points:** continue; stops come only from the blocker taxonomy and the final PR.
-- **No placeholders:** "TBD", "implement later", "add appropriate error handling", "write tests for the above" without naming the behavior each test proves, "similar to Task N" (state the outcome) are plan failures.
+- **Vertical slices by default:** one thin observable behavior end to end per task (riskiest first); horizontal layers only when shared across slices or locking a contract before fan-out.
+- **Keep it compilable:** each task ends building with worker verification green, then Apply commit mode (`serial-worker-commit` or `parallel-lead-commit`).
+- **Rollback-friendly order:** partial execution stays shippable or cleanly revertible. Slices are not stop points.
+- **No placeholders:** "TBD", "implement later", "add appropriate error handling", unspecific test asks, or "similar to Task N" are plan failures.
 
 ## Global Constraints
 
-Required before the task list: requirements that bind every task (version floors, dependency limits, naming and copy rules, platform support, exact strings and formats, "same layout as X"). Copy exact values verbatim from the spec; tasks do not repeat them.
+Required before the task list: requirements binding every task (version floors, dependency limits, naming/copy rules, platform support, exact strings/formats). Copy verbatim from spec; tasks do not repeat them.
 
 ## Architecture Quality
 
-Non-mechanical plans record the approved module/interface shape and the main architecture risk in the header's `Architecture Quality` field. Mechanical plans write `No Architecture Impact`. If code reality contradicts the approved shape, the worker reports a plan mismatch instead of redesigning locally.
+Non-mechanical plans record the approved module/interface shape and main architecture risk in the header's `Architecture Quality` field; mechanical plans write `No Architecture Impact`. If code reality contradicts the approved shape, workers report a plan mismatch instead of redesigning locally.
 
 ## Spec Pointer
 
-**Spec:** Every plan header points to the spec or design doc this plan implements (`**Spec:** [path to the spec/design doc this plan implements]`). The plan argues from the spec, so the spec travels with it; executors read both so ambiguities and conflicts inside the plan resolve against the binding spec. A plan with no reachable spec gets a ledger note saying so — rulings made without one are provisional.
-
+**Spec:** Every plan header points to its spec/design doc (`**Spec:** [path]`). Conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
 
 ## Verification Strategy
 
-Required. Razorback owns scope boundaries; the target repo owns commands. Never bake language or test-runner commands into razorback skills. If the repo has no documented hierarchy, define one with the neutral labels **worker**, **affected-change**, **branch**, **expensive**. The `Expensive tier` line names every slow suite (browser, end-to-end, real database, or anything longer than a few minutes); each runs once at the branch gate against the whole batch, never after each task, and never inside a worker or affected-change scope.
+Required. Razorback owns scope boundaries; the target repo owns commands (never bake runner commands into skills). If undocumented, define **worker**, **affected-change**, **branch**, **expensive**. `Expensive tier` names slow suites (browser, E2E, real DB, multi-minute) — each runs once at the branch gate against the whole batch, never per task or inside worker/affected-change scopes.
 
-The security field is never left blank:
+Never leave security blank:
 
 ```markdown
 **Security scope:** [Project-defined secrets-scan and dependency-audit commands run at the branch gate, or `none declared`.]
@@ -74,56 +71,46 @@ The security field is never left blank:
 
 ## Parallel Execution Contract
 
-Required between `## Verification Strategy` and the task list; the lead's dispatch contract. Per task: `Parallel batch` (a shared label only when tasks dispatch together without file or ordering conflicts), `File ownership` (exact; "same area" is not a proxy), `Serialization required` (`Yes` only for a real dependency or tool limitation), `Dependency reason` (mandatory: the blocking dependency, `None - safe parallel batch.`, or `Not applicable - single task.`).
+Required before the task list (table in `task-templates.md`): per-task `Parallel batch` (shared label only when conflict-free), exact `File ownership`, `Serialization required` (`Yes` only for real dependency/tool limit), and mandatory `Dependency reason` (blocking reason, `None - safe parallel batch.`, or `Not applicable - single task.`).
 
-Commit mode: `serial-worker-commit` = after assigned verification passes, the worker commits its owned files and records the SHA. `parallel-lead-commit` = the worker hands the verified diff to the lead, who stages and commits after inline review.
+Commit mode: `serial-worker-commit` (worker verifies, stages owned files, commits, records SHA) or `parallel-lead-commit` (worker hands diff to lead for staging/commit after inline review).
 
 ## Task Structure
 
-Every task has the header block — Files, Interfaces, **Contract inputs:**, **File ownership:**, **Serialization required:**, **Dependency reason:** — then **What to build**, **Approach**, and tickable `- [ ]` acceptance criteria; execution flips them to `[x]`. The last criterion is worker-scope verification plus Apply commit mode: the worker commits (`serial-worker-commit`) or hands the diff to the lead (`parallel-lead-commit`).
-
-Always: exact file paths; reference skills as `razorback:<name>` (never `@` links, which force-load content); DRY, YAGNI, TDD.
+Use `task-templates.md`: Files, Interfaces, **Contract inputs:**, **File ownership:**, **Serialization required:**, **Dependency reason:**, **What to build**, **Approach**, and `- [ ]` criteria ending with worker verification + Apply commit mode (`serial-worker-commit` or `parallel-lead-commit`). Use exact paths and `razorback:<name>` (never `@` links); DRY, YAGNI, TDD.
 
 ## Compact Single-Task Form
 
-When a plan has exactly one task, use the task template unchanged. Only two things differ:
-
-- Collapse `## Parallel Execution Contract` to one row: `Parallel batch` is `None - serial`, `File ownership` carries the task's exact ownership, and both `Serialization required` and `Dependency reason` read `Not applicable - single task.`
-- In the task body, **Contract inputs:** and **File ownership:** carry their normal exact values, while **Serialization required:** and **Dependency reason:** both read `Not applicable - single task.`
+Keep the task template unchanged except:
+- `## Parallel Execution Contract`: one row with `Parallel batch` = `None - serial`, exact `File ownership`, and `Serialization required` / `Dependency reason` = `Not applicable - single task.`
+- Task body: exact **Contract inputs:** and **File ownership:**; **Serialization required:** and **Dependency reason:** = `Not applicable - single task.`
 
 ## Plan Self-Review
 
-1. Placeholder scan: TODOs, "TBD", steps too vague to act on.
-2. Spec alignment: every requirement covered, no scope creep.
-3. Task decomposition: clear boundaries, testable acceptance criteria, correct dependency order.
-4. Binding parts: every requirement the executor must not vary sits in a binding field, not only in an Approach.
-5. Buildability: every path and symbol is real — check it in current source. Fix any invented API.
-6. Proportion: compare the plan's length to the spec's. A plan several times longer than its spec is a transcript of the code, not a plan; when code blocks dominate, replace bodies with signatures, test names, and assertions, and check that each task still binds what it must.
-
-Fix inline. If the session can dispatch subagents, you may instead dispatch a reviewer with `plan-document-reviewer-prompt.md` (this directory).
+Check: (1) no placeholders (TODO/TBD), (2) spec alignment without creep, (3) clear boundaries and dependency order, (4) invariants in binding fields, (5) every path/symbol verified in source, (6) proportion (replace dominant code bodies with signatures, test names, assertions). Fix inline or dispatch `plan-document-reviewer-prompt.md`.
 
 ## Execution Handoff
 
-1. **Decide whether the plan needs approval.** A plan needs its own approval only when it makes a consequential choice the user has not made: no approved spec or request covers the work, or the plan departs from what they cover. When an approved spec (razorback:brainstorming's User Review Gate) or the user's request already covers the plan's choices, record that authorization in the plan, tell the user the plan path in one line, and proceed without an approval round. The plan's visual digest (`<plan>.html`, sibling basename, composed per the `razorback:using-razorback` skill's `references/digest-kit.md`) is opt-in: write it only when the user asked for a digest in this session or in project instructions; never unprompted.
-2. **When approval is needed, ask once and wait for explicit approval.** Announce: **"Plan saved to `<path>`. Please review it and reply **approved** or request changes. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? Name a pre-merge reviewer if you want one (codex or claude; none is the default). For example: 'approved, push and PR, codex review'."** When a digest was requested, add "with a visual digest at `<plan>.html`". Silence, hedges ("looks ok"), questions, or partial feedback do not unblock; only "approved", "yes, go", "run it", or equivalent does. On change requests: revise, re-run the self-review, re-save, re-ask. This is the last human stop before autonomous local execution.
-3. **Record authority.** Implementation approval does not imply publication authority. Record the sources granted in the approval reply, the spec approval, the request, or project instructions:
+1. **Approval gate:** A plan needs its own approval only when it makes a consequential choice the user has not made (no covering spec/request, or departs from them). When an approved spec (`razorback:brainstorming`) or the user's request covers its choices, record that authorization, state the plan path in one line, and proceed without an approval round. The visual digest (`<plan>.html`, `razorback:using-razorback` `references/digest-kit.md`) is opt-in: write only when requested in session or project instructions.
+2. **When approval is needed, ask once and wait for explicit approval:**
+   > **"Plan saved to `<path>`. Please review it and reply **approved** or request changes. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? Name a pre-merge reviewer if you want one (codex or claude; none is the default). For example: 'approved, push and PR, codex review'."**
+
+   Add "with a visual digest at `<plan>.html`" if requested. Hedges/questions/silence do not unblock. On change requests: revise, re-check, re-ask. This is the last human stop before autonomous local execution.
+3. **Record authority.** Implementation approval does not imply publication authority. Record sources from approval reply, spec approval, request, or project instructions:
    - `local_commit_authority: authorized — <implementation request/repo instruction>`
    - `push_authority: authorized | missing — <user/repo instruction>`
    - `pr_authority: authorized | missing — <user/repo instruction>`
 
-   Local commits are authorized by the approved scope unless a user or host instruction prohibits them; a prohibition uses the approval/blocker boundary once the local diff and review materials are ready. The approval ask in step 2 (or the spec approval ask) is the one place that asks for push and PR authority. Never ask a separate question for push or PR authority here: when no ask happened or the reply did not answer it, record `missing`, and `razorback:finishing-a-development-branch` asks once at the end. When the reply said no, record `missing — declined at approval`: the finish skill then ends at the local branch and does not ask again. Never infer push or PR authority from "implement it", plan approval, or permission to commit.
-4. **Capture the reviewer choice without prompting.** The default reviewer choice is `none`; set `codex` or `claude` only when the approval reply, the spec approval, or the saved spec named it. If project instructions declare an `## External model policy` block, the reviewer must appear in `Reviewer choices permitted:`; if not, surface the conflict now (`razorback:security-review` defines the block).
-5. **Invoke the execution skill immediately**, passing the plan path, reviewer choice, authority ledger, and verification strategy:
+   Local commits are authorized unless prohibited. Step 2 (or spec approval) is the only ask for push/PR authority. Never ask a separate question for push or PR authority here: unanswered → `missing` (finish asks once at the end); declined → `missing — declined at approval` (finish stops local without re-asking). Never infer push or PR authority from "implement it", approval, or commit permission.
+4. **Capture reviewer choice without prompting:** default reviewer choice is `none`; set `codex` or `claude` only when named in the approval/spec. If project instructions declare `## External model policy`, verify it is in `Reviewer choices permitted:` (`razorback:security-review`), surfacing conflicts now.
+5. **Invoke the execution skill immediately** with plan path, reviewer choice, authority ledger, and verification strategy:
    - Independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → `razorback:subagent-driven-development`.
-   - Otherwise (one coherent task, dependent tasks, no delegation, or single-agent execution selected) → `razorback:executing-plans`; the current agent runs the plan.
+   - Otherwise → `razorback:executing-plans`.
 
-   If the user requested a separate-session handoff before approval, tell them to open a new session in the worktree and use `razorback:executing-plans` there.
+   If the user asked for a separate-session handoff before approval, tell them to open a new session in the worktree and run `razorback:executing-plans`.
 
 ## It's working if
 
-- Every path, symbol, and command in the plan came from current source or the repo's docs, never from memory.
-- Each task ends compilable, with tickable acceptance criteria and exact file ownership.
-- The plan file existed because of a handoff, a multi-session effort, or a coordination need.
-- The plan described outcomes and checks, not prewritten implementation code.
-- The self-review ran before the handoff, and execution started only after an explicit "approved" or a recorded prior authorization.
-- The user answered at most one approval question for the design and the plan together, and it carried the reviewer choice and the push and PR question.
+- Every path, symbol, and command came from current source/docs; tasks end compilable with exact ownership.
+- The plan existed for handoff, multi-session, or coordination and bound outcomes rather than prewritten code.
+- Self-review ran first; at most one approval question covered design, plan, reviewer choice, and push/PR.

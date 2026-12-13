@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { read, root } from './helpers/repo.mjs';
 
@@ -53,7 +52,7 @@ const HOSTILE_DIFF = [
 ].join('\n');
 
 function expectedPrompt({ target, focus, diff }) {
-  const template = readFileSync(join(skillDir, 'adversarial-prompt.txt'), 'utf8')
+  const template = read('skills/codex-cli/adversarial-prompt.txt')
     .replace(/\n$/, '');
 
   const [beforeTarget, afterTarget] = splitOnce(template, '{{TARGET_LABEL}}');
@@ -75,15 +74,23 @@ function splitOnce(text, placeholder) {
   return [text.slice(0, at), text.slice(at + placeholder.length)];
 }
 
+let cachedHostileConstruction;
+function runHostileConstruction() {
+  if (cachedHostileConstruction === undefined) {
+    cachedHostileConstruction = runConstruction({ target: HOSTILE_TARGET, diff: HOSTILE_DIFF });
+  }
+  return cachedHostileConstruction;
+}
+
 test('template declares placeholders in the order the construction splits them', () => {
-  const template = readFileSync(join(skillDir, 'adversarial-prompt.txt'), 'utf8');
+  const template = read('skills/codex-cli/adversarial-prompt.txt');
   const order = [...template.matchAll(/\{\{[A-Z_]+\}\}/g)].map((m) => m[0]);
 
   assert.deepEqual(order, ['{{TARGET_LABEL}}', '{{USER_FOCUS}}', '{{REVIEW_INPUT}}']);
 });
 
 test('construction reproduces target and focus containing && and backslashes byte for byte', () => {
-  const actual = runConstruction({ target: HOSTILE_TARGET, diff: HOSTILE_DIFF });
+  const actual = runHostileConstruction();
 
   assert.equal(
     actual,
@@ -102,7 +109,7 @@ test('construction defaults the focus line when FOCUS is unset', () => {
 });
 
 test('construction never duplicates a placeholder into the rendered prompt', () => {
-  const actual = runConstruction({ target: HOSTILE_TARGET, diff: HOSTILE_DIFF });
+  const actual = runHostileConstruction();
 
   assert.doesNotMatch(actual, /\{\{TARGET_LABEL\}\}/);
   assert.doesNotMatch(actual, /\{\{USER_FOCUS\}\}/);
@@ -110,7 +117,7 @@ test('construction never duplicates a placeholder into the rendered prompt', () 
 });
 
 test('adversarial instruction leaves the hostile diff for bundle transport', () => {
-  const actual = runConstruction({ target: HOSTILE_TARGET, diff: HOSTILE_DIFF });
+  const actual = runHostileConstruction();
 
   assert.doesNotMatch(actual, /ready && enabled/);
   assert.doesNotMatch(actual, /trailing backslash/);

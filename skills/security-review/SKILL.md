@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Runs razorback's security scopes (secrets scan, dependency/CVE audit, outbound redaction) and checks the external-model policy before a diff leaves the machine. Use when the branch gate needs its security scopes, when running a secrets scan or a dependency/CVE audit, when checking or declaring the external-model policy, or when asking "can I send this diff to codex/claude/grok/cursor".
+description: Runs secrets scans, dependency/CVE audits, outbound redaction, and external-model policy checks. Use for branch-gate security scopes, secrets/CVE audits, policy declarations, or checking if a diff can leave the machine (codex/claude/grok/cursor).
 ---
 
 # Security Review

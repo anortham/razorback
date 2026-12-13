@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -11,14 +12,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
+import { git, identityFlags, initRepository, removeTree } from './helpers/git-fixture.mjs';
 import { read, root as repositoryRoot } from './helpers/repo.mjs';
-import { REVIEWER_CLI_SKILLS, REVIEWER_DOCUMENTS } from './helpers/reviewer-documents.mjs';
+import { PRE_MERGE_REVIEWER_PROMPTS, REVIEWER_CLI_SKILLS, REVIEWER_DOCUMENTS } from './helpers/reviewer-documents.mjs';
 
 const helper = join(repositoryRoot, 'skills/security-review/scripts/prepare-review-artifact');
+const bundleHelper = join(repositoryRoot, 'skills/security-review/scripts/prepare-review-bundle');
 const redactor = join(repositoryRoot, 'skills/security-review/scripts/redact-outbound');
+const sharedReviewDoc = 'skills/codex-cli/references/shared-cli-review.md';
 const testRoot = mkdtempSync(join(tmpdir(), 'review-payload-transport-'));
 
-test.after(() => rmSync(testRoot, { recursive: true, force: true }));
+test.after(() => removeTree(testRoot));
 
 function completeBundle(size) {
   const prefix = [
@@ -47,6 +51,43 @@ function redact(payload) {
   const result = spawnSync(process.execPath, [redactor], { encoding: 'utf8', input: payload });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
+}
+
+function createSampleRepo() {
+  const repo = mkdtempSync(join(testRoot, 'bundle-repo-'));
+  const identity = identityFlags('bundle-test', 'bundle@example.com');
+  initRepository(repo, { branch: 'main', config: { 'core.autocrlf': 'false' } });
+  writeFileSync(join(repo, 'app.js'), 'export const value = 1;\n');
+  git(repo, 'add', 'app.js');
+  git(repo, ...identity, 'commit', '-qm', 'initial commit');
+  writeFileSync(join(repo, 'app.js'), 'export const value = 2;\n');
+  git(repo, 'add', 'app.js');
+  git(repo, ...identity, 'commit', '-qm', 'update value');
+  return repo;
+}
+
+let sharedRepo;
+function getSampleRepo() {
+  if (!sharedRepo) sharedRepo = createSampleRepo();
+  return sharedRepo;
+}
+
+function parseShellAssignments(stdout) {
+  const env = {};
+  for (const line of stdout.trim().split('\n')) {
+    const match = line.match(/^([A-Z_]+)='((?:[^']|'\\'')*)'$/);
+    assert.ok(match, `unexpected assignment line: ${line}`);
+    env[match[1]] = match[2].replaceAll("'\\''", "'");
+  }
+  return env;
+}
+
+function runBundle(args, { input = '', env = {} } = {}) {
+  return spawnSync(process.execPath, [bundleHelper, ...args], {
+    encoding: 'utf8',
+    input,
+    env: { ...process.env, ...env },
+  });
 }
 
 test('large redacted review bundles are stored in the reviewer workspace', () => {
@@ -103,22 +144,148 @@ test('small prompts carry redacted instructions and large wrappers stay static',
   assert.match(readFileSync(payloadFile, 'utf8'), /Focus area: <REDACTED>/);
   assert.doesNotMatch(readFileSync(payloadFile, 'utf8'), new RegExp(secretFocus));
   assert.equal(existsSync(join(workspace, '.razorback-review')), false);
+});
 
-  for (const relativePath of REVIEWER_CLI_SKILLS) {
-    const text = read(relativePath);
-    assert.match(text, /printf '%s\\n(?:\\n)?' "\$REVIEW_INSTRUCTION"/,
-      `${relativePath} must put its review instruction in the redacted payload`);
-    assert.match(text, /Focus area: %s\\n.*\$FOCUS|Focus area: %s\\n.*\$USER_FOCUS/s,
-      `${relativePath} must put focus text in the redacted payload`);
+test('prepare-review-bundle exports a clean tree, redacts secrets, and keeps small bundles inline', () => {
+  const repo = getSampleRepo();
+  const caseTmp = mkdtempSync(join(testRoot, 'bundle-small-tmp-'));
+  const secretFocus = 'xai-abcdefghijklmnopqrstuvwxyz123456';
+  const secretDiff = '+const token = "ghp_' + 'A'.repeat(36) + '";\n';
+
+  const result = runBundle(
+    ['--project-dir', repo, '--target', 'branch main (HEAD~1..HEAD)', '--range', 'HEAD~1..HEAD', '--focus', secretFocus],
+    { input: secretDiff, env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp } },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  const vars = parseShellAssignments(result.stdout);
+  assert.equal(vars.REVIEW_ARTIFACT, 'inline');
+  assert.equal(existsSync(join(vars.REVIEW_ROOT, 'app.js')), true);
+  assert.equal(existsSync(join(vars.REVIEW_ROOT, '.git')), false);
+  assert.equal(existsSync(join(vars.REVIEW_ROOT, '.razorback-review')), false);
+
+  const prompt = readFileSync(vars.REVIEW_PROMPT_FILE, 'utf8');
+  assert.match(prompt, /Review the complete code-change bundle/);
+  assert.match(prompt, /Focus area: <REDACTED>/);
+  assert.match(prompt, /Target: branch main \(HEAD~1\.\.HEAD\)/);
+  assert.match(prompt, /File stat:\n app\.js \| 2 \+-/);
+  assert.match(prompt, /Commit log:\n[0-9a-f]+ update value/);
+  assert.match(prompt, /Diff:\n\+const token = "<REDACTED>";/);
+  assert.doesNotMatch(prompt, new RegExp(secretFocus));
+  assert.doesNotMatch(prompt, /ghp_/);
+
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(vars.REVIEW_PROMPT_FILE).mode & 0o777, 0o600);
   }
 
-  for (const relativePath of REVIEWER_DOCUMENTS) {
-    const text = read(relativePath);
-    assert.match(text, /Read and follow the complete redacted review bundle at:/,
-      `${relativePath} must use the static large-review wrapper`);
-    assert.doesNotMatch(text, /printf[\s\S]{0,300}\$REVIEW_INSTRUCTION[\s\S]{0,120}\$REVIEW_ARTIFACT/,
-      `${relativePath} must not interpolate the unredacted instruction into the large wrapper`);
-  }
+  // Verify the emitted shell assignments evaluate cleanly in bash.
+  const evalCheck = spawnSync(
+    'bash',
+    ['-c', 'set -eu; BUNDLE=$(cat); eval "$BUNDLE"; test -d "$REVIEW_ROOT" && test -f "$REVIEW_PROMPT_FILE" && test "$REVIEW_ARTIFACT" = inline'],
+    { encoding: 'utf8', input: result.stdout },
+  );
+  assert.equal(evalCheck.status, 0, evalCheck.stderr);
+
+  rmSync(vars.REVIEW_PROMPT_FILE, { force: true });
+  rmSync(vars.REVIEW_ROOT, { recursive: true, force: true });
+  assert.deepEqual(readdirSync(caseTmp), [], 'no extra temp payload files should remain');
+});
+
+test('prepare-review-bundle packages >128 KiB bundles into a workspace artifact with a static wrapper and removes intermediate files', () => {
+  const repo = getSampleRepo();
+  const caseTmp = mkdtempSync(join(testRoot, 'bundle-large-tmp-'));
+  const customInstruction = 'UNIQUE_INSTRUCTION_SHOULD_STAY_OUT_OF_WRAPPER';
+  const focusText = 'UNIQUE_FOCUS_SHOULD_STAY_OUT_OF_WRAPPER';
+  const largeDiff = `+const key = "sk-proj-${'D'.repeat(36)}";\n${'diff-line\n'.repeat(16000)}`;
+
+  const result = runBundle(
+    ['--project-dir', repo, '--target', 'branch main', '--instruction', customInstruction, '--focus', focusText],
+    { input: largeDiff, env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp } },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  const vars = parseShellAssignments(result.stdout);
+  assert.notEqual(vars.REVIEW_ARTIFACT, 'inline');
+  assert.match(vars.REVIEW_ARTIFACT, /\.razorback-review[\\/]review-input\.md$/);
+  assert.equal(relative(vars.REVIEW_ROOT, vars.REVIEW_ARTIFACT).startsWith('..'), false);
+
+  const wrapper = readFileSync(vars.REVIEW_PROMPT_FILE, 'utf8');
+  assert.match(wrapper, /^Read and follow the complete redacted review bundle at:\n\n/);
+  assert.ok(wrapper.includes(vars.REVIEW_ARTIFACT));
+  assert.ok(Buffer.byteLength(wrapper) < 4096);
+  assert.doesNotMatch(wrapper, new RegExp(customInstruction));
+  assert.doesNotMatch(wrapper, new RegExp(focusText));
+  assert.doesNotMatch(wrapper, /diff-line/);
+
+  const artifactBody = readFileSync(vars.REVIEW_ARTIFACT, 'utf8');
+  assert.ok(artifactBody.includes(customInstruction));
+  assert.ok(artifactBody.includes(`Focus area: ${focusText}`));
+  assert.match(artifactBody, /\+const key = "<REDACTED>";/);
+  assert.doesNotMatch(artifactBody, /sk-proj-/);
+
+  rmSync(vars.REVIEW_PROMPT_FILE, { force: true });
+  rmSync(vars.REVIEW_ROOT, { recursive: true, force: true });
+  assert.deepEqual(readdirSync(caseTmp), [], 'intermediate redacted payload file must be removed on large bundles');
+});
+
+test('prepare-review-bundle supports pre-built payloads with an existing --review-root and preserves caller root on failure', () => {
+  const existingRoot = mkdtempSync(join(testRoot, 'caller-root-'));
+  writeFileSync(join(existingRoot, 'tracked.txt'), 'ok\n');
+  const caseTmp = mkdtempSync(join(testRoot, 'bundle-premerged-tmp-'));
+
+  const ok = runBundle(['--review-root', existingRoot, '--payload-stdin'], {
+    input: `${completeBundle(2048)}\nsecret_token=super-secret-value-123\n`,
+    env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp },
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  const vars = parseShellAssignments(ok.stdout);
+  assert.equal(vars.REVIEW_ROOT, existingRoot);
+  assert.equal(vars.REVIEW_ARTIFACT, 'inline');
+  assert.match(readFileSync(vars.REVIEW_PROMPT_FILE, 'utf8'), /secret_token=<REDACTED>/);
+  rmSync(vars.REVIEW_PROMPT_FILE, { force: true });
+  assert.deepEqual(readdirSync(caseTmp), []);
+
+  const payloadFile = join(testRoot, 'prebuilt-bad.md');
+  writeFileSync(payloadFile, 'Target: x\nFile stat:\nCommit log:\n'); // missing Diff:
+  const bad = runBundle(['--review-root', existingRoot, '--payload-file', payloadFile], {
+    env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp },
+  });
+  assert.notEqual(bad.status, 0);
+  assert.equal(bad.stdout, '');
+  assert.match(bad.stderr, /missing required section: Diff:/i);
+  assert.equal(existsSync(join(existingRoot, 'tracked.txt')), true, 'caller-supplied --review-root must not be deleted on failure');
+  assert.deepEqual(readdirSync(caseTmp), [], 'temp files must be cleaned up on artifact failure');
+});
+
+test('prepare-review-bundle cleans up its exported review tree and temp files on redaction or export failure', () => {
+  const repo = getSampleRepo();
+  const caseTmp = mkdtempSync(join(testRoot, 'bundle-fail-tmp-'));
+  const privateKeyBegin = ['-----BEGIN ', 'PRIVATE KEY-----'].join('');
+
+  const redactFail = runBundle(
+    ['--project-dir', repo, '--target', 'branch main'],
+    {
+      input: `+${privateKeyBegin}\ntruncated-key-material`,
+      env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp },
+    },
+  );
+  assert.notEqual(redactFail.status, 0);
+  assert.equal(redactFail.stdout, '');
+  assert.match(redactFail.stderr, /outbound redaction failed/i);
+  assert.doesNotMatch(redactFail.stderr, /truncated-key-material/);
+  assert.deepEqual(readdirSync(caseTmp), [], 'exported tree and temp files must be cleaned up on redaction failure');
+
+  const exportFail = runBundle(
+    ['--project-dir', repo, '--ref', 'refs/heads/no-such-branch', '--target', 'missing'],
+    {
+      input: '+line\n',
+      env: { TMPDIR: caseTmp, TMP: caseTmp, TEMP: caseTmp },
+    },
+  );
+  assert.notEqual(exportFail.status, 0);
+  assert.equal(exportFail.stdout, '');
+  assert.match(exportFail.stderr, /review tree export failed/i);
+  assert.deepEqual(readdirSync(caseTmp), [], 'temp tree dir must be cleaned up on export failure');
 });
 
 test('review artifacts cannot be placed in a workspace with live Git metadata', () => {
@@ -133,19 +300,40 @@ test('review artifacts cannot be placed in a workspace with live Git metadata', 
   assert.match(retry.stderr, /must not contain \.git/i);
 });
 
-test('large review recipes use the shared artifact contract and bounded prompt', () => {
-  for (const relativePath of REVIEWER_DOCUMENTS) {
-    const text = read(relativePath);
-    assert.match(text, /prepare-review-artifact/, `${relativePath} must use the shared helper`);
-    assert.match(text, /REVIEW_ARTIFACT/, `${relativePath} must name the large-review artifact`);
-    assert.match(text, /bounded|concise|small prompt/i, `${relativePath} must keep large prompts bounded`);
-  }
+test('shared CLI review contract and pre-merge skill own the 128 KiB bundle transport contract', () => {
+  const shared = read(sharedReviewDoc);
+  assert.match(shared, /prepare-review-bundle/);
+  assert.match(shared, /prepare-review-artifact/);
+  assert.match(shared, /128 KiB/);
+  assert.match(shared, /Read and follow the complete redacted review bundle at:/);
+  assert.match(shared, /artifact path/i);
+  assert.match(shared, /concise|bounded/i);
+
+  const preMerge = read('skills/pre-merge-review/SKILL.md');
+  assert.match(preMerge, /prepare-review-bundle/);
+  assert.match(preMerge, /128 KiB/);
+  assert.match(preMerge, /artifact path/i);
+  assert.match(preMerge, /bounded/i);
+  assert.match(preMerge, /REVIEW_ARTIFACT/);
 });
 
-test('large review prompts point to the artifact instead of reloading its bytes', () => {
+test('every CLI reviewer skill and pre-merge reviewer prompt delegates payload transport cleanly', () => {
+  for (const relativePath of REVIEWER_CLI_SKILLS) {
+    const text = read(relativePath);
+    assert.match(text, /shared-cli-review\.md/, `${relativePath} must reference shared-cli-review.md`);
+    assert.match(text, /\$SKILL_DIR\/\.\.\/security-review\/scripts\/prepare-review-bundle/,
+      `${relativePath} must invoke prepare-review-bundle`);
+  }
+
+  for (const relativePath of PRE_MERGE_REVIEWER_PROMPTS) {
+    const text = read(relativePath);
+    assert.match(text, /prepare-review-bundle/, `${relativePath} must delegate payload transport to prepare-review-bundle`);
+    assert.match(text, /\$REVIEW_PROMPT_FILE/, `${relativePath} must pass $REVIEW_PROMPT_FILE to the reviewer`);
+  }
+
   for (const relativePath of REVIEWER_DOCUMENTS) {
     const text = read(relativePath);
-    assert.match(text, /complete redacted (?:review )?bundle/i, `${relativePath} must document the bundle`);
-    assert.match(text, /artifact path|review artifact/i, `${relativePath} must tell the reviewer where the bundle is`);
+    assert.doesNotMatch(text, /printf[\s\S]{0,300}\$REVIEW_INSTRUCTION[\s\S]{0,120}\$REVIEW_ARTIFACT/,
+      `${relativePath} must not interpolate the unredacted instruction into the large wrapper`);
   }
 });

@@ -1,6 +1,6 @@
 ---
 name: refactoring-test-suites
-description: Cuts a test suite's run time and test count while it keeps every bug the suite catches, with before and after numbers and a planted-bug check for each deleted test. Use when a suite is slow or bloated (thousands of near-duplicate tests, a 30-minute run, agents or CI that wait on the full suite, merges and releases held up by tests), or when the user asks to consolidate, dedupe, prune, or speed up tests. Not for writing new tests (razorback:test-driven-development).
+description: Cuts a test suite's run time and test count while keeping bug detection intact, proven with before/after metrics. Use when a suite is slow or bloated, or when asked to consolidate, dedupe, prune, or speed up tests. Not for writing new tests (razorback:test-driven-development).
 ---
 
 # Refactoring Test Suites

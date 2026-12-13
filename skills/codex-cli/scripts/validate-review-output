@@ -47,10 +47,11 @@ function positiveInteger(value) {
   return Number.isInteger(value) && value >= 1;
 }
 
-function splitJsonValues(text) {
-  const values = [];
+function lastJsonValue(text) {
   let depth = 0;
   let start = -1;
+  let lastStart = -1;
+  let lastEnd = -1;
   let inString = false;
   let escaped = false;
 
@@ -69,23 +70,25 @@ function splitJsonValues(text) {
     } else if (char === '}') {
       depth -= 1;
       if (depth === 0 && start >= 0) {
-        values.push(text.slice(start, i + 1));
+        lastStart = start;
+        lastEnd = i + 1;
         start = -1;
       }
-      if (depth < 0) return [];
+      if (depth < 0) return null;
     }
   }
-  return depth === 0 ? values : [];
+  if (depth !== 0 || lastStart < 0) return null;
+  return text.slice(lastStart, lastEnd);
 }
 
 function parseText(text) {
   if (typeof text !== 'string') reject('malformed result envelope');
-  const chunks = splitJsonValues(text);
-  if (chunks.length === 0) reject('malformed result text');
+  const chunk = lastJsonValue(text);
+  if (chunk === null) reject('malformed result text');
 
   let parsed;
   try {
-    parsed = JSON.parse(chunks[chunks.length - 1]);
+    parsed = JSON.parse(chunk);
   } catch {
     reject('malformed result text');
   }

@@ -24,10 +24,12 @@ hooks/session-start                — Polyglot bash script injecting using-razo
 hooks/subagent-start               — SubagentStart script injecting the subagent ruleset into subagents (Claude Code)
 hooks/run-hook.cmd                 — Cross-platform polyglot wrapper (bash/cmd)
 .opencode/plugins/razorback.js     — OpenCode plugin (config hook + messages.transform)
+.opencode/INSTALL.md               — OpenCode install instructions
 .codex/INSTALL.md                  — Codex install instructions
 scripts/bump-version.sh            — Version sync across manifests
-scripts/check-rule-copies.mjs      — Syncs the instruction-tier ruleset across its host copies
+scripts/check-rule-copies.mjs      — Read-only verifier (exits 1 on drift) for instruction-tier host copies and rule invariants
 scripts/package-codex-plugin.sh    — Builds the Codex plugin package
+scripts/run-tests.mjs              — Cross-platform test runner selecting Git Bash on Windows (`npm test`)
 scripts/toolkit-doctor.mjs         — Read-only check of the installed toolkit (`npm run doctor`)
 scripts/run-toolkit-integration.mjs — Runs razorback against a real Goldfish server in isolation (`npm run test:integration`)
 scripts/workflow-eval.mjs          — Prepares and grades workflow decision scenarios (see docs/workflow-evaluation.md)
@@ -90,7 +92,7 @@ The ChatGPT desktop app was rebranded from Codex; both share the Codex plugin pa
 - `npm test` runs the guard suite in `tests/*.test.mjs` (also run by CI via `.github/workflows/test.yml`, on Linux and on Windows under Git Bash).
 - Shared setup lives in `tests/helpers/`. Use `read`, `section`, and `initRepository` from there; do not define a local copy.
 - A rule phrase that the three rule sources must carry belongs in `INVARIANTS` in `scripts/check-rule-copies.mjs`, not in a second test.
-- `scripts/check-rule-copies.mjs` (exercised by `tests/rule-copies.test.mjs`) keeps the instruction-tier ruleset byte-identical across its host copies (`.clinerules/`, `.cursor/rules/`, `.kiro/steering/`, `.windsurf/rules/`, `.github/copilot-instructions.md`, `using-razorback` SKILL.md, `subagent-rules.md`).
+- `scripts/check-rule-copies.mjs` (exercised by `tests/rule-copies.test.mjs`) is a read-only verifier (exits 1 on drift) that checks the instruction-tier ruleset stays byte-identical across its host copies (`.clinerules/`, `.cursor/rules/`, `.kiro/steering/`, `.windsurf/rules/`, `.github/copilot-instructions.md`) and that load-bearing invariants survive in `using-razorback` SKILL.md and `subagent-rules.md`.
 - The architecture-quality checklist duplication across skills is intentional and test-guarded — do not dedupe it.
 
 ## Evidence Rules Pattern

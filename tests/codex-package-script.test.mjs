@@ -32,13 +32,6 @@ function writeFile(filePath, content) {
   fs.writeFileSync(filePath, content);
 }
 
-function writePng(filePath) {
-  const pngBase64 =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9sN8Y7QAAAAASUVORK5CYII=';
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, Buffer.from(pngBase64, 'base64'));
-}
-
 function listSkillFiles(baseDir) {
   const results = [];
 
@@ -161,43 +154,11 @@ function createFixture() {
   const fixtureSvg = path.join(repo, 'assets', 'razorback-small.svg');
   const fixturePng = path.join(repo, 'assets', 'app-icon.png');
 
-  if (fs.existsSync(sourceManifest)) {
-    fs.mkdirSync(path.dirname(fixtureManifest), { recursive: true });
-    fs.copyFileSync(sourceManifest, fixtureManifest);
-  } else {
-    writeFile(
-      fixtureManifest,
-      `${JSON.stringify({
-        name: 'razorback',
-        version: '0.0.0',
-        description: 'Razorback skills for Codex',
-        author: 'anortham',
-        skills: './skills/',
-        interface: {
-          composerIcon: './assets/razorback-small.svg',
-          logo: './assets/app-icon.png',
-          logoDark: './assets/app-icon.png'
-        }
-      }, null, 2)}\n`
-    );
-  }
-
-  if (fs.existsSync(sourceSvg)) {
-    fs.mkdirSync(path.dirname(fixtureSvg), { recursive: true });
-    fs.copyFileSync(sourceSvg, fixtureSvg);
-  } else {
-    writeFile(
-      fixtureSvg,
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#111"/></svg>\n'
-    );
-  }
-
-  if (fs.existsSync(sourcePng)) {
-    fs.mkdirSync(path.dirname(fixturePng), { recursive: true });
-    fs.copyFileSync(sourcePng, fixturePng);
-  } else {
-    writePng(fixturePng);
-  }
+  fs.mkdirSync(path.dirname(fixtureManifest), { recursive: true });
+  fs.copyFileSync(sourceManifest, fixtureManifest);
+  fs.mkdirSync(path.dirname(fixtureSvg), { recursive: true });
+  fs.copyFileSync(sourceSvg, fixtureSvg);
+  fs.copyFileSync(sourcePng, fixturePng);
 
   writeFile(path.join(repo, '.agents/plugins/marketplace.json'), '{ "plugins": [] }\n');
   writeFile(path.join(repo, 'hooks/hooks.json'), '{ "hooks": [] }\n');
@@ -235,98 +196,104 @@ function cleanupFixture(fixture, extraPaths = []) {
   removeTree(fixture.tempRoot);
 }
 
+let sharedFixtureInstance;
+function getSharedFixture() {
+  if (!sharedFixtureInstance) sharedFixtureInstance = createFixture();
+  return sharedFixtureInstance;
+}
+
+test.after(() => {
+  if (sharedFixtureInstance) cleanupFixture(sharedFixtureInstance);
+});
+
 test('packages a rootless Codex-only archive with every skill and no manifest hooks', { skip: !hasZip || !hasTarGz }, () => {
-  const fixture = createFixture();
+  const fixture = getSharedFixture();
   const expectedSkillFiles = listSkillFiles(path.join(root, 'skills'));
   const expectedExecutableSkillFiles = listExecutableTrackedSkillFiles(fixture.repo);
   const zipArchive = path.join(fixture.tempRoot, 'razorback-codex.zip');
   const tarArchive = path.join(fixture.tempRoot, 'razorback-codex.tar.gz');
 
-  try {
-    const zipOutput = run('bash', [fixture.scriptPath, '--output', zipArchive, '--format', 'zip'], { cwd: fixture.repo });
-    const tarOutput = run('bash', [fixture.scriptPath, '--output', tarArchive, '--format', 'tar.gz'], { cwd: fixture.repo });
+  const zipOutput = run('bash', [fixture.scriptPath, '--output', zipArchive, '--format', 'zip'], { cwd: fixture.repo });
+  const tarOutput = run('bash', [fixture.scriptPath, '--output', tarArchive, '--format', 'tar.gz'], { cwd: fixture.repo });
 
-    assertOutput(zipOutput, zipArchive, 'zip');
-    assertOutput(tarOutput, tarArchive, 'tar.gz');
-    assert.equal(fs.existsSync(zipArchive), true);
-    assert.equal(fs.existsSync(tarArchive), true);
+  assertOutput(zipOutput, zipArchive, 'zip');
+  assertOutput(tarOutput, tarArchive, 'tar.gz');
+  assert.equal(fs.existsSync(zipArchive), true);
+  assert.equal(fs.existsSync(tarArchive), true);
 
-    const zipEntries = listArchiveEntries('zip', zipArchive);
-    const tarEntries = listArchiveEntries('tar.gz', tarArchive);
+  const zipEntries = listArchiveEntries('zip', zipArchive);
+  const tarEntries = listArchiveEntries('tar.gz', tarArchive);
 
-    assert.deepEqual(zipEntries, tarEntries, 'zip and tar.gz should contain the same rootless file paths');
-    assert.ok(
-      expectedExecutableSkillFiles.length > 0,
-      'fixture should contain at least one tracked executable skill script'
+  assert.deepEqual(zipEntries, tarEntries, 'zip and tar.gz should contain the same rootless file paths');
+  assert.ok(
+    expectedExecutableSkillFiles.length > 0,
+    'fixture should contain at least one tracked executable skill script'
+  );
+
+  for (const requiredPath of [
+    '.codex-plugin/plugin.json',
+    'assets/razorback-small.svg',
+    'assets/app-icon.png',
+    'agents/code-reviewer.md',
+    'README.md',
+    'LICENSE',
+    ...expectedSkillFiles
+  ]) {
+    assert.ok(zipEntries.includes(requiredPath), `${requiredPath} should be packaged`);
+  }
+
+  for (const forbiddenPath of [
+    '.agents/plugins/marketplace.json',
+    'agents/unrelated.md',
+    'hooks/hooks.json',
+    'hooks/session-start',
+    'docs/notes.md',
+    'tests/ignored.test.mjs',
+    '.claude-plugin/plugin.json',
+    '.cursor-plugin/plugin.json',
+    '.opencode/plugins/razorback.js',
+    '.memories/checkpoint.md',
+    '.cache/artifact.db',
+    'package.json'
+  ]) {
+    assert.equal(zipEntries.includes(forbiddenPath), false, `${forbiddenPath} should be excluded`);
+  }
+
+  const unzipDir = path.join(fixture.tempRoot, 'zip-out');
+  extractArchive('zip', zipArchive, unzipDir);
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(unzipDir, '.codex-plugin', 'plugin.json'), 'utf8')
+  );
+  assert.equal(Object.hasOwn(manifest, 'hooks'), false, 'manifest should omit hooks');
+
+  for (const relativePath of expectedSkillFiles) {
+    ensureFrontmatter(fs.readFileSync(path.join(unzipDir, relativePath), 'utf8'), relativePath);
+  }
+
+  const tarModes = new Map(
+    run('tar', ['-tvzf', '-'], { input: fs.readFileSync(tarArchive) })
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.trim().split(/\s+/))
+      .map((fields) => [fields.at(-1).replace(/^\.\//, ''), fields[0]])
+  );
+  for (const relativePath of expectedExecutableSkillFiles) {
+    assert.match(
+      tarModes.get(relativePath) ?? '',
+      /^-..x/,
+      `${relativePath} should preserve an executable bit in the tar.gz archive`
     );
-
-    for (const requiredPath of [
-      '.codex-plugin/plugin.json',
-      'assets/razorback-small.svg',
-      'assets/app-icon.png',
-      'agents/code-reviewer.md',
-      'README.md',
-      'LICENSE',
-      ...expectedSkillFiles
-    ]) {
-      assert.ok(zipEntries.includes(requiredPath), `${requiredPath} should be packaged`);
-    }
-
-    for (const forbiddenPath of [
-      '.agents/plugins/marketplace.json',
-      'agents/unrelated.md',
-      'hooks/hooks.json',
-      'hooks/session-start',
-      'docs/notes.md',
-      'tests/ignored.test.mjs',
-      '.claude-plugin/plugin.json',
-      '.cursor-plugin/plugin.json',
-      '.opencode/plugins/razorback.js',
-      '.memories/checkpoint.md',
-      '.cache/artifact.db',
-      'package.json'
-    ]) {
-      assert.equal(zipEntries.includes(forbiddenPath), false, `${forbiddenPath} should be excluded`);
-    }
-
-    const unzipDir = path.join(fixture.tempRoot, 'zip-out');
-    extractArchive('zip', zipArchive, unzipDir);
-
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(unzipDir, '.codex-plugin', 'plugin.json'), 'utf8')
-    );
-    assert.equal(Object.hasOwn(manifest, 'hooks'), false, 'manifest should omit hooks');
-
-    for (const relativePath of expectedSkillFiles) {
-      ensureFrontmatter(fs.readFileSync(path.join(unzipDir, relativePath), 'utf8'), relativePath);
-    }
-
-    const tarModes = new Map(
-      run('tar', ['-tvzf', '-'], { input: fs.readFileSync(tarArchive) })
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => line.trim().split(/\s+/))
-        .map((fields) => [fields.at(-1).replace(/^\.\//, ''), fields[0]])
-    );
-    assert.ok(expectedExecutableSkillFiles.length > 0, 'the fixture should track executable skill files');
-    for (const relativePath of expectedExecutableSkillFiles) {
-      assert.match(
-        tarModes.get(relativePath) ?? '',
-        /^-..x/,
-        `${relativePath} should preserve an executable bit in the tar.gz archive`
-      );
-    }
-  } finally {
-    cleanupFixture(fixture);
   }
 });
 
 test('refuses dirty fixtures by default and --allow-dirty still packages committed HEAD', { skip: !hasZip }, () => {
-  const fixture = createFixture();
+  const fixture = getSharedFixture();
   const archivePath = path.join(fixture.tempRoot, 'dirty.zip');
+  const readmePath = path.join(fixture.repo, 'README.md');
 
   try {
-    fs.writeFileSync(path.join(fixture.repo, 'README.md'), `${fixture.readmeAtCommit}\ndirty working tree\n`);
+    fs.writeFileSync(readmePath, `${fixture.readmeAtCommit}\ndirty working tree\n`);
 
     const failure = runResult('bash', [fixture.scriptPath, '--output', archivePath, '--format', 'zip'], {
       cwd: fixture.repo
@@ -345,7 +312,7 @@ test('refuses dirty fixtures by default and --allow-dirty still packages committ
     extractArchive('zip', archivePath, unzipDir);
     assert.equal(fs.readFileSync(path.join(unzipDir, 'README.md'), 'utf8'), fixture.readmeAtCommit);
   } finally {
-    cleanupFixture(fixture);
+    fs.writeFileSync(readmePath, fixture.readmeAtCommit);
   }
 });
 
@@ -353,6 +320,7 @@ test('supports --ref and --keep-stage against committed fixture history', { skip
   const fixture = createFixture();
   const archivePath = path.join(fixture.tempRoot, 'previous.tar.gz');
   const previousReadme = fixture.readmeAtCommit;
+  let stagePath = null;
 
   try {
     fs.writeFileSync(path.join(fixture.repo, 'README.md'), 'newer commit\n');
@@ -365,7 +333,7 @@ test('supports --ref and --keep-stage against committed fixture history', { skip
       { cwd: fixture.repo }
     );
     const printedStagePath = assertOutput(output, archivePath, 'tar.gz', { expectStage: true });
-    const stagePath = process.platform === 'win32' && printedStagePath?.startsWith('/')
+    stagePath = process.platform === 'win32' && printedStagePath?.startsWith('/')
       ? run('cygpath', ['-w', printedStagePath]).trim()
       : printedStagePath;
 
@@ -375,10 +343,7 @@ test('supports --ref and --keep-stage against committed fixture history', { skip
     const extractDir = path.join(fixture.tempRoot, 'ref-out');
     extractArchive('tar.gz', archivePath, extractDir);
     assert.equal(fs.readFileSync(path.join(extractDir, 'README.md'), 'utf8'), previousReadme);
-
-    cleanupFixture(fixture, [stagePath]);
-  } catch (error) {
-    cleanupFixture(fixture);
-    throw error;
+  } finally {
+    cleanupFixture(fixture, stagePath ? [stagePath] : []);
   }
 });

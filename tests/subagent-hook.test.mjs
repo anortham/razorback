@@ -4,16 +4,22 @@ import { execFileSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { bashPath, forksStartedBy, hookPayload, runIsolated as runIsolatedShell, runWithClosedStdout, stracePath, withSandbox } from './helpers/hook-harness.mjs';
-import { read, root } from './helpers/repo.mjs';
+import { read, readJson, root } from './helpers/repo.mjs';
 
 const hook = join(root, 'hooks/subagent-start');
 const wrapper = join(root, 'hooks/run-hook.cmd');
 
-function runSubagentStart(env = {}) {
-  return execFileSync('bash', [hook], {
+let cachedDefaultStdout;
+function runSubagentStart(env) {
+  if (env === undefined && cachedDefaultStdout !== undefined) {
+    return cachedDefaultStdout;
+  }
+  const stdout = execFileSync('bash', [hook], {
     encoding: 'utf8',
     env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, ...env },
   });
+  if (env === undefined) cachedDefaultStdout = stdout;
+  return stdout;
 }
 
 function runIsolated(args, options = {}) {
@@ -93,7 +99,7 @@ test('hooks/subagent-start is an executable, extensionless bash script', () => {
 });
 
 test('hooks.json is valid JSON and registers both SessionStart and SubagentStart', () => {
-  const hooks = JSON.parse(read('hooks/hooks.json')).hooks;
+  const hooks = readJson('hooks/hooks.json').hooks;
 
   assert.ok(Array.isArray(hooks.SessionStart), 'SessionStart must stay registered');
   assert.equal(hooks.SessionStart[0].matcher, 'startup|clear|compact');
@@ -170,7 +176,7 @@ test('hooks/subagent-start uses bash builtins only', () => {
 });
 
 test('subagent hook is Claude Code only - cursor hooks stay untouched', () => {
-  const cursorHooks = JSON.parse(read('hooks/hooks-cursor.json'));
+  const cursorHooks = readJson('hooks/hooks-cursor.json');
 
   assert.equal(
     JSON.stringify(cursorHooks).includes('subagent-start'),

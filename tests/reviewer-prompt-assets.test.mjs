@@ -3,13 +3,9 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, root } from './helpers/repo.mjs';
+import { PRE_MERGE_REVIEWER_PROMPTS } from './helpers/reviewer-documents.mjs';
 
 const SKILL_DIR = 'skills/pre-merge-review';
-
-const REVIEWER_PROMPTS = [
-  `${SKILL_DIR}/reviewer-prompts/codex.md`,
-  `${SKILL_DIR}/reviewer-prompts/claude.md`,
-];
 
 const ANCHORS = {
   SKILL_DIR,
@@ -28,7 +24,7 @@ function pathExpressions(source) {
   }));
 }
 
-for (const rel of REVIEWER_PROMPTS) {
+for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
   test(`${rel} anchors asset paths on a variable the skill actually defines`, () => {
     assert.doesNotMatch(
       read(rel),
@@ -55,7 +51,7 @@ for (const rel of REVIEWER_PROMPTS) {
 }
 
 test('reviewer prompts define their anchor before using it', () => {
-  for (const rel of REVIEWER_PROMPTS) {
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     const source = read(rel);
     const used = new Set(pathExpressions(source).map(({ expression }) => expression.match(/\$(?:\{)?(\w+)/)[1]));
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { root } from './helpers/repo.mjs';
 
 const skillsDir = join(root, 'skills');
@@ -24,7 +24,7 @@ test('every SKILL.md stays under the Claude Code compaction cut', () => {
 
 test('no skill ships pressure scenarios or creation logs', () => {
   const devFiles = walk(skillsDir)
-    .filter((file) => /(^|\/)(CREATION-LOG\.md|test-[^/]*\.md)$/.test(file))
+    .filter((file) => /^(CREATION-LOG\.md|test-.*\.md)$/.test(basename(file)))
     .map((file) => relative(root, file));
   assert.deepEqual(devFiles, []);
 });

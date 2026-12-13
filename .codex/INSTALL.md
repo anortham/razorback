@@ -1,6 +1,6 @@
-# Installing Razorback for Codex CLI and Desktop
+# Installing Razorback for Codex CLI and ChatGPT Desktop
 
-Enable razorback skills in Codex CLI or the Codex desktop app with the Codex plugin install path first. Local clone plus skills symlink remains the development fallback.
+Enable razorback skills in Codex CLI or the ChatGPT desktop app with the Codex plugin install path first. Local clone plus skills symlink remains the development fallback.
 
 ## Prerequisites
 
@@ -74,7 +74,13 @@ ls -la ~/.agents/skills/razorback
 
 ## Updating
 
-For the preferred plugin install path, refresh razorback through the same Codex plugin marketplace flow you used to install it.
+For the preferred plugin install path, refresh the marketplace snapshot first. `codex plugin remove` keeps the snapshot, so a plain remove-and-add reinstalls the same version:
+
+```bash
+codex plugin marketplace upgrade
+codex plugin remove razorback@razorback
+codex plugin add razorback@razorback
+```
 
 For the manual fallback:
 
@@ -86,7 +92,11 @@ Skills update instantly through the fallback symlink. Restart Codex if you want 
 
 ## Uninstalling
 
-If you installed via the Codex plugin path, remove the `razorback` plugin from Codex.
+If you installed via the Codex plugin path, remove the `razorback` plugin from Codex:
+
+```bash
+codex plugin remove razorback@razorback
+```
 
 If you used the manual fallback:
 
@@ -94,4 +104,25 @@ If you used the manual fallback:
 rm ~/.agents/skills/razorback
 ```
 
-Optionally delete the clone: `rm -rf ~/.codex/razorback`.
+**Windows (PowerShell):**
+```powershell
+Remove-Item "$env:USERPROFILE\.agents\skills\razorback"
+```
+
+Optionally delete the clone: `rm -rf ~/.codex/razorback` (Windows: `Remove-Item -Recurse -Force "$env:USERPROFILE\.codex\razorback"`).
+
+## Troubleshooting
+
+### Skills not showing up
+
+1. Restart Codex CLI or the ChatGPT desktop app. Native skill discovery runs at startup.
+2. If you used the manual fallback, verify the symlink: `ls -la ~/.agents/skills/razorback`
+3. If you used the manual fallback, check skills exist: `ls ~/.codex/razorback/skills`
+
+### Windows junction issues
+
+Junctions normally work without special permissions. If creation fails, try running PowerShell as administrator.
+
+### Desktop built-in agents vs. `razorback:codex-cli`
+
+The same Codex agent lifecycle applies in ChatGPT desktop app sessions that expose `spawn_agent`, `send_input`, `wait_agent`, and `close_agent`. The separate `razorback:codex-cli` skill is for launching an external Codex CLI reviewer or delegate, not for the desktop app's built-in tools.

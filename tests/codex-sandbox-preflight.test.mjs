@@ -1,18 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removeTree } from './helpers/git-fixture.mjs';
 import { bashBlocks } from './helpers/markdown.mjs';
 import { read, root } from './helpers/repo.mjs';
 
 const wrapper = join(root, 'skills/codex-cli/scripts/codex-exec');
 
-function bashPath(windowsPath) {
-  return spawnSync('bash', ['-c', 'cygpath -u "$1" 2>/dev/null || printf "%s" "$1"', '_', windowsPath], {
+function toBashPath(filePath) {
+  if (process.platform !== 'win32') return filePath;
+  return filePath
+    .replaceAll('\\', '/')
+    .replace(/^([A-Za-z]):(\/|$)/, (_, drive, slash) => `/${drive.toLowerCase()}${slash}`);
+}
+
+let cachedInheritedPath;
+function inheritedBashPath() {
+  if (cachedInheritedPath !== undefined) return cachedInheritedPath;
+  const raw = process.env.PATH ?? '';
+  if (process.platform !== 'win32') {
+    cachedInheritedPath = raw;
+    return cachedInheritedPath;
+  }
+  const result = spawnSync('bash', ['-c', 'cygpath -u -p "$1" 2>/dev/null', '_', raw], {
     encoding: 'utf8',
-  }).stdout.trim();
+  });
+  cachedInheritedPath = result.status === 0 && result.stdout.trim()
+    ? result.stdout.trim()
+    : raw.split(';').filter(Boolean).map(toBashPath).join(':');
+  return cachedInheritedPath;
 }
 
 function executable(path, body) {
@@ -44,14 +63,13 @@ function fixture() {
 }
 
 function run(fx, extraEnv = {}) {
-  const pathEntries = [bashPath(fx.bin), bashPath(fx.storeDir)];
-  for (const entry of (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':')) {
-    if (entry) pathEntries.push(bashPath(entry));
-  }
+  const inherited = inheritedBashPath();
+  const pathEntries = [toBashPath(fx.bin), toBashPath(fx.storeDir)];
+  if (inherited) pathEntries.push(inherited);
   const env = {
     ...process.env,
     OS: 'Windows_NT',
-    RAZORBACK_PWSH_DIR: bashPath(fx.msiDir),
+    RAZORBACK_PWSH_DIR: toBashPath(fx.msiDir),
     ...extraEnv,
   };
   return spawnSync(
@@ -70,21 +88,21 @@ test('codex-exec prefers the MSI pwsh when PATH resolves the Store build', () =>
     assert.match(result.stdout, /PowerShell\/7\/pwsh\.exe$/m);
     assert.doesNotMatch(result.stdout, /WindowsApps/);
   } finally {
-    rmSync(fx.base, { recursive: true, force: true });
+    removeTree(fx.base);
   }
 });
 
 test('codex-exec stops before any model turn when the sandbox cannot spawn the shell', () => {
   const fx = fixture();
   try {
-    rmSync(fx.msiDir, { recursive: true, force: true });
+    removeTree(fx.msiDir);
     const result = run(fx);
     assert.equal(result.status, 2);
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /CreateProcessAsUserW failed: 5/);
     assert.match(result.stderr, /No codex invocation was consumed/);
   } finally {
-    rmSync(fx.base, { recursive: true, force: true });
+    removeTree(fx.base);
   }
 });
 
@@ -96,7 +114,7 @@ test('codex-exec is a transparent pass-through off Windows', () => {
     assert.match(result.stdout, /^codex exec --ephemeral -s read-only prompt$/m);
     assert.match(result.stdout, /WindowsApps/);
   } finally {
-    rmSync(fx.base, { recursive: true, force: true });
+    removeTree(fx.base);
   }
 });
 

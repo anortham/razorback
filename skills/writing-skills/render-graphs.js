@@ -110,6 +110,14 @@ function main() {
     process.exit(1);
   }
 
+  const markdown = fs.readFileSync(skillFile, 'utf-8');
+  const blocks = extractDotBlocks(markdown);
+
+  if (blocks.length === 0) {
+    console.log('No ```dot blocks found in', skillFile);
+    process.exit(0);
+  }
+
   // Check if dot is available. Run the binary directly rather than probing
   // with `which`, which is not a command on Windows.
   try {
@@ -122,14 +130,6 @@ function main() {
   }
 
   let failures = 0;
-
-  const markdown = fs.readFileSync(skillFile, 'utf-8');
-  const blocks = extractDotBlocks(markdown);
-
-  if (blocks.length === 0) {
-    console.log('No ```dot blocks found in', skillFile);
-    process.exit(0);
-  }
 
   console.log(`Found ${blocks.length} diagram(s) in ${path.basename(skillDir)}/SKILL.md`);
 

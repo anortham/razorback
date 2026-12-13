@@ -14,12 +14,13 @@ Razorback supports a small, deliberate set of harnesses. Adding one is a commitm
 
 ## The Adapter Rule
 
-Keep adapters thin. A harness adapter points its host at the files that already exist — `skills/`, `hooks/session-start`, `agents/` — and it declares nothing that duplicates them. If an adapter needs its own copy of skill content, tool guidance, or the ruleset, that copy must be generated and test-guarded (see `scripts/check-rule-copies.mjs`), never hand-maintained. A harness that cannot be supported by a thin adapter does not get support.
+Keep adapters thin. A harness adapter points its host at the files that already exist — `skills/`, `hooks/session-start`, `agents/` — and it declares nothing that duplicates them. If an adapter needs its own copy of skill content, tool guidance, or the ruleset, that copy must be synced from a single canonical source and verified by `scripts/check-rule-copies.mjs` (read-only verification that exits 1 on drift), never allowed to drift. A harness that cannot be supported by a thin adapter does not get support.
 
 ## Checklist: instruction-tier
 
+- [ ] Create the host copy from `skills/using-razorback/references/instruction-tier.md` (with any host-specific frontmatter)
 - [ ] `scripts/check-rule-copies.mjs` — add the host's path + frontmatter normalizer to `COPIES`
-- [ ] Run `node scripts/check-rule-copies.mjs` to generate the copy; commit it
+- [ ] Run `node scripts/check-rule-copies.mjs` (read-only verification; exits 1 on drift) to confirm the copy matches the canonical ruleset, then commit it
 - [ ] `tests/rule-copies.test.mjs` — confirm the new copy is covered
 - [ ] `CLAUDE.md` — harness-split table row (tier = instruction)
 - [ ] `README.md` — install section stating instruction-tier scope (ruleset only)

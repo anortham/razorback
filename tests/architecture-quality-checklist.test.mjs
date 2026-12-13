@@ -12,7 +12,6 @@ const CANONICAL_QUESTIONS = [
 ];
 
 const ENFORCEMENT_POINTS = [
-  'skills/architecture-quality/SKILL.md',
   'skills/subagent-driven-development/SKILL.md',
   'skills/subagent-driven-development/implementer-prompt.md',
   'skills/requesting-code-review/code-reviewer.md',

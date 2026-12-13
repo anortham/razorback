@@ -1,6 +1,6 @@
 ---
 name: cursor-agent
-description: Runs Cursor Agent (cursor-agent -p, Composer) headless as a bounded implementation worker whose diff the lead reviews and verifies. Use when the user explicitly asks to use Cursor Agent, Cursor CLI, Composer, or Composer 2.5, or to delegate implementation work to Cursor from another harness.
+description: Runs Cursor Agent (cursor-agent -p, Composer) headless as a bounded implementation worker for lead-reviewed diffs. Use when explicitly asked to use Cursor Agent, Cursor CLI, or Composer, or to delegate coding to Cursor.
 ---
 
 # Cursor Agent
@@ -21,17 +21,7 @@ the worker must infer architecture; anything requiring product intent.
 
 ## Running These Recipes
 
-Run every step of a recipe in ONE shell invocation. Shell variables do not
-survive between harness tool calls, so a step run alone sees an empty
-`$SKILL_DIR`, `$REVIEW_ROOT`, `$DIFF`, and `$TARGET`. Start the command with:
-
-```bash
-SKILL_DIR=<absolute path to this skill's own directory>
-set -u
-```
-
-`$SKILL_DIR` is the directory that holds this SKILL.md; substitute the literal
-path. Recipes reach shared helpers through `$SKILL_DIR/..`.
+Run every recipe in ONE shell invocation starting with `SKILL_DIR=<this skill's directory>` and `set -u` (shell variables do not survive between harness tool calls; full rules in [`shared-cli-review.md`](../codex-cli/references/shared-cli-review.md)).
 
 ## Defaults
 

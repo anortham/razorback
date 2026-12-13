@@ -25,7 +25,7 @@ Coding agents waste effort in two ways: they run heavy process on clear work, an
 
 ## Installation
 
-Razorback is a pure-content plugin (skills, commands, hooks) — no build step or runtime dependencies required. Install paths below are all "pull from GitHub"; most harnesses support one-liner installs.
+Razorback is a pure-content plugin (skills, agents, hooks) — no build step or runtime dependencies required. Install paths below are all "pull from GitHub"; most harnesses support one-liner installs.
 
 ### Claude Code
 
@@ -58,7 +58,7 @@ git clone https://github.com/anortham/razorback.git ~/path/to/razorback
 # Then in Cursor: add ~/path/to/razorback to your plugin paths
 ```
 
-The plugin manifest at `.cursor-plugin/plugin.json` declares skills, agents, commands, and hooks.
+The plugin manifest at `.cursor-plugin/plugin.json` declares skills, agents, and hooks.
 
 ### Codex CLI / ChatGPT desktop app
 
@@ -304,10 +304,10 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | fixing-small-issues | Quick-fix tier: triage small defects/tweaks by objective criteria, fix in place, affected-scope verification |
 | harvesting-debt | Debt ledger: collects the `razorback:` shortcut markers left by deliberate corner-cuts, flagging any that name no upgrade trigger |
 | architecture-quality | Architecture and interface quality checks for planning, review, and test surface decisions; `design-principles.md` maps SOLID, KISS, YAGNI, and DRY to the checklist questions |
-| writing-plans | Implementation plans that bind outcomes and contracts, not steps, with MCP-verified file paths |
+| writing-plans | Implementation plans that bind outcomes and contracts, not steps, with source-verified file paths |
 | executing-plans | Default plan runner: the current agent runs a written plan |
-| test-driven-development | Red-green-refactor with MCP-powered test discovery; `writing-good-tests.md` is the test-design reference (name the break, exercise the real thing, mutation check) |
-| systematic-debugging | Root cause investigation with MCP-powered tracing |
+| test-driven-development | Red-green-refactor grounded in current source and test patterns; `writing-good-tests.md` is the test-design reference (name the break, exercise the real thing, mutation check) |
+| systematic-debugging | Evidence-first root cause investigation before proposing fixes |
 | diagnosing-performance | Measure-first diagnosis when the output is right but late; `bottleneck-catalog.md` names the recurring causes by layer and `measurement-playbook.md` carries the per-stack tools |
 | refactoring-test-suites | Cuts a slow, bloated suite's time and test count while it keeps every bug the suite catches: speed fixes first, duplicates merged across layers, a planted bug for each deleted test, and the repo rules that grow the suite |
 | requesting-code-review | Read-only project, subsystem, local change or commit review. Also covers inline plan reviews and standalone reviewer dispatch. |

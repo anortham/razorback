@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removeTree } from './git-fixture.mjs';
 import { root } from './repo.mjs';
 
 /** Returns the path of a command in a form Node can spawn, or an empty string when the command is missing. */
@@ -41,7 +42,7 @@ export function withSandbox(prefix, fn) {
   try {
     return fn(sandbox);
   } finally {
-    rmSync(sandbox, { recursive: true, force: true });
+    removeTree(sandbox);
   }
 }
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { read } from './helpers/repo.mjs';
 import { PRE_MERGE_REVIEWER_PROMPTS, REVIEWER_CLI_SKILLS, REVIEWER_DOCUMENTS as REVIEWER_DOCS } from './helpers/reviewer-documents.mjs';
 
-const FAILSAFE_TIMEOUT_DOCS = [...REVIEWER_CLI_SKILLS, ...PRE_MERGE_REVIEWER_PROMPTS];
+const SHARED_CLI_REVIEW = 'skills/codex-cli/references/shared-cli-review.md';
+const ALL_REVIEWER_DOCS = [...REVIEWER_DOCS, SHARED_CLI_REVIEW];
 
 function normalized(text) {
   return text.replace(/\s+/g, ' ');
@@ -17,7 +18,7 @@ function capOccurrences(text, flag) {
 }
 
 test('no reviewer recipe passes a turn cap', () => {
-  for (const rel of REVIEWER_DOCS) {
+  for (const rel of ALL_REVIEWER_DOCS) {
     assert.deepEqual(
       capOccurrences(read(rel), '--max-turns'),
       [],
@@ -27,7 +28,7 @@ test('no reviewer recipe passes a turn cap', () => {
 });
 
 test('no reviewer recipe passes a spend cap', () => {
-  for (const rel of REVIEWER_DOCS) {
+  for (const rel of ALL_REVIEWER_DOCS) {
     assert.deepEqual(
       capOccurrences(read(rel), '--max-budget-usd'),
       [],
@@ -44,60 +45,63 @@ test('the cap scanner distinguishes a passed value from prose naming the flag', 
   ]);
 });
 
-test('every reviewer CLI skill limits the no-caps policy to one invocation', () => {
-  for (const rel of REVIEWER_CLI_SKILLS) {
-    assert.match(
-      read(rel),
-      /No per-invocation turn\/spend caps/,
-      `${rel} does not limit its no-caps Defaults policy to one reviewer invocation`,
-    );
-  }
+test('shared-cli-review.md owns the canonical uncapped, campaign-budget, and failsafe timeout contract', () => {
+  const shared = normalized(read(SHARED_CLI_REVIEW));
+
+  assert.match(shared, /No per-invocation turn\/spend caps/);
+  assert.match(
+    shared,
+    /Every CLI call counts once against the caller's campaign `external_invocation_budget`/,
+  );
+  assert.match(
+    shared,
+    /one internally uncapped invocation does not waive the campaign budget/i,
+  );
+  assert.match(
+    shared,
+    /Before a second review call or any multi-reviewer dispatch[^.]*`razorback:managing-review-campaigns`/,
+  );
+  assert.match(shared, /Timeout is a failsafe, not a budget/i);
+  assert.match(shared, /1800000/);
 });
 
-test('every reviewer CLI call consumes its caller campaign budget', () => {
+test('every reviewer CLI skill references shared-cli-review.md and prepare-review-bundle', () => {
   for (const rel of REVIEWER_CLI_SKILLS) {
-    const doc = normalized(read(rel));
-    assert.match(
-      doc,
-      /Every CLI call counts once against the caller's campaign `external_invocation_budget`/,
-      `${rel} does not count each provider invocation against the caller campaign`,
-    );
-    assert.match(
-      doc,
-      /one internally uncapped invocation does not waive the campaign budget/i,
-      `${rel} lets an internally uncapped invocation imply an uncapped campaign`,
-    );
-  }
-});
-
-test('every reviewer CLI skill routes repeats and multi-reviewer dispatch through the campaign skill', () => {
-  for (const rel of REVIEWER_CLI_SKILLS) {
-    assert.match(
-      normalized(read(rel)),
-      /Before a second review call or any multi-reviewer dispatch[^.]*`razorback:managing-review-campaigns`/,
-      `${rel} does not require the canonical campaign policy before repeating or adding reviewers`,
-    );
-  }
-});
-
-test('every reviewer doc frames its timeout as a failsafe, not a budget', () => {
-  for (const rel of FAILSAFE_TIMEOUT_DOCS) {
     const doc = read(rel);
     assert.match(
       doc,
-      /failsafe/i,
-      `${rel} does not call its timeout a failsafe — a timeout presented as a budget invites capping the review`,
+      /shared-cli-review\.md/,
+      `${rel} must reference shared-cli-review.md for uncapped and failsafe rules`,
     );
     assert.match(
       doc,
-      /1800000/,
-      `${rel} does not pin the 30-minute failsafe timeout`,
+      /prepare-review-bundle/,
+      `${rel} must invoke prepare-review-bundle for payload transport`,
+    );
+    assert.match(
+      doc,
+      /failsafe/i,
+      `${rel} must point to the failsafe timeout contract`,
     );
     assert.doesNotMatch(
       doc,
       /\b(600000|1200000)\b/,
       `${rel} still documents a sub-30-minute review timeout — the failsafe is a single flat value`,
     );
+  }
+});
+
+test('pre-merge-review and its reviewer prompts pin the 30-minute failsafe without sub-30-minute timeouts', () => {
+  const preMerge = read('skills/pre-merge-review/SKILL.md');
+  assert.match(preMerge, /failsafe/i);
+  assert.match(preMerge, /1800000/);
+  assert.doesNotMatch(preMerge, /\b(600000|1200000)\b/);
+
+  for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
+    const doc = read(rel);
+    assert.match(doc, /shared-cli-review\.md/, `${rel} must reference shared-cli-review.md`);
+    assert.match(doc, /failsafe/i, `${rel} must reference the failsafe timeout contract`);
+    assert.doesNotMatch(doc, /\b(600000|1200000)\b/, `${rel} must not document a sub-30-minute timeout`);
   }
 });
 
@@ -115,7 +119,7 @@ function rerunEscalations(text) {
 }
 
 test('no reviewer doc tells the lead to re-run a burned attempt', () => {
-  for (const rel of REVIEWER_DOCS) {
+  for (const rel of ALL_REVIEWER_DOCS) {
     assert.deepEqual(
       rerunEscalations(read(rel)),
       [],

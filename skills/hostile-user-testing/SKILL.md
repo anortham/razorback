@@ -1,6 +1,6 @@
 ---
 name: hostile-user-testing
-description: Attacks the running app as a user who wants to break it, and leaves each confirmed break in the repo as a test with the exact steps to repeat it. Use when the user asks for a chaos pass, a hostile or belligerent user, abuse or misuse testing, or "try to break it", or before a release of an app that people outside the team use. Not for a security review that reads code (razorback:security-review) or for load and speed (razorback:diagnosing-performance).
+description: Attacks a running app adversarially and turns confirmed breaks into reproducible tests. Use for chaos, abuse, or hostile-user passes ("try to break it") or pre-release checks. Not for code security (razorback:security-review) or speed (razorback:diagnosing-performance).
 ---
 
 # Hostile User Testing

@@ -1,47 +1,45 @@
 ---
 name: executing-plans
-description: Runs a written implementation plan task by task in the current agent, with each task's verification, the branch gate, and the hand-off to finishing. Use when the current agent executes a written implementation plan itself (one coherent task, dependent tasks, no delegation available, or single-agent execution selected). Not for plans whose independent tasks subagents can run (razorback:subagent-driven-development).
+description: Executes a written implementation plan in the current agent through branch verification and finishing. Use when running a plan single-agent (dependent tasks, no delegation, or single-agent chosen). Not for parallelizable plans with subagents (razorback:subagent-driven-development).
 ---
 
 # Executing Plans
 
-One agent runs the approved plan end to end with no inter-task pauses. After approval the run stops only for the blocker taxonomy and the final PR; every other judgment call is decided plan-consistently and noted in the report.
+One agent runs the approved plan end to end with no inter-task pauses. Stops come only from the blocker taxonomy and the final PR; decide everything else plan-consistently and log it.
 
-This is the default way to run a plan: the current agent does the work. Use `razorback:subagent-driven-development` instead when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
+This is the default way to run a plan: the current agent does the work. Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
 
-**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none` / `codex` / `claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`), verification strategy.
+**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`), verification strategy.
 
-**Architecture Quality:** the plan's `architecture-quality` output is authoritative. Preserve the approved architecture; do not redesign locally; report a plan mismatch if code reality contradicts it.
+**Architecture Quality:** the plan's `architecture-quality` output is authoritative. Preserve the approved architecture; do not redesign locally; report a plan mismatch if code contradicts it.
 
 Announce: "I'm using the executing-plans skill to implement this plan."
 
 ## Step 1: Load and Review Plan
 
-1. Read the plan. Confirm its file paths and symbol references still match current code.
-2. A real blocker per `razorback:using-razorback` `references/blocker-taxonomy.md` (especially #3 or #4) → stop and report. Any other design question → decide plan-consistently, note it (file:line + reason).
+1. Read the plan; confirm file paths and symbols still match current code.
+2. Real blocker per `razorback:using-razorback` `references/blocker-taxonomy.md` (#3 or #4) → stop and report. Other questions → decide plan-consistently and log (`file:line` + reason).
 3. `TaskCreate` per task.
 
 ## Step 2: Execute Tasks
 
 Per task:
-1. Mark in_progress.
-2. Read the code the task touches before coding. Find a symbol's callers before changing it. Prove API shapes (symbol names, signatures, config shapes, routes, CLI flags, public contracts) from current source.
-3. Meet the task's acceptance criteria and run the task's assigned verification scope. The plan's slow tier (browser, end-to-end, real database) is not a task scope: it runs once at the branch gate against all tasks. The Approach is a starting point: when the code shows a better way that keeps the binding parts (acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, approved architecture) and changes no behavior outside the task (other callers, error cases), take it and log it (`file:line - chose X over the plan's Y because Z`). When the better way would change a binding part, follow the plan and propose the alternative in the report for the user to decide. When one fails, fix the cause and rerun it until it passes before step 4; a failure that does not converge is blocker taxonomy #5.
-4. Tick the task's acceptance-criteria checkboxes in the plan file (`[ ]` → `[x]`) and stage the plan file in the task's commit, so the tree is clean when the branch gate runs. Then `TaskUpdate` completed. Bookkeeping only — do not pause or ask; continue to the next task.
-5. Candidate Mode: record non-required refactor candidates (changes beyond what the task needs) in the report or ADR offer, not in the diff. How the task's own change is built is not a refactor candidate. Fold in only refactors required for correctness, testability, or avoiding a brittle patch.
+1. Mark `in_progress`.
+2. Read touched code, find callers before changing a symbol, and prove API shapes from current source.
+3. Meet acceptance criteria and run the assigned verification scope. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. The Approach is a starting point: if code shows a better way keeping all binding parts (acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, approved architecture) and external behavior, take it and log (`file:line - chose X over Y because Z`); if it alters a binding part, follow the plan and propose the alternative in the report. Fix failing checks and rerun until green; non-converging failures are blocker #5.
+4. Tick acceptance-criteria checkboxes (`[ ]` → `[x]`), stage the plan file in the task's commit, and `TaskUpdate` completed. Do not pause; continue.
+5. Candidate Mode: log non-required refactor candidates in the report or ADR offer, not the diff; fold in only refactors needed for correctness, testability, or avoiding a brittle patch.
 
-Return to Step 1 review only when new codebase evidence contradicts the plan: re-check the current source; if the plan fails, that is blocker #3.
+Return to Step 1 only if new code evidence contradicts the plan (blocker #3 if it fails).
 
 ## Step 3: Pre-merge external review (if chosen)
 
-If `reviewer_choice` is `codex` or `claude`: ensure the verification ledger has a passing `branch-gate` entry for the current HEAD (run it now if not). Branch-gate includes the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`); `none declared` skips them and is rendered in the morning report. Then invoke `razorback:pre-merge-review` with the plan path, reviewer choice, verification strategy, and verification ledger.
-
-Pre-merge-review owns the immutable `REVIEW CAMPAIGN` setup, its external invocation counters, and the terminal `REVIEW CAMPAIGN STATUS`. Preserve those blocks verbatim in checkpoints and the execution report. `none` skips this step.
+For `reviewer_choice` `codex` or `claude`: ensure a passing `branch-gate` ledger entry for current HEAD (run now if missing, including the plan's declared Security scope `security-secrets`/`security-deps` — `razorback:security-review`; `none declared` skips them and is noted). Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, and ledger. Preserve its immutable `REVIEW CAMPAIGN` setup, counters, and terminal `REVIEW CAMPAIGN STATUS` verbatim. `none` skips this step.
 
 ## Step 4: Complete Development
 
-1. List every worktree and branch this run created. Never finish with state unaccounted for.
-2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), which is Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then pushes, opens the PR, writes the report, and stops before merge. Do not run either check here first: each runs once.
+1. List every worktree and branch this run created.
+2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then pushes, opens the PR, writes the report, and stops before merge. Do not run either check here first: each runs once.
 
 ## Blockers
 
@@ -63,28 +61,18 @@ Anything else: pick the plan-consistent option, note the choice in your report, 
 
 ## Checkpoints
 
-Write a `goldfish:checkpoint` only when it carries information a later session needs: a consequential decision (with the rejected alternative), a surprising failure with evidence, or unfinished work that needs a handoff. When a checkpoint is warranted for a commit, write it before that commit and explicitly stage the checkpoint artifact with the files that commit owns. Routine commits and phase boundaries need no checkpoint. If Goldfish is unavailable, record the same facts in the plan, the ledger, or the run report.
-
-In a long run, unfinished work before a likely context loss is a handoff: checkpoint the current task, the decisions made, and the next step. Before external review, capture the immutable REVIEW CAMPAIGN setup and current counters; after review, capture the terminal `REVIEW CAMPAIGN STATUS` block.
-
-`razorback:finishing-a-development-branch` owns the checkpoint of an unfinished stop at the end of the run. A run that ends with an open PR saves no further checkpoint.
-
-Save another checkpoint only when durable task state changes; an unchanged resume does not create a duplicate checkpoint.
-
-A checkpoint is a fast, non-blocking memory write. It is **not** a stop, a review gate, or a reason to ask the user anything — write it and immediately continue. A phase boundary is not a stop: finishing a phase never means pausing for confirmation. Never make a checkpoint-only follow-up commit, which would recurse.
+Follow `razorback:using-razorback` `references/checkpoint-policy.md` (warranted commits, likely context loss, pre/post Step 3 review; routine commits/phase boundaries need none; non-blocking).
 
 ## Recovery
 
-On a resumed run only (a post-compaction note, a mismatch between expected and actual conversation state, or the user says "resume"), follow the orientation sequence in the `razorback:using-razorback` skill's `references/run-recovery.md` before continuing. A fresh or in-flight run skips it and keeps going.
+On a resumed run only (post-compaction note, state mismatch, or user says "resume"), follow `razorback:using-razorback` `references/run-recovery.md` before continuing. Fresh runs skip it.
 
 ## Remember
 
-- Review the plan critically first; then meet each task's acceptance criteria within its binding parts and run every verification.
-- Stop only for real blockers; otherwise take the plan-consistent path and note the choice.
+- Review critically first; meet acceptance criteria within binding parts and verify every task.
 - Never start on main/master without explicit user consent.
-- Never declare the plan complete while a worktree this run created holds unnamed uncommitted or unmerged work.
+- Never finish while a worktree this run created holds unnamed uncommitted or unmerged work.
 
 ## Integration
 
-- `razorback:using-git-worktrees` — isolate first (Step 0b inventories outstanding worktrees); `source-control-hygiene.md` Check A before creating one. Check B runs once, in the finish skill.
-- `razorback:writing-plans` produces the plan and propagates `reviewer_choice`; `razorback:pre-merge-review` at Step 3; `razorback:managing-review-campaigns` owns campaign state; `razorback:finishing-a-development-branch` finishes.
+`razorback:using-git-worktrees` first (Step 0b + `source-control-hygiene.md` Check A; Check B runs once in finish). `razorback:writing-plans` writes the plan; `razorback:pre-merge-review` at Step 3; `razorback:managing-review-campaigns` owns campaign state; `razorback:finishing-a-development-branch` finishes.

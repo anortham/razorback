@@ -1,6 +1,6 @@
 ---
 name: grounding-in-current-docs
-description: Checks how the repo already uses an external framework, library, or API, then verifies the current official docs before code depends on it. Use when writing code against an external framework, library, or API, especially a version or feature newer than the model's training data, an unfamiliar dependency, or behavior that may have changed (new directives, breaking changes, renamed options, deprecations, changed defaults).
+description: Verifies repo usage and current official docs for external frameworks, libraries, or APIs before coding against them. Use when targeting a newer version, unfamiliar dependency, or possibly changed API behavior (deprecations, renamed options, breaking changes).
 ---
 
 # Grounding in Current Docs

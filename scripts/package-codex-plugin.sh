@@ -61,18 +61,6 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
 
-path_exists_in_ref() {
-  local ref="$1"
-  local git_path="$2"
-  git -C "$REPO_ROOT" cat-file -e "${ref}:${git_path}" 2>/dev/null
-}
-
-tree_has_entries_in_ref() {
-  local ref="$1"
-  local git_path="$2"
-  [[ -n "$(git -C "$REPO_ROOT" ls-tree -r --name-only "$ref" -- "$git_path")" ]]
-}
-
 compute_sha256() {
   local file_path="$1"
   # The tools read stdin because sha256sum puts a backslash before the digest of a file name that has one.
@@ -186,13 +174,20 @@ if [[ "$ALLOW_DIRTY" -eq 0 && -n "$(git -C "$REPO_ROOT" status --porcelain --unt
   die "working tree is dirty; re-run with --allow-dirty to package committed content from $REF"
 fi
 
-path_exists_in_ref "$REF" ".codex-plugin/plugin.json" || die ".codex-plugin/plugin.json is missing at $REF"
-path_exists_in_ref "$REF" "agents/code-reviewer.md" || die "agents/code-reviewer.md is missing at $REF"
-path_exists_in_ref "$REF" "assets/razorback-small.svg" || die "assets/razorback-small.svg is missing at $REF"
-path_exists_in_ref "$REF" "assets/app-icon.png" || die "assets/app-icon.png is missing at $REF"
-path_exists_in_ref "$REF" "README.md" || die "README.md is missing at $REF"
-path_exists_in_ref "$REF" "LICENSE" || die "LICENSE is missing at $REF"
-tree_has_entries_in_ref "$REF" "skills" || die "skills/ is empty or missing at $REF"
+REQUIRED_FILES=(
+  ".codex-plugin/plugin.json"
+  "agents/code-reviewer.md"
+  "assets/razorback-small.svg"
+  "assets/app-icon.png"
+  "README.md"
+  "LICENSE"
+)
+tree_entries="$(git -C "$REPO_ROOT" ls-tree -r --name-only "$REF" -- "${REQUIRED_FILES[@]}" "skills")"
+padded_entries=$'\n'"${tree_entries}"$'\n'
+for req in "${REQUIRED_FILES[@]}"; do
+  [[ "$padded_entries" == *$'\n'"$req"$'\n'* ]] || die "$req is missing at $REF"
+done
+[[ "$padded_entries" == *$'\n'skills/* ]] || die "skills/ is empty or missing at $REF"
 
 mkdir -p "$(dirname "$OUTPUT_PATH")"
 rm -f "$OUTPUT_PATH"
@@ -206,7 +201,7 @@ ARCHIVE_MTIME="$(git -C "$REPO_ROOT" show -s --format=%cI "$REF")"
 # timestamp from ARCHIVE_MTIME's source, just un-normalized.
 archive_args=(--format="$FORMAT" --output="$OUTPUT_PATH")
 archive_help="$(git -C "$REPO_ROOT" archive -h 2>&1 || true)"
-if printf '%s\n' "$archive_help" | grep -q -- '--mtime'; then
+if [[ "$archive_help" == *--mtime* ]]; then
   archive_args+=(--mtime="$ARCHIVE_MTIME")
 else
   echo "warning: this git lacks 'git archive --mtime' (needs git >= 2.32); archive timestamps will not be normalized" >&2

@@ -33,10 +33,6 @@ read_expected_server_id() {
 
 command_line_for_pid() {
   local pid="$1"
-  if [[ -r "/proc/$pid/cmdline" ]]; then
-    tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null || true
-    return 0
-  fi
   ps -ww -p "$pid" -o command= 2>/dev/null || ps -f -p "$pid" 2>/dev/null | sed '1d' || true
 }
 
@@ -71,7 +67,8 @@ is_brainstorm_server() {
 }
 
 if [[ -f "$PID_FILE" ]]; then
-  pid=$(cat "$PID_FILE")
+  pid=""
+  read -r pid < "$PID_FILE" || true
 
   # Refuse to signal a PID we can't prove is our server. A stale pid file may
   # point at an unrelated process after a reboot/PID wraparound.

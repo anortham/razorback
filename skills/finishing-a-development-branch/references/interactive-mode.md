@@ -68,11 +68,13 @@ Use `$WORKTREE_PATH` and `$FEATURE_BRANCH` from Step 2. Re-deriving them after t
 git worktree list | grep "$WORKTREE_PATH"
 ```
 
-If listed **and** the provenance rule in SKILL.md says it is yours:
+If listed **and** the provenance rule below says it is yours:
 
 ```bash
 git worktree remove "$WORKTREE_PATH"
 ```
+
+**Provenance rule:** canonical definition in `razorback:using-razorback` `references/source-control-hygiene.md`. A worktree is yours to remove when this run created it, or when its path lies under a razorback-managed location — `.worktrees/`, `worktrees/`, or `~/.config/razorback/worktrees/<project>/` — the locations `razorback:using-git-worktrees` Step 1 creates. Any other worktree belongs to the host or the user: leave it and report its path.
 
 **If removal is refused** (`contains modified or untracked files`): the
 worktree holds files that exist nowhere else — uncommitted plans, notes,

@@ -19,6 +19,18 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const timeoutMs = 30000;
+const FIXTURE_GIT_IDENTITY = [
+  '-c', 'user.name=Razorback toolkit integration',
+  '-c', 'user.email=toolkit-integration@example.invalid',
+];
+const realpathCache = new Map();
+
+function cachedRealpath(targetPath) {
+  if (realpathCache.has(targetPath)) return realpathCache.get(targetPath);
+  const resolved = realpathSync(targetPath);
+  realpathCache.set(targetPath, resolved);
+  return resolved;
+}
 
 class RunnerError extends Error {
   constructor(message, exitCode = 1) {
@@ -60,7 +72,7 @@ function validateSource(name, source) {
   const shellNames = new Set(['bash', 'cmd', 'dash', 'fish', 'powershell', 'pwsh', 'sh', 'zsh']);
   const executableNames = [basename(source.command)];
   try {
-    executableNames.push(basename(realpathSync(source.command)));
+    executableNames.push(basename(cachedRealpath(source.command)));
   } catch {}
   if (executableNames.some((name) => shellNames.has(name.toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '')))) {
     throw new RunnerError(`Integration config ${name} command must be an executable, not a shell.`, 2);
@@ -96,8 +108,8 @@ function verifySource(name, source) {
   let sourceRoot;
   let command;
   try {
-    sourceRoot = realpathSync(source.source_root);
-    command = realpathSync(source.command);
+    sourceRoot = cachedRealpath(source.source_root);
+    command = cachedRealpath(source.command);
     if (!existsSync(sourceRoot)) throw new Error();
     accessSync(command, process.platform === 'win32' ? constants.F_OK : constants.X_OK);
   } catch {
@@ -127,21 +139,19 @@ function runFixtureGit(args, cwd, environment) {
 
 function createGitFixtureProject(root, name, environment) {
   createFixtureProject(root, name);
-  runFixtureGit(['init', '-q'], root, environment);
-  runFixtureGit(['config', 'user.name', 'Razorback toolkit integration'], root, environment);
-  runFixtureGit(['config', 'user.email', 'toolkit-integration@example.invalid'], root, environment);
-  runFixtureGit(['checkout', '-q', '-b', `toolkit-${name}`], root, environment);
+  const branch = `toolkit-${name}`;
+  runFixtureGit(['init', '-q', '-b', branch], root, environment);
   runFixtureGit(['add', '-A'], root, environment);
-  runFixtureGit(['commit', '-q', '-m', `Add ${name} fixture base`], root, environment);
+  runFixtureGit([...FIXTURE_GIT_IDENTITY, 'commit', '-q', '-m', `Add ${name} fixture base`], root, environment);
   return {
-    branch: runGit(['branch', '--show-current'], root, 'fixture Git branch'),
+    branch,
     sourceCommit: runGit(['rev-parse', 'HEAD'], root, 'fixture Git base'),
   };
 }
 
 function commitFixture(root, message, environment) {
   runFixtureGit(['add', '-A'], root, environment);
-  runFixtureGit(['commit', '-q', '-m', message], root, environment);
+  runFixtureGit([...FIXTURE_GIT_IDENTITY, 'commit', '-q', '-m', message], root, environment);
   return runGit(['rev-parse', 'HEAD'], root, 'fixture Git commit');
 }
 
@@ -214,7 +224,7 @@ export function createEnvironment(tempRoot, commands = []) {
     : ['/usr/bin', '/bin', '/usr/sbin', '/sbin'];
   environment.PATH = [...new Set([
     dirname(findGit()),
-    ...commands.map(({ command }) => dirname(realpathSync(command))),
+    ...commands.map(({ command }) => dirname(cachedRealpath(command))),
     ...systemPath.filter(Boolean),
   ])].join(delimiter);
   environment.HOME = home;
@@ -497,10 +507,10 @@ async function main(args) {
     const sources = { goldfish: verifySource('goldfish', config.goldfish) };
     state.environment.PATH = [...new Set([
       ...state.environment.PATH.split(delimiter),
-      dirname(realpathSync(config.goldfish.command)),
+      dirname(cachedRealpath(config.goldfish.command)),
     ])].join(delimiter);
     const report = await runIntegration(config, sources, tempRoot, state);
-    const sourceRoot = realpathSync(config.goldfish.source_root);
+    const sourceRoot = cachedRealpath(config.goldfish.source_root);
     const currentRevision = runGit(['rev-parse', 'HEAD'], sourceRoot, 'goldfish final revision');
     const currentStatus = runGit(['status', '--porcelain', '--untracked-files=all'], sourceRoot, 'goldfish final Git status');
     if (currentRevision !== sources.goldfish.revision || currentStatus) {

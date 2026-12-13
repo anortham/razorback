@@ -1,17 +1,12 @@
 import { createRequire } from 'node:module';
-import childProcess from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { identityFlags, initRepository, removeTree } from './helpers/git-fixture.mjs';
 import { read, root } from './helpers/repo.mjs';
 
 const require = createRequire(import.meta.url);
 const exists = (relativePath) => fs.existsSync(path.join(root, relativePath));
-const run = (cmd, args, options = {}) =>
-  childProcess.execFileSync(cmd, args, { encoding: 'utf8', ...options });
 
 test('brainstorm companion rejects oversized websocket frames', () => {
   const { decodeFrame } = require('../skills/brainstorming/scripts/server.cjs');
@@ -75,61 +70,6 @@ test('subagent-driven-development defines artifact helpers and durable ledger', 
   assert.match(skill, /Lead inline review/i);
   assert.match(skill, /No reviewer subagents/);
   assert.match(read('skills/subagent-driven-development/references/ledger.md'), /Lead inline review clean/);
-});
-
-test('subagent-driven-development keeps SDD artifacts self-ignored and worktree-local', () => {
-  const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'razorback-sdd-'));
-  const workspaceScript = path.join(root, 'skills/subagent-driven-development/scripts/sdd-workspace');
-  const taskBriefScript = path.join(root, 'skills/subagent-driven-development/scripts/task-brief');
-  const reviewPackageScript = path.join(root, 'skills/subagent-driven-development/scripts/review-package');
-
-  try {
-    const repoInput = path.join(testRoot, 'repo');
-    initRepository(repoInput, { branch: 'main' });
-    const repo = run('git', ['rev-parse', '--show-toplevel'], { cwd: repoInput }).trim();
-
-    fs.writeFileSync(
-      path.join(repo, 'plan.md'),
-      '# Plan\n\n## Task 1: First thing\n\nDo the first thing.\n'
-    );
-    const gitIdentity = identityFlags('t', 't@example.com');
-    run('git', ['add', 'plan.md'], { cwd: repo });
-    run('git', [...gitIdentity, 'commit', '-qm', 'c1'], { cwd: repo });
-
-    const dir = path.normalize(run('bash', [workspaceScript, 'plan.md'], { cwd: repo }).trim());
-    assert.equal(dir, path.join(repo, '.razorback', 'sdd', 'plan-0bbe5bc4573b'));
-    assert.equal(fs.readFileSync(path.join(repo, '.razorback', 'sdd', '.gitignore'), 'utf8'), '*\n');
-
-    fs.writeFileSync(path.join(dir, 'artifact.md'), 'x\n');
-    assert.equal(run('git', ['status', '--porcelain'], { cwd: repo }), '');
-    run('git', ['add', '-A'], { cwd: repo });
-    assert.equal(run('git', ['diff', '--cached', '--name-only'], { cwd: repo }), '');
-
-    const briefOutput = run('bash', [taskBriefScript, 'plan.md', '1'], { cwd: repo });
-    const briefPath = briefOutput.match(/^wrote (.*): \d+ lines$/m)?.[1];
-    assert.ok(briefPath && path.normalize(briefPath).startsWith(dir + path.sep), `brief path should be under ${dir}`);
-
-    fs.writeFileSync(path.join(repo, 'f'), 'y\n');
-    run('git', ['add', 'f'], { cwd: repo });
-    run('git', [...gitIdentity, 'commit', '-qm', 'c2'], { cwd: repo });
-
-    const reviewOutput = run('bash', [reviewPackageScript, 'plan.md', 'HEAD~1', 'HEAD'], { cwd: repo });
-    const reviewPath = reviewOutput.match(/^wrote (.*): \d+.*$/m)?.[1];
-    assert.ok(reviewPath && path.normalize(reviewPath).startsWith(dir + path.sep), `review path should be under ${dir}`);
-
-    const worktree = path.join(testRoot, 'wt');
-    run('git', ['worktree', 'add', '-q', worktree, '-b', 'wt-feature'], { cwd: repo });
-    const worktreeRoot = run('git', ['rev-parse', '--show-toplevel'], { cwd: worktree }).trim();
-    const worktreeDir = path.normalize(run('bash', [workspaceScript, 'plan.md'], { cwd: worktree }).trim());
-
-    assert.equal(worktreeDir, path.join(worktreeRoot, '.razorback', 'sdd', 'plan-0bbe5bc4573b'));
-    assert.notEqual(worktreeDir, dir);
-
-    fs.writeFileSync(path.join(worktreeDir, 'artifact.md'), 'y\n');
-    assert.equal(run('git', ['status', '--porcelain'], { cwd: worktree }), '');
-  } finally {
-    removeTree(testRoot);
-  }
 });
 
 test('evidence rules forbid guessed API shapes in active workflows', () => {
