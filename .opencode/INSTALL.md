@@ -1,13 +1,41 @@
-# Installing Razorback for OpenCode
+# Install razorback for OpenCode
 
-## Prerequisites
+## OpenCode 2.x
 
-- [OpenCode.ai](https://opencode.ai) installed
-- **Goldfish MCP** is optional for persistent memory; existing plans and reports can carry handoffs.
+Use [native skills](https://opencode.ai/docs/skills/) and [startup instructions](https://opencode.ai/docs/instructions/). This loads the skill set and the routing guide directly. The 1.x JavaScript plugin's message hook and tool mapping do not run in this setup.
 
-## Installation
+1. Clone the repository with Git, or reuse an existing clone.
 
-Add razorback to the `plugin` array in your `opencode.json` (global or project-level):
+   ```bash
+   git clone https://github.com/anortham/razorback.git ~/razorback
+   ```
+
+2. Edit `~/.config/opencode/opencode.json` for all projects or the project's `opencode.json` for one workspace. Append to existing arrays and preserve other settings. Adjust both paths if you cloned elsewhere.
+
+   ```json
+   {
+     "skills": ["~/razorback/skills"],
+     "instructions": ["~/razorback/skills/using-razorback/SKILL.md"]
+   }
+   ```
+
+3. Restart OpenCode and open a new session. Run this in a terminal after startup.
+
+   ```bash
+   opencode api skill.list
+   ```
+
+Look for `using-razorback` with a path inside the clone. If the first result is empty, allow discovery to finish and run it again. Ask the agent to load `brainstorming` with its native `skill` tool. OpenCode uses bare skill names.
+
+## Updating and removing
+
+Run `git -C ~/razorback pull --ff-only` and restart OpenCode. To uninstall, remove only the two entries you added to the arrays. The clone can be shared with other hosts.
+
+## Migrating from OpenCode 1.x
+
+Check `opencode --version`. The legacy plugin uses the 1.x `config` and `experimental.chat.messages.transform` hooks. On 2.5.1, installation can report success even though loading fails with “Plugin must export a default definition”. Remove the razorback entry from the old `plugin` or current `plugins` list before using the native setup above. Check for old symlinks under `~/.config/opencode/plugins/` and `~/.config/opencode/skills/` if you see duplicates.
+
+If you still use 1.x, use this legacy configuration in `opencode.json`.
 
 ```json
 {
@@ -15,93 +43,10 @@ Add razorback to the `plugin` array in your `opencode.json` (global or project-l
 }
 ```
 
-Restart OpenCode. That's it — the plugin auto-registers its skills directory; no symlinks needed.
+Restart and ask OpenCode to load `brainstorming`. To pin a release, append `#` and a [release tag](https://github.com/anortham/razorback/releases) to the Git URL. Change the tag and restart to update.
 
-Verify by asking: "Tell me about razorback."
+## Troubleshooting on 2.x
 
-## Migrating from the old symlink-based install
-
-If you previously installed razorback by cloning and symlinking, remove the old setup:
-
-```bash
-# Remove old symlinks
-rm -f ~/.config/opencode/plugins/razorback.js
-rm -rf ~/.config/opencode/skills/razorback
-
-# Optionally remove the cloned repo
-rm -rf ~/.config/opencode/razorback
-```
-
-Also remove any `skills.paths` entry in your `opencode.json` that pointed at the razorback skills directory — the plugin now registers that path itself.
-
-Then follow the installation steps above.
-
-## Usage
-
-Use OpenCode's native `skill` tool:
-
-```
-use skill tool to list skills
-use skill tool to load razorback/brainstorming
-```
-
-## Updating
-
-**Recommended: pin to a version and bump the pin to update.** Bun caches the git+https install by the full package spec, so changing `#ref` forces a fresh fetch.
-
-```json
-{
-  "plugin": ["razorback@git+https://github.com/anortham/razorback.git#<version>"]
-}
-```
-
-Replace `<version>` with a tag from the [releases page](https://github.com/anortham/razorback/releases) (e.g. `v0.7.2`). To update, change the tag to a newer one and restart OpenCode.
-
-**Unpinned installs** (`razorback@git+…razorback.git` with no `#ref`) may or may not refresh on restart depending on Bun version and platform. If yours gets stuck on an old version, flush the cache:
-
-```bash
-# macOS/Linux
-rm -rf ~/.config/opencode/node_modules/razorback
-
-# Windows (PowerShell)
-Remove-Item -Recurse -Force "$env:USERPROFILE\.config\opencode\node_modules\razorback"
-```
-
-If the cached copy still persists after that, clear Bun's global install cache as well:
-
-- macOS/Linux: `rm -rf ~/.bun/install/cache`
-- Windows (PowerShell): `Remove-Item -Recurse -Force "$env:USERPROFILE\.bun\install\cache"`
-
-Then restart OpenCode.
-
-## Troubleshooting
-
-### Plugin not loading
-
-1. Check logs: `opencode run --print-logs "hello" 2>&1 | grep -i razorback`
-2. Verify the plugin line in your `opencode.json`
-3. Make sure you're running a recent version of OpenCode
-
-### Skills not found
-
-1. Use the `skill` tool to list what's discovered
-2. Confirm the plugin is loading (see above) — if it is, the skills directory is registered automatically
-3. Confirm you don't have a stale `skills.paths` entry pointing at a symlinked location
-
-### Bootstrap not appearing
-
-1. Confirm your OpenCode version supports the `experimental.chat.messages.transform` hook
-2. Restart OpenCode after changing `opencode.json`
-3. The bootstrap lives in `skills/using-razorback/SKILL.md` inside the fetched plugin. If it's missing there, the plugin install itself failed.
-
-### Tool mapping
-
-When skills reference Claude Code tools:
-- `TodoWrite` → `todowrite`
-- `Agent` tool (dispatching subagents) → OpenCode's `Task` tool (same shape). Users can also `@mention` subagents manually from the UI.
-- `Skill` tool → OpenCode's native `skill` tool
-- File operations → your native tools
-
-## Getting Help
-
-- Report issues: https://github.com/anortham/razorback/issues
+- Run `opencode debug config` from the project to see which files OpenCode reads.
+- If skills are missing, confirm the clone contains `skills/using-razorback/SKILL.md` and compare its path with both entries.
+- If skills load only on request, check the `instructions` array and start a new session.

@@ -35,3 +35,48 @@ test('every in-page anchor link points to an existing id', () => {
   const missing = targets.filter((target) => !ids.has(target));
   assert.deepEqual(missing, []);
 });
+
+const readme = read('README.md');
+const codexGuide = read('.codex/INSTALL.md');
+const openCodeGuide = read('.opencode/INSTALL.md');
+
+test('install guides give matching marketplace commands and checks', () => {
+  for (const host of ['claude', 'codex']) {
+    const action = host === 'claude' ? 'install' : 'add';
+    const guides = host === 'claude' ? [readme, page] : [readme, page, codexGuide];
+    for (const guide of guides) {
+      assert.ok(guide.includes(`${host} plugin marketplace add anortham/razorback`));
+      assert.ok(guide.includes(`${host} plugin ${action} razorback@razorback`));
+      assert.ok(guide.includes(`${host} plugin list`));
+      assert.doesNotMatch(guide, /multi_agent = true|marketplace update razorback --auto/);
+    }
+  }
+});
+
+test('OpenCode native setup loads skills and startup instructions from the same clone', () => {
+  for (const guide of [readme, page, openCodeGuide]) {
+    const config = JSON.parse(guide.match(/\{\s*"skills":\s*\[[^}]+\}/)?.[0] ?? '{}');
+    assert.deepEqual(config.skills, ['~/razorback/skills']);
+    assert.deepEqual(config.instructions, ['~/razorback/skills/using-razorback/SKILL.md']);
+    assert.ok(guide.includes('opencode api skill.list'));
+  }
+});
+
+test('both setup surfaces link directly to all shipped rules files', () => {
+  for (const file of [
+    '.github/copilot-instructions.md', '.clinerules/razorback.md', '.kiro/steering/razorback.md',
+    '.windsurf/rules/razorback.md', '.cursor/rules/razorback.mdc',
+  ]) {
+    assert.ok(read(file).includes('# razorback rules'));
+    for (const guide of [readme, page]) {
+      assert.ok(guide.includes(`https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/${file}`), file);
+    }
+  }
+});
+
+test('Antigravity distinguishes first import from replacing a staged copy', () => {
+  for (const guide of [readme, page]) {
+    assert.ok(guide.includes('agy plugin import ~/razorback\nagy plugin list'));
+    assert.ok(guide.includes('agy plugin import ~/razorback --force'));
+  }
+});

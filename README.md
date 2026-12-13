@@ -4,9 +4,9 @@
 
 > Website: [anortham.github.io/razorback](https://anortham.github.io/razorback/) — the setup path from nothing to a working install, on one page.
 
-Razorback is a skill set for coding-agent harnesses, diverged from [Superpowers](https://github.com/obra/superpowers). It matches process to each task: clear work proceeds directly, and a plan or delegation is used when the task benefits from it. One coherent task runs directly in the current agent. A written plan runs through `executing-plans`, or through `subagent-driven-development` when its tasks are independent or benefit from a separate context.
+Razorback grew out of [Superpowers](https://github.com/obra/superpowers). It gives coding agents reusable skills for planning, testing, debugging and review. One agent handles straightforward work directly and can delegate independent tasks when the host supports it.
 
-**Supported harnesses.** Claude Code, Codex CLI / ChatGPT desktop app (rebranded from Codex), OpenCode, and Antigravity get the full plugin: skills, agents, bootstrap, and delegated execution. Cursor is **frozen** — its plugin support still works and is documented below, but it receives no new work. Copilot CLI is **instruction-tier**: it picks up razorback's ruleset from `.github/copilot-instructions.md` and nothing else. Cline, Kiro, Windsurf, and Cursor rules can use the same ruleset.
+**[Jump to installation](#installation)** · [Claude Code](#claude-code) · [Codex and ChatGPT desktop](#codex-cli-and-chatgpt-desktop) · [OpenCode](#opencode) · [Antigravity](#antigravity) · [Copilot CLI, Cline, Kiro, Windsurf and Cursor](#project-rules)
 
 ## Why?
 
@@ -17,148 +17,93 @@ Coding agents waste effort in two ways: they run heavy process on clear work, an
 - **Parallel subagent dispatch with inline review by the lead** keeps the main agent's context clean while letting independent tasks move concurrently.
 - **Autonomous execution of approved plans** with optional pre-merge external review (codex / claude) and, when Goldfish is installed, decision and handoff checkpoints; runs overnight without waking you for anything short of a real blocker
 
-## Requirements
-
-- A supported harness: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI / ChatGPT desktop app](https://openai.com/codex/), [OpenCode](https://opencode.ai), or [Antigravity](https://github.com/google-deepmind) — plus frozen support for [Cursor](https://cursor.sh)
-- [Goldfish MCP Server](https://github.com/anortham/goldfish) — optional; adds decision and handoff checkpoints, briefs, and recall. Without it, the plan, the ledger, and git state carry recovery.
-- For Codex: enable `multi_agent = true` in `~/.codex/config.toml` so parallel execution skills can dispatch subagents
-
 ## Installation
 
-Razorback is a pure-content plugin (skills, agents, hooks) — no build step or runtime dependencies required. Install paths below are all "pull from GitHub"; most harnesses support one-liner installs.
+Choose your host below. Run commands in a terminal with Git and the host CLI installed. Examples use macOS, Linux or Git Bash on Windows. Claude Code hooks need Bash. No build or npm install is required.
+
+[Goldfish](https://github.com/anortham/goldfish) is optional. It saves decisions and handoffs across sessions. Delegation depends on the tools your session provides. A single agent can run the workflow on its own.
 
 ### Claude Code
 
 ```bash
-/plugin marketplace add anortham/razorback
-/plugin install razorback@razorback
+claude plugin marketplace add anortham/razorback
+claude plugin install razorback@razorback
+claude plugin list
 ```
 
-Scope to a specific project instead of user-wide:
+Look for `razorback@razorback` marked **enabled**. Start a new Claude Code session to load the hooks. For a shared project install, run the install line with `--scope project` from the project root instead of installing user-wide.
+
+For local development, run `claude --plugin-dir ./razorback` from the parent of your clone.
+
+### Codex CLI and ChatGPT desktop
+
+Run these commands with the Codex CLI under the same user profile as the desktop app.
 
 ```bash
-/plugin install razorback@razorback --scope project
+codex plugin marketplace add anortham/razorback
+codex plugin add razorback@razorback
+codex plugin list --marketplace razorback
 ```
 
-Or clone and load locally for development:
-
-```bash
-git clone https://github.com/anortham/razorback.git
-claude --plugin-dir /path/to/razorback
-```
-
-### Cursor (frozen)
-
-Cursor support is frozen: it works as documented here, but receives no new development.
-
-Cursor has a plugin marketplace, but razorback isn't listed there yet. For now, clone and point Cursor at the local checkout via its plugin-load mechanism:
-
-```bash
-git clone https://github.com/anortham/razorback.git ~/path/to/razorback
-# Then in Cursor: add ~/path/to/razorback to your plugin paths
-```
-
-The plugin manifest at `.cursor-plugin/plugin.json` declares skills, agents, and hooks.
-
-### Codex CLI / ChatGPT desktop app
-
-The ChatGPT desktop app was rebranded from Codex; both use the same install path below.
-
-Tell Codex:
-
-```
-Fetch and follow instructions from https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.codex/INSTALL.md
-```
-
-Preferred install: use the Codex plugin path documented in `.codex/INSTALL.md`. It installs razorback from the repo-scoped marketplace entry in `.agents/plugins/marketplace.json`, then relies on native skill discovery to load the bundled skills at startup.
-
-Manual clone plus `~/.agents/skills/razorback` symlink remains the local-development fallback. Delegated execution skills (`subagent-driven-development`, `dispatching-parallel-agents`) still require Codex's `multi_agent` feature.
-
-**Detailed docs:** [.codex/INSTALL.md](.codex/INSTALL.md)
+Check for **installed, enabled**, then restart the CLI or desktop app and look for `using-razorback` in a new session. The [Codex guide](.codex/INSTALL.md) includes a skills-only alternative for macOS, Linux and Windows that works without the CLI. Choose one install method to avoid duplicate skills.
 
 ### OpenCode
 
-Tell OpenCode:
-
-```
-Fetch and follow instructions from https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.opencode/INSTALL.md
-```
-
-**Detailed docs:** [.opencode/INSTALL.md](.opencode/INSTALL.md)
-
-### Antigravity (agy CLI / Antigravity IDE)
-
-Antigravity natively discovers skills, rules, and plugins at both global and project levels, or via `agy plugin import`.
-
-**Option 1: Import with `agy plugin import` (recommended for agy CLI)**
-
-Clone razorback and import the plugin directly into Antigravity:
+For OpenCode 2.x, use [native skills](https://opencode.ai/docs/skills/) and [startup instructions](https://opencode.ai/docs/instructions/). The older plugin targets the 1.x API and fails to load on 2.5.1.
 
 ```bash
-git clone https://github.com/anortham/razorback.git
-agy plugin import /path/to/razorback
+git clone https://github.com/anortham/razorback.git ~/razorback
 ```
 
-`agy plugin import` ingests razorback's skills, agents, and hooks, staging them into `~/.gemini/config`.
+Create `~/.config/opencode/opencode.json` for all projects or `opencode.json` in one project. In an existing config, append these entries to the corresponding arrays. If you already cloned razorback, use its location in both paths.
 
-**Option 2: Global skills symlink (CLI & IDE)**
+```json
+{
+  "skills": ["~/razorback/skills"],
+  "instructions": ["~/razorback/skills/using-razorback/SKILL.md"]
+}
+```
 
-To make razorback skills available across all your Antigravity sessions and projects:
+Restart OpenCode, then run `opencode api skill.list` and look for `using-razorback` from your clone. See the [OpenCode guide](.opencode/INSTALL.md) for migration and troubleshooting.
+
+### Antigravity
+
+Run this with the [Antigravity CLI](https://antigravity.google/docs/skills/). Reuse an existing clone by skipping the first command and adjusting the path.
 
 ```bash
-git clone https://github.com/anortham/razorback.git ~/source/razorback
-mkdir -p ~/.gemini/config/skills
-ln -s ~/source/razorback/skills/* ~/.gemini/config/skills/
+git clone https://github.com/anortham/razorback.git ~/razorback
+agy plugin import ~/razorback
+agy plugin list
 ```
 
-Antigravity automatically discovers and progressively discloses skills in `~/.gemini/config/skills/`.
+Look for **razorback (enabled)**, then start a new session. The import includes skills, the review agent and the session hook. A warning about the unsupported Claude Code `SubagentStart` hook is expected.
 
-**Option 3: Project-specific skills (`.agents/skills`)**
-
-To scope skills to an individual workspace without global configuration, link them into the repository's `.agents/skills/` directory:
+For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, replace both occurrences of `.agents/skills` with `~/.gemini/config/skills`. Check for existing skills with the same names first.
 
 ```bash
 mkdir -p .agents/skills
-ln -s /path/to/razorback/skills/* .agents/skills/
+ln -s ~/razorback/skills/* .agents/skills/
 ```
 
-### Copilot CLI (instruction-tier)
+### Project rules
 
-Copilot CLI gets the instruction-tier ruleset only — no skills, no agents, no delegated execution. Copy razorback's instruction-tier ruleset into the repo you work in; Copilot reads that path natively:
+For these hosts, razorback supplies project instructions only. Click your file below, then save its contents at the same path under your project root. Create missing directories. **Merge into existing files** to preserve your team's instructions. Keep any header at the top.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.github/copilot-instructions.md \
-  -o .github/copilot-instructions.md
-```
+| Host | Download and destination |
+| --- | --- |
+| Copilot CLI | [`.github/copilot-instructions.md`](https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.github/copilot-instructions.md) |
+| Cline | [`.clinerules/razorback.md`](https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.clinerules/razorback.md) |
+| Kiro | [`.kiro/steering/razorback.md`](https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.kiro/steering/razorback.md) |
+| Windsurf | [`.windsurf/rules/razorback.md`](https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.windsurf/rules/razorback.md) |
+| Cursor | [`.cursor/rules/razorback.mdc`](https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.cursor/rules/razorback.mdc) |
 
-If the repo already has a `.github/copilot-instructions.md`, merge the ruleset in rather than overwriting.
+Start a new session and check the host's rules or instructions list for the file. In Windsurf, select **Always On** if prompted for an activation mode. For another host that reads `AGENTS.md`, merge the [plain rules](skills/using-razorback/references/instruction-tier.md) into that file.
 
-### Cline, Kiro, Windsurf, and Cursor rules (instruction-tier)
+Cursor's existing [plugin](.cursor-plugin/plugin.json) is **frozen**. If your Cursor version supports local plugins, load the cloned repository root containing `.cursor-plugin/plugin.json`. Choose either the plugin or the rules file.
 
-The same ruleset ships as a rules file for four more hosts. Each gets the ruleset only: no skills, no agents, no delegated execution. Copy the file your host reads into the repo you work in:
+### Try it
 
-| Host | File |
-|------|------|
-| Cline | `.clinerules/razorback.md` |
-| Kiro | `.kiro/steering/razorback.md` |
-| Windsurf | `.windsurf/rules/razorback.md` |
-| Cursor rules (without the frozen plugin) | `.cursor/rules/razorback.mdc` |
-
-```bash
-FILE=.clinerules/razorback.md   # or another path from the table
-mkdir -p "$(dirname "$FILE")"
-curl -fsSL "https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/$FILE" -o "$FILE"
-```
-
-### After Installation
-
-Once loaded, razorback works automatically. The bootstrap path varies by harness:
-
-1. **Session starts** — the `SessionStart` hook (Claude Code, Cursor), `messages.transform` (OpenCode), native skill discovery from the installed Codex plugin or fallback skills symlink (Codex), or global/workspace skill discovery and plugin import (Antigravity) surfaces the `using-razorback` skill.
-2. **You request work** — the agent matches the process to the task: clear work proceeds directly, and unclear or consequential work loads the matching skill.
-3. **Skills guide the workflow** — brainstorming, planning, TDD, execution, review, and verification use the execution strategy that fits your harness.
-
-No configuration needed beyond plugin installation.
+In a fresh session, ask “Before changing a function's signature, what would you check?” Look for reading the implementation and finding callers. Use the installation checks above to confirm where the instructions came from.
 
 ## Toolkit doctor
 
@@ -196,80 +141,35 @@ run.
 
 ## Updating
 
-No harness auto-pulls new content on restart. You have to opt in to updates.
+Restart your host after updating. For a local development clone, pull changes in that clone.
 
-### Claude Code
-
-**If installed via marketplace (recommended):** enable auto-updates once, then updates pull on each session start.
+**Claude Code** from the marketplace
 
 ```bash
-# Turn on auto-update for the razorback marketplace
-/plugin marketplace update razorback --auto
-
-# Or pull a one-off update manually
-/plugin marketplace update razorback
-/plugin install razorback@razorback
+claude plugin marketplace update razorback
+claude plugin update razorback@razorback
 ```
 
-**If installed from a local clone:** `git pull` the repo. Claude Code reloads plugin content on the next session start.
-
-### Cursor (frozen)
-
-Update by `git pull` in the local clone and restarting Cursor.
-
-### Codex CLI / ChatGPT desktop app
-
-For the preferred plugin install path and the local clone fallback, follow the update instructions in [.codex/INSTALL.md](.codex/INSTALL.md).
-
-### OpenCode
-
-OpenCode installs razorback as a Bun-cached npm/git package. The reliable pattern is pin-and-bump:
-
-```json
-{
-  "plugin": ["razorback@git+https://github.com/anortham/razorback.git#<version>"]
-}
-```
-
-Change the tag in `opencode.json`, then restart OpenCode. Bun caches by the full spec, so changing `#ref` forces a fresh fetch.
-
-Unpinned installs (`razorback@git+…razorback.git` with no `#ref`) may or may not refresh on restart depending on Bun version. If yours gets stuck, flush the cache:
+**Codex CLI and ChatGPT desktop** from the marketplace
 
 ```bash
-# macOS/Linux
-rm -rf ~/.config/opencode/node_modules/razorback
-# Windows PowerShell
-Remove-Item -Recurse -Force "$env:USERPROFILE\.config\opencode\node_modules\razorback"
+codex plugin marketplace upgrade razorback
+codex plugin add razorback@razorback
 ```
 
-Then restart OpenCode.
-
-See [.opencode/INSTALL.md](.opencode/INSTALL.md) for more detail.
-
-### Antigravity
-
-**If installed via `agy plugin import`:** pull latest changes in your local clone and re-import:
+**OpenCode and linked Antigravity skills**
 
 ```bash
-cd /path/to/razorback && git pull
-agy plugin import .
+git -C ~/razorback pull --ff-only
 ```
 
-**If installed via symlinks:** `git pull` in your local clone:
+**Antigravity plugin** (replaces the imported copy, so preserve local edits first)
 
 ```bash
-cd /path/to/razorback && git pull
+git -C ~/razorback pull --ff-only && agy plugin import ~/razorback --force
 ```
 
-Antigravity automatically discovers the updated skills on the next session start.
-
-### Copilot CLI (instruction-tier)
-
-Re-run the `curl` from the install section to refresh `.github/copilot-instructions.md`.
-
-### Cline, Kiro, Windsurf, and Cursor rules (instruction-tier)
-
-Re-run the `curl` from the install section for the file your host reads.
+**Project rules** — compare the [download for your host](#project-rules) with your copy and merge the changes.
 
 ## Workflow
 

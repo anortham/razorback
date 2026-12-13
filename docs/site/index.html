@@ -43,7 +43,7 @@
       <p class="lede">
         Razorback is a set of skills for Claude Code, Codex CLI / ChatGPT desktop app, OpenCode, and
         Antigravity. It matches the process to the task: clear work goes straight to a test-first build,
-        a review, and a pull request for you to merge. Unclear or consequential work first gets a design
+        a review, and, with your permission, a pull request for you to merge. Unclear or consequential work first gets a design
         you agree with, and a plan when the work needs a handoff or parallel workers. It can use
         <a href="https://github.com/anortham/goldfish">Goldfish</a> to keep decisions across sessions; Goldfish is optional.
       </p>
@@ -105,7 +105,7 @@
           <tr>
             <th scope="row">Subagents</th>
             <td data-label="A bare agent">Subagents start without your working rules.</td>
-            <td data-label="With razorback">Each plan task goes to a fresh implementer subagent. On Claude Code, a <code>SubagentStart</code> hook gives every subagent the evidence rules.</td>
+            <td data-label="With razorback">The lead can assign independent tasks to fresh subagents and review their work. On Claude Code, a <code>SubagentStart</code> hook gives every subagent the evidence rules.</td>
           </tr>
           <tr>
             <th scope="row">Small fixes</th>
@@ -115,7 +115,7 @@
           <tr>
             <th scope="row">Long plan runs</th>
             <td data-label="A bare agent">No rule for when to stop, and no saved state when the context compacts.</td>
-            <td data-label="With razorback">After you approve the design or the plan, the run needs no per-task confirmation. It stops only for five kinds of real blocker. It writes a Goldfish checkpoint for a key decision, a surprising failure, or unfinished work.</td>
+            <td data-label="With razorback">After you approve the design or the plan, the run needs no per-task confirmation. It stops only for five kinds of real blocker. With Goldfish installed, it writes a checkpoint for a key decision, a surprising failure, or unfinished work.</td>
           </tr>
           <tr>
             <th scope="row">Tests</th>
@@ -261,7 +261,7 @@
             <h4>Which skill runs the work</h4>
             <dl class="paths">
               <dt><a href="#skill-subagent-driven-development">subagent-driven-development</a></dt>
-              <dd>Independent tasks, or tasks that benefit from a separate context, when delegation is available. Codex needs <code>multi_agent = true</code>.</dd>
+              <dd>Independent tasks, or tasks that benefit from a separate context, when delegation is available.</dd>
               <dt><a href="#skill-executing-plans">executing-plans</a></dt>
               <dd>A written plan the current agent runs: dependent tasks, no delegation, or your choice of a single agent. One coherent task needs no plan at all.</dd>
               <dt><a href="#skill-dispatching-parallel-agents">dispatching-parallel-agents</a></dt>
@@ -495,11 +495,9 @@
 
       <div class="prereqs">
         <h3>Before you start</h3>
-        <p>Razorback works with native tools alone. One optional MCP server adds to it:</p>
-        <ul>
-          <li><strong><a href="https://github.com/anortham/goldfish">Goldfish</a></strong> for decision and handoff checkpoints, briefs, and recall. It needs Bun 1.0 or newer.</li>
-        </ul>
-        <p>Razorback itself is pure content: no build step and no runtime dependencies.</p>
+        <p>Choose your host below. Run commands in a terminal with Git and the host CLI installed. Examples use macOS, Linux or Git Bash on Windows. Claude Code hooks need Bash.</p>
+        <p>No build step is needed. <a href="https://github.com/anortham/goldfish">Goldfish</a> is optional for memory across sessions. Delegation depends on the tools your session provides.</p>
+        <p>Using Copilot CLI, Cline, Kiro, Windsurf or Cursor? <a href="#project-rules">Get the project rules.</a></p>
       </div>
 
       <div class="tabs">
@@ -514,100 +512,74 @@
           <h3 class="pane-title">Claude Code</h3>
           <ol class="install">
             <li>
-              <h4>Install Goldfish</h4>
-              <p>Send these as two separate prompts:</p>
-              <pre><code>/plugin marketplace add anortham/goldfish
-/plugin install goldfish@goldfish</code></pre>
+              <h4>Install from the marketplace</h4>
+              <pre><code>claude plugin marketplace add anortham/razorback
+claude plugin install razorback@razorback
+claude plugin list</code></pre>
+              <p>For a shared project install, add <code>--scope project</code> to the second line and run it from the project root.</p>
             </li>
             <li>
-              <h4>Install razorback</h4>
-              <pre><code>/plugin marketplace add anortham/razorback
-/plugin install razorback@razorback</code></pre>
-              <p>For one project only, add <code>--scope project</code> to the install line. Restart, and the <code>SessionStart</code> hook loads razorback into every new session.</p>
-              <p>To work on razorback itself, load a local clone:</p>
-              <pre><code>git clone https://github.com/anortham/razorback.git
-claude --plugin-dir /path/to/razorback</code></pre>
+              <h4>Check the plugin</h4>
+              <p>Look for <code>razorback@razorback</code> marked enabled. Start a new Claude Code session to load the hooks.</p>
             </li>
             <li>
-              <h4>Update</h4>
-              <p>Turn on automatic updates:</p>
-              <pre><code>/plugin marketplace update razorback --auto</code></pre>
-              <p>Or update once by hand:</p>
-              <pre><code>/plugin marketplace update razorback
-/plugin install razorback@razorback</code></pre>
+              <h4>Update later</h4>
+              <pre><code>claude plugin marketplace update razorback
+claude plugin update razorback@razorback</code></pre>
+              <p>Restart Claude Code after updating.</p>
             </li>
           </ol>
         </div>
 
         <div class="tabpane" id="pane-codex" role="tabpanel" aria-labelledby="tab-codex">
           <h3 class="pane-title">Codex CLI &amp; ChatGPT desktop app</h3>
-          <p>The ChatGPT desktop app was rebranded from Codex. Both use these steps.</p>
           <ol class="install">
             <li>
-              <h4>Install Goldfish</h4>
-              <pre><code>codex plugin marketplace add anortham/goldfish
-codex plugin add goldfish@goldfish</code></pre>
-              <p>Then trust Goldfish's <code>SessionStart</code> hook in <code>/hooks</code>.</p>
+              <h4>Install from the marketplace</h4>
+              <p>Use the Codex CLI under the same user profile as the desktop app. Without the CLI, use the <a href="https://github.com/anortham/razorback/blob/main/.codex/INSTALL.md">skills-only instructions for macOS, Linux or Windows</a>. Choose one method to avoid duplicates.</p>
+              <pre><code>codex plugin marketplace add anortham/razorback
+codex plugin add razorback@razorback
+codex plugin list --marketplace razorback</code></pre>
             </li>
             <li>
-              <h4>Install razorback</h4>
-              <p>Tell Codex:</p>
-              <pre><code>Fetch and follow instructions from https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.codex/INSTALL.md</code></pre>
-              <p>This installs the <code>razorback</code> plugin from the repo-scoped marketplace entry. Delegated execution needs multi-agent support, so add this to <code>~/.codex/config.toml</code>:</p>
-              <pre><code>[features]
-multi_agent = true</code></pre>
-              <p>Restart Codex, then check it:</p>
-              <pre><code>codex features list | grep '^multi_agent'</code></pre>
+              <h4>Check the plugin</h4>
+              <p>Look for <code>installed, enabled</code>. Restart the CLI or desktop app and look for <code>using-razorback</code> in a new session.</p>
             </li>
             <li>
-              <h4>Update</h4>
-              <pre><code>codex plugin marketplace upgrade
-codex plugin remove razorback@razorback
+              <h4>Update later</h4>
+              <pre><code>codex plugin marketplace upgrade razorback
 codex plugin add razorback@razorback</code></pre>
-            </li>
-            <li>
-              <h4>Fallback: local clone</h4>
-              <p>If you do not use the plugin, clone razorback and link its skills:</p>
-              <pre><code>git clone https://github.com/anortham/razorback.git ~/.codex/razorback
-mkdir -p ~/.agents/skills
-ln -s ~/.codex/razorback/skills ~/.agents/skills/razorback</code></pre>
-              <p>On Windows, in PowerShell:</p>
-              <pre><code>New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.agents\skills"
-cmd /c mklink /J "$env:USERPROFILE\.agents\skills\razorback" "$env:USERPROFILE\.codex\razorback\skills"</code></pre>
+              <p>Restart the CLI or desktop app after updating.</p>
             </li>
           </ol>
         </div>
 
         <div class="tabpane" id="pane-opencode" role="tabpanel" aria-labelledby="tab-opencode">
           <h3 class="pane-title">OpenCode</h3>
+          <p>OpenCode 2.x uses native skills and startup instructions. The older plugin fails to load on 2.5.1. See the <a href="https://github.com/anortham/razorback/blob/main/.opencode/INSTALL.md">OpenCode guide for 1.x and migration</a>.</p>
           <ol class="install">
             <li>
-              <h4>Add Goldfish</h4>
+              <h4>Clone razorback</h4>
+              <pre><code>git clone https://github.com/anortham/razorback.git ~/razorback</code></pre>
+              <p>If you already have a clone, skip this step and use its location in both paths below.</p>
+            </li>
+            <li>
+              <h4>Register skills and startup instructions</h4>
+              <p>Create <code>~/.config/opencode/opencode.json</code> for all projects or <code>opencode.json</code> in one project. If the file exists, append to the corresponding arrays and keep your other settings.</p>
               <pre><code>{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "goldfish": {
-      "type": "local",
-      "command": ["bun", "run", "/absolute/path/to/goldfish/src/server.ts"],
-      "enabled": true
-    }
-  }
+  "skills": ["~/razorback/skills"],
+  "instructions": ["~/razorback/skills/using-razorback/SKILL.md"]
 }</code></pre>
             </li>
             <li>
-              <h4>Install razorback</h4>
-              <p>Tell OpenCode:</p>
-              <pre><code>Fetch and follow instructions from https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.opencode/INSTALL.md</code></pre>
-              <p>Or add razorback to the <code>plugin</code> array in <code>opencode.json</code>, globally in <code>~/.config/opencode/opencode.json</code> or in your project:</p>
-              <pre><code>{
-  "plugin": ["razorback@git+https://github.com/anortham/razorback.git"]
-}</code></pre>
-              <p>Restart OpenCode, then ask "Tell me about razorback." to check it loaded.</p>
+              <h4>Check discovery</h4>
+              <p>Restart OpenCode and open a session. Run this in a terminal and look for <code>using-razorback</code> from your clone. If the first result is empty, retry after startup finishes.</p>
+              <pre><code>opencode api skill.list</code></pre>
             </li>
             <li>
-              <h4>Update</h4>
-              <p>To pin a version, add <code>#&lt;version&gt;</code> to the plugin spec. To update, change the tag and restart. If OpenCode keeps an old copy, clear its cache and restart:</p>
-              <pre><code>rm -rf ~/.config/opencode/node_modules/razorback</code></pre>
+              <h4>Update later</h4>
+              <pre><code>git -C ~/razorback pull --ff-only</code></pre>
+              <p>Restart OpenCode after updating.</p>
             </li>
           </ol>
         </div>
@@ -616,45 +588,40 @@ cmd /c mklink /J "$env:USERPROFILE\.agents\skills\razorback" "$env:USERPROFILE\.
           <h3 class="pane-title">Antigravity</h3>
           <ol class="install">
             <li>
-              <h4>Add Goldfish</h4>
-              <pre><code>agy mcp add goldfish bun run /absolute/path/to/goldfish/src/server.ts</code></pre>
+              <h4>Import with the Antigravity CLI</h4>
+              <p>If you already have a clone, skip the first command and adjust the path. For skills only in one IDE workspace, use the <a href="https://github.com/anortham/razorback#antigravity">workspace instructions</a> instead.</p>
+              <pre><code>git clone https://github.com/anortham/razorback.git ~/razorback
+agy plugin import ~/razorback
+agy plugin list</code></pre>
             </li>
             <li>
-              <h4>Install razorback</h4>
-              <p>Clone razorback and import it as a plugin:</p>
-              <pre><code>git clone https://github.com/anortham/razorback.git
-agy plugin import /path/to/razorback</code></pre>
-              <p>Or link the skills globally, for the CLI and the IDE:</p>
-              <pre><code>git clone https://github.com/anortham/razorback.git ~/source/razorback
-mkdir -p ~/.gemini/config/skills
-ln -s ~/source/razorback/skills/* ~/.gemini/config/skills/</code></pre>
-              <p>Or link them into one project only:</p>
-              <pre><code>mkdir -p .agents/skills
-ln -s /path/to/razorback/skills/* .agents/skills/</code></pre>
+              <h4>Check the import</h4>
+              <p>Look for <code>razorback (enabled)</code> with skills, an agent and a session hook. Antigravity skips Claude Code’s <code>SubagentStart</code> hook. Start a new session.</p>
             </li>
             <li>
-              <h4>Update</h4>
-              <p>Pull the latest changes. If you used <code>agy plugin import</code>, import again:</p>
-              <pre><code>cd /path/to/razorback &amp;&amp; git pull
-agy plugin import .</code></pre>
+              <h4>Update later</h4>
+              <p>Save local edits to the imported copy first. Reimporting with <code>--force</code> replaces it. Restart after updating.</p>
+              <pre><code>git -C ~/razorback pull --ff-only &amp;&amp; agy plugin import ~/razorback --force</code></pre>
             </li>
           </ol>
         </div>
       </div>
 
-      <div class="other-hosts">
+      <div class="other-hosts" id="project-rules">
         <div>
-          <h3>Copilot CLI gets the rules only</h3>
-          <p>No skills, no agents, and no delegated execution. Copilot reads <code>.github/copilot-instructions.md</code>, so copy razorback's rules into your repo. If the file already exists, merge the rules into it.</p>
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.github/copilot-instructions.md \
-  -o .github/copilot-instructions.md</code></pre>
-          <p>Cline, Kiro, Windsurf, and Cursor rules can use the same rules. The README lists the file for each host.</p>
+          <h3>Project rules</h3>
+          <p>These hosts get instructions only. Open your file and save its contents at the same path in your project. Create missing directories. Merge with existing instructions and keep any header at the top.</p>
+          <p>Copilot CLI · <a href="https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.github/copilot-instructions.md"><code>.github/copilot-instructions.md</code></a></p>
+          <p>Cline · <a href="https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.clinerules/razorback.md"><code>.clinerules/razorback.md</code></a></p>
+          <p>Kiro · <a href="https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.kiro/steering/razorback.md"><code>.kiro/steering/razorback.md</code></a></p>
+          <p>Windsurf · <a href="https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.windsurf/rules/razorback.md"><code>.windsurf/rules/razorback.md</code></a></p>
+          <p>Cursor · <a href="https://raw.githubusercontent.com/anortham/razorback/refs/heads/main/.cursor/rules/razorback.mdc"><code>.cursor/rules/razorback.mdc</code></a></p>
         </div>
         <div>
-          <h3>Cursor is frozen</h3>
-          <p>Cursor support works as it is and gets no new work. Razorback is not in Cursor's marketplace, so load a local clone.</p>
-          <pre><code>git clone https://github.com/anortham/razorback.git ~/path/to/razorback
-# Then in Cursor: add ~/path/to/razorback to your plugin paths</code></pre>
+          <h3>Check your rules</h3>
+          <p>Start a new session and look for the file in your host’s rules or instructions list. In Windsurf, select Always On if prompted. To update, compare your copy with the linked file and merge changes.</p>
+          <p>Cursor’s <a href="https://github.com/anortham/razorback#project-rules">existing plugin is frozen</a>. Choose either the plugin or the rules file.</p>
+          <p>For other hosts that read <code>AGENTS.md</code>, merge the <a href="https://github.com/anortham/razorback/blob/main/skills/using-razorback/references/instruction-tier.md">plain rules</a> into that file.</p>
         </div>
       </div>
     </section>
