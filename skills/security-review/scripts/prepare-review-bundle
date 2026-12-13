@@ -6,6 +6,7 @@ import {
   chmodSync,
   copyFileSync,
   mkdirSync,
+  statSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -166,25 +167,38 @@ function parseArgs(argv) {
 
 function selectSnapshot(dir, options, temp) {
   const head = runGit(dir, ['rev-parse', '--verify', 'HEAD']).trim();
-  let env = repositoryEnv;
+  const slot = Number(repositoryEnv.GIT_CONFIG_COUNT || 0);
+  // Git archive also runs filters. Keep LFS objects local to this review.
+  const env = {
+    ...repositoryEnv,
+    GIT_CONFIG_COUNT: String(slot + 1),
+    ['GIT_CONFIG_KEY_' + slot]: 'lfs.storage',
+    ['GIT_CONFIG_VALUE_' + slot]: join(temp, 'lfs').replaceAll('\\', '/'),
+    GIT_LFS_SKIP_SMUDGE: '1',
+  };
   let ref = head;
-  if (options.scope !== 'branch') {
-    const gitPath = name => runGit(dir, ['rev-parse', '--path-format=absolute', '--git-path', name]).trim();
+  const gitPath = name => resolve(dir, runGit(dir, ['rev-parse', '--git-path', name]).trim());
+  const sourceIndex = options.scope === 'branch' ? null : gitPath('index');
+  if (sourceIndex && statSync(sourceIndex, { throwIfNoEntry: false })) {
     const index = join(temp, 'index');
     const objects = join(temp, 'objects');
     mkdirSync(objects);
-    copyFileSync(gitPath('index'), index);
+    copyFileSync(sourceIndex, index);
     // Keep the user's index and object store unchanged, including partially staged edits.
-    env = { ...repositoryEnv, GIT_INDEX_FILE: index, GIT_OBJECT_DIRECTORY: objects,
-      GIT_ALTERNATE_OBJECT_DIRECTORIES: gitPath('objects') };
+    env.GIT_INDEX_FILE = index;
+    env.GIT_OBJECT_DIRECTORY = objects;
+    env.GIT_ALTERNATE_OBJECT_DIRECTORIES = gitPath('objects');
     if (runGit(dir, ['ls-files', '--unmerged'], env)) fail('unmerged files in review scope');
     runGit(dir, ['add', '-u', '--', '.'], env);
     ref = runGit(dir, ['write-tree'], env).trim();
+  } else if (options.scope === 'working-tree') {
+    fail('no Git index for a working-tree review');
   }
 
   const working = ref !== head && ref !== runGit(dir, ['rev-parse', head + '^{tree}']).trim();
   if (!working && options.scope === 'working-tree') fail('no changes in tracked files');
   if (!working) ref = head;
+  const baseNote = working && options.base ? ' (base ' + options.base + ' does not apply)' : '';
   const base = working ? null : reviewBase(dir, options.base, head);
   const range = (working ? head : base.sha) + '..' + ref;
   const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--no-color'];
@@ -193,7 +207,7 @@ function selectSnapshot(dir, options, temp) {
   return {
     ref, env, diff,
     scope: working ? 'working-tree' : 'branch',
-    target: working ? 'working-tree against ' + head : 'branch against ' + base.branch + ' (' + range + ')',
+    target: working ? 'working-tree against ' + head + baseNote : 'branch against ' + base.branch + ' (' + range + ')',
     fileStat: runGit(dir, [...diffArgs, '--stat', range, '--'], env).trimEnd(),
     commitLog: working ? 'Uncommitted changes' : runGit(dir, ['log', '--oneline', range, '--']).trimEnd(),
   };

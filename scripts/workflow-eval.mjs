@@ -87,7 +87,7 @@ function validateWorkflowPath(repo, path) {
   return { absolute, relative: fromRepo.split(sep).join('/') };
 }
 
-function readWorkingTreeFile(repo, validated) {
+function readWorkingTreeFile(repo, validated, encoding = 'utf8') {
   let canonical;
   try {
     canonical = realpathSync(validated.absolute);
@@ -99,7 +99,7 @@ function readWorkingTreeFile(repo, validated) {
     throw new CliError(`Workflow path ${validated.relative} resolves outside repository`);
   }
   try {
-    return readFileSync(canonical, 'utf8');
+    return readFileSync(canonical, encoding);
   } catch (error) {
     throw new CliError(`Cannot read workflow file ${validated.relative}: ${error.message}`);
   }
@@ -541,6 +541,7 @@ export function grade(options, single = false) {
     evidence_kind: answers.evidence_kind,
     expectation_manifest_hash: expectationManifestHash,
     packet_source: packets.source,
+    packet_count: packetIds.length,
     summary: { total: caseResults.length, passed: caseResults.length - failed, failed },
     model: options.model ?? null,
     decisions: {
@@ -563,6 +564,8 @@ function compare(options) {
     if (report?.schema_version !== 1 || report.evidence_kind !== 'agent-run' || typeof report.model !== 'string' || !report.model.trim()
       || !report.decisions || !report.measurements || !report.expectation_manifest_hash
       || !Array.isArray(report.cases) || !report.cases.length || !report.cases.every(item => item?.packet_id)
+      || report.summary?.total !== report.cases.length || report.packet_count !== report.cases.length
+      || new Set(report.cases.map(item => item.packet_id)).size !== report.cases.length
       || !Array.isArray(report.errors) || report.errors.length) {
       throw new CliError('Comparison requires labeled agent-run reports with a complete case set');
     }
@@ -595,7 +598,7 @@ function measureSkills(options) {
       if (!directory.isDirectory()) continue;
       const path = validateWorkflowPath(repo, `skills/${directory.name}/SKILL.md`);
       if (statSync(path.absolute, { throwIfNoEntry: false })?.isFile()) {
-        skills[directory.name] = Buffer.byteLength(readWorkingTreeFile(repo, path));
+        skills[directory.name] = readWorkingTreeFile(repo, path, null).length;
       }
     }
   } else {

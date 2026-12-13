@@ -883,6 +883,8 @@ test('compare accepts matching model runs and rejects fixtures, mismatched cases
   writeFileSync(answers, JSON.stringify(data));
   evalGrade({ packets: path, answers, output: right, model: 'b', case: 'approval' }, true);
   assert.equal(compare().status, 2);
+  evalGrade({ packets: path, answers, output: left, model: 'a', case: 'approval' }, true);
+  assert.equal(compare().status, 2);
 });
 
 test('size reports skill and bootstrap bytes from the selected source only', () => {
@@ -894,9 +896,9 @@ test('size reports skill and bootstrap bytes from the selected source only', () 
   initRepository(dir, { config: gitIdentity });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'baseline');
-  writeFileSync(join(skill, 'SKILL.md'), 'modified');
+  writeFileSync(join(skill, 'SKILL.md'), Buffer.from([0xff, 0x0d, 0x0a]));
   const output = join(dir, 'size.json');
-  for (const [source, bytes] of [['HEAD', 2], ['worktree', 8]]) {
+  for (const [source, bytes] of [['HEAD', 2], ['worktree', 3]]) {
     const result = run('size', '--repo', dir, '--source', source, '--output', output);
     assert.equal(result.status, 0, result.stderr);
     const sizes = readJson(output);

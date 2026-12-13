@@ -167,7 +167,7 @@ node scripts/workflow-eval.mjs compare --left a.json --right b.json --output com
 ```
 
 Keep reports even when a decision fails. Comparison requires matching packet IDs, matching grading rules and complete agent answers.
-It rejects fixture reports. The host must verify the model labels and measurement sources.
+It rejects fixture reports and single-case probes. Grade the full set for comparison. The host must verify the model labels and measurement sources.
 
 - `correct` counts cases that passed every rule.
 - `missed_checks` counts missing required actions, dependencies and groups of alternatives. Each missing group counts once.

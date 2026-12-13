@@ -368,8 +368,9 @@ test('working review exports the final tracked state without changing the index'
   rmSync(join(repo, 'app.js'));
   writeFileSync(join(repo, 'private.md'), 'untracked');
   const before = git(repo, 'diff', '--cached');
-  const { root, prompt, vars } = scopedReview(repo, 'auto');
+  const { root, prompt, vars } = scopedReview(repo, 'auto', '--base', 'main');
   assert.equal(vars.REVIEW_SCOPE, 'working-tree');
+  assert.match(prompt, /base main does not apply/);
   assert.equal(existsSync(join(root, 'app.js')), false);
   assert.equal(existsSync(join(root, 'private.md')), false);
   assert.equal(readFileSync(join(root, 'new file.js'), 'utf8'), 'final\n');
@@ -435,4 +436,26 @@ test('unresolved conflicts cannot be staged by the snapshot builder', () => {
   assert.notEqual(check.status, 0);
   assert.match(check.stderr, /unmerged/);
   assert.deepEqual(readdirSync(temp), []);
+});
+
+test('auto reviews the branch in a clone without a checkout', () => {
+  const repo = createSampleRepo();
+  const clone = mkdtempSync(join(testRoot, 'no-checkout-'));
+  git(repo, 'clone', '-q', '--no-checkout', repo, clone);
+  assert.equal(scopedReview(clone, 'auto', '--base', 'HEAD~1').vars.REVIEW_SCOPE, 'branch');
+  assert.equal(existsSync(join(clone, '.git', 'index')), false);
+  const explicit = runBundle(['--project-dir', clone, '--scope', 'working-tree']);
+  assert.match(explicit.stderr, /no Git index/);
+});
+
+test('working review keeps Git LFS clean filter writes outside the checkout', t => {
+  const repo = createSampleRepo();
+  if (spawnSync('git', ['lfs', 'version'], { cwd: repo }).status !== 0) return t.skip('Git LFS unavailable');
+  git(repo, 'lfs', 'install', '--local', '--skip-repo');
+  writeFileSync(join(repo, '.gitattributes'), 'app.js filter=lfs diff=lfs merge=lfs -text\n');
+  writeFileSync(join(repo, 'app.js'), 'changed large file\n');
+  const { prompt } = scopedReview(repo, 'working-tree');
+  assert.match(prompt, /oid sha256:/);
+  const objects = join(repo, '.git', 'lfs', 'objects');
+  assert.deepEqual(existsSync(objects) ? readdirSync(objects) : [], []);
 });
