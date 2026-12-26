@@ -111,3 +111,26 @@ test('the second-opinion recipes show the cause of a failed or empty call', (t) 
     }
   }
 });
+
+test('every bash block in the reviewer CLI skills parses', () => {
+  for (const cli of ['codex', 'claude', 'grok', 'agy']) {
+    const path = `skills/${cli}-cli/SKILL.md`;
+    for (const [, block] of read(path).matchAll(/```bash\n([\s\S]*?)```/g)) {
+      const result = spawnSync('bash', ['-n'], { input: block, encoding: 'utf8' });
+      assert.equal(result.status, 0, `${path}: ${result.stderr}\n${block}`);
+    }
+  }
+});
+
+test('source control is reconciled before the gate, so the gate runs once on the final tree', () => {
+  assert.match(read(FINISH), /### Step 1: Verify branch gate\n\nRun Steps 2 and 2a first/);
+  assert.match(read('skills/subagent-driven-development/SKILL.md'), /\*\*Lead tick \(`serial-worker-commit`\):\*\*/);
+});
+
+test('parallel fix workers do not share the index', () => {
+  assert.match(read('skills/pre-merge-review/fix-dispatch-prompt.md'), /parallel-lead-commit: do not run `git add` or `git commit`/);
+});
+
+test('a review blocked by an unavailable reviewer can run again after the user fixes the cause', () => {
+  assert.match(read('skills/using-razorback/references/run-recovery.md'), /gets one new campaign when the user asks to resume/);
+});

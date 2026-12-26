@@ -38,7 +38,7 @@ Resolve `$BASE_BRANCH` and `$BASE_SHA` with the Autonomous Step 2 lookup chain. 
 
 ## Step 3: Present options
 
-Present exactly these 4 options, no explanation:
+If the request already names the choice ("push it and open a PR"), do that and skip the menu. Discard still needs the typed confirmation. Otherwise present exactly these 4 options, no explanation:
 
 ```
 Implementation complete. What would you like to do?
@@ -52,6 +52,8 @@ Which option?
 ```
 
 ## Step 4: Execute choice
+
+In a linked worktree the base is checked out elsewhere, so options 1 and 4 run from that checkout: `cd` there instead of `git checkout <base>`, and delete the feature branch only after Step 5 removes the worktree.
 
 | Option | Commands | Then |
 |--------|----------|------|

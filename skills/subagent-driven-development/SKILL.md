@@ -44,6 +44,8 @@ Copy one mode into every dispatch and fix prompt:
 
 Approved scope authorizes local commits. If user/host rules forbid commits, preserve the reviewed diff and report that boundary; never fabricate a SHA.
 
+**Lead tick (`serial-worker-commit`):** after you approve the task, tick its verified acceptance-criteria checkboxes and commit only the plan file.
+
 **Lead staging (`parallel-lead-commit`):** tick the task's acceptance-criteria checkboxes. When the checkpoint policy calls for a checkpoint, the lead writes it before the commit. Explicitly stage the reviewed task's owned files plus the plan file, and that checkpoint artifact when one exists — `git add <owned paths> <plan file> [<checkpoint>]` — then commit. Never `git add -A`, `git add .`, or `git commit -a` (sibling workers hold unreviewed edits).
 
 **Commit before you record:** commit first, then write the durable-progress line with the real commit SHA.
@@ -102,7 +104,7 @@ Reviewer `codex` or `claude`: ensure passing ledger entries for current HEAD for
 
 Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned.
 
-1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong.
+1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong. List every `minor (deferred)` line for the report's Next steps; the cleanup deletes the ledger.
 2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once.
 3. **Clean up only after the finish skill reports `Complete`** (kept local counts)**:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
 

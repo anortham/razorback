@@ -15,7 +15,7 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 - Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
 - Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
-- No plan file, and not invoked directly by the user (Bounded or direct work) → **Plain finish**: Steps 1, 2, and 2a, then push and open one plain-body PR (what changed, gate result, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- No plan file, and not invoked directly by the user (Bounded or direct work) → **Plain finish**: Steps 1, 2, and 2a, with the project's full test command as the gate and any secrets scan the project declares, then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
 - Ambiguous plan run → Autonomous.
 
 ## Autonomous Mode
@@ -30,6 +30,8 @@ An approval pause is unfinished work. Prepare the report and save a checkpoint p
 
 ### Step 1: Verify branch gate
 
+Run Steps 2 and 2a first: commit or land what belongs to this run, so the gate runs once, on the final tree.
+
 Run the plan's `branch-gate` scope (or reuse a passing ledger entry for current HEAD) plus required `expensive-specialist` scopes and the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`; `none declared` skips them and the report says so).
 
 On failure: keep branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against failing test ids via the runner's filter (`razorback:systematic-debugging` Phase 4); rerun the failed scope once when every id passes, not after each repair. Follow `razorback:security-review` for security failures. Record attempts and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
@@ -38,7 +40,7 @@ Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfix
 
 ### Step 2: Determine base branch and merge-base commit
 
-Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
+Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. HEAD is the base branch itself → move the run's commits to a new branch before any push; never push the default branch. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
 BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
@@ -62,7 +64,7 @@ git log --oneline "$BASE_SHA".."<branch>"
 |-------|---------|--------|
 | Landed | Ancestors of this branch or merged into base | None |
 | Riding along | On the branch about to be pushed | None |
-| Stranded | Absent from base/this branch, or uncommitted changes in a worktree this run created | Land or name it; after the last landing, rerun Step 1 once |
+| Stranded | Absent from base/this branch, or uncommitted changes in a worktree this run created | Land or name it; if the gate already ran, then after the last landing, rerun Step 1 once |
 | The user's | Outside razorback-managed locations, or branch not created by this run | Report path; change nothing |
 
 Deliberately left stranded work goes in `Next steps` (`Status: Complete`). Unexplained stranded work is a logged judgment call. Autonomous Mode never removes worktrees.
@@ -122,7 +124,7 @@ Capture exact output and exit status. On failure, read `references/checkpoint-an
 
 ### Step 6: Create PR
 
-When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the forge's equivalent). Walk the forge ladder, stopping at the first rung that succeeds:
+When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the forge's equivalent). The branch already has an open PR (`gh pr view <branch>`) → the push updated it: edit its body with the new summary, keep the Step 3 status, and skip the ladder. The base is missing from the remote (`git ls-remote --heads origin "$BASE_BRANCH"` is empty) → do not push that branch without authority and do not open a PR against another base; use rung 4 and name it. Otherwise walk the forge ladder, stopping at the first rung that succeeds:
 
 1. `gh pr create --base "$BASE_BRANCH" --title "<plan or feature name>" --body "$(rendered_pr_summary)"` — capture URL.
 2. Another forge CLI (`glab mr create`, `tea pr create`) with equivalent args — capture URL.

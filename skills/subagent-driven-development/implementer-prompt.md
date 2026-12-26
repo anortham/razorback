@@ -107,6 +107,8 @@ Dispatch one implementer subagent:
       gate itself only when the plan says so. Never commit failing verification.
     - Do not own affected-change, branch-gate, or expensive-specialist scopes; a broad command
       run for diagnostics is diagnostic output, not acceptance evidence.
+    - In parallel-lead-commit other workers edit the same tree. If a failure is in a file you do
+      not own, do not fix it: wait, rerun once, then report it as a sibling failure.
     - Report invariant, scope label, command, commit SHA, result, and timestamp.
 
     ## Commit mode

@@ -70,7 +70,7 @@ Restore that record and verify the live commit and policy before continuing.
 Reuse the same output directory. Each adapter reserves its pass once.
 After a validated general result, select only the security pass.
 If both results exist, continue with classification. If dispatch is uncertain, report the gap and stop.
-Never restart a campaign to replace missing evidence.
+Never restart a campaign to replace missing evidence. The one exception is in `razorback:using-razorback` `references/run-recovery.md` step 3.
 
 ### Redact each pass payload
 
@@ -112,7 +112,7 @@ Dedupe: both passes flagging the same file, lines, and root issue collapse into 
 
 ## Step 5: Apply fixes
 
-Evidence first either way. With delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
+Evidence first either way. With delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files, and then in `parallel-lead-commit` mode: the workers do not stage or commit, and the lead commits each finding's files after it reads the diff. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
 
 ## Step 6: Local confirmation
 

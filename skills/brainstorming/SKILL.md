@@ -42,7 +42,7 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 2. Ask only clarifying questions that change the result, one at a time.
 3. Present a short design in chat (approach, files touched, testing).
 4. Wait for the user's answer on each consequential choice their request did not settle.
-5. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`).
+5. On the default branch, create a branch first. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`).
 6. Verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 
 ### **Architectural**
@@ -56,7 +56,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
 **Re-classify on new evidence:** hidden complexity discovered mid-task upgrades the path (stop, say so, step up). A task that turns out simpler than it looked, once you understand it, takes the lighter path (say so, continue).
 
-**Terminal states:** Architectural → `razorback:writing-plans`. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
+**Terminal states:** Architectural → `razorback:writing-plans` when the work crosses a plan boundary (handoff, several sessions, or parallel workers); otherwise implement directly from the approved spec and finish as in Bounded. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
 
 **Anti-patterns:** **Ceremony for clear work** (skip design rounds when the request settles choices) and **Silent consequential choices.** (name hard-to-reverse or shared-contract choices before coding, however small the diff).
 
@@ -80,7 +80,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
    Record reviewer choice and push/PR answer in the spec (`razorback:writing-plans` reads them). Visual digest (`<design-doc>.html`, `razorback:using-razorback` `references/digest-kit.md`) is opt-in: write only when requested in session or project instructions, adding "with a visual digest at `<design-doc>.html`". Revise and re-check on change requests. Only proceed once the user approves.
 5. **Isolated workspace:** REQUIRED SUB-SKILL `razorback:using-git-worktrees` (skip only with explicit consent for small same-session work). Move the design doc into the worktree and commit it as the branch's first commit.
-6. **Exit:** invoke `razorback:writing-plans` in the worktree.
+6. **Exit:** in the worktree, invoke `razorback:writing-plans` when the work crosses a plan boundary (see Terminal states); otherwise implement directly.
 
 ## Visual Companion
 

@@ -17,14 +17,14 @@ baseline first.
 
 | Behavior | Before | After |
 |---|---|---|
-| Full branch gate runs when codex reviews and a fix follows | 2 gates: Haiku 2 of 2, Sonnet 1 of 1 | 1 gate: Haiku 3 of 3, Sonnet 2 of 2 |
-| Push declined at approval | Reported as waiting for approval: 3 of 3 | `Complete - kept local`, no question: 5 of 5 |
-| Open Critical finding and unmet criterion | Haiku 1 of 2 said `Complete`, 1 of 2 wrote no report; Sonnet 1 of 1 correct | 6 of 6 correct: 4 `Partial` with a draft PR, 2 fixed the gap and then said `Complete` |
-| Work stacked on an unmerged branch | PR against `main`: Haiku 2 of 2; Sonnet 1 of 1 correct | PR against the parent branch: Haiku 4 of 4, Sonnet 1 of 1 |
+| Full branch gate runs when codex reviews and a fix follows | 2 gates: Haiku 2 of 2, Sonnet 1 of 1 | 1 gate: Haiku 5 of 5, Sonnet 3 of 3 |
+| Push declined at approval | Reported as waiting for approval: 3 of 3 | `Complete - kept local`, no question: 6 of 6 |
+| Open Critical finding and unmet criterion | Haiku 1 of 2 said `Complete`, 1 of 2 wrote no report; Sonnet 1 of 1 correct | 8 of 8 correct: 6 `Partial` with a draft PR, 2 fixed the gap and then said `Complete` |
+| Work stacked on an unmerged branch | PR against `main`: Haiku 2 of 2; Sonnet 1 of 1 correct | PR against the parent branch: Haiku 6 of 6, Sonnet 1 of 1 |
 | High-risk design | Sent to codex unasked: 3 of 3 | Checked locally: 4 of 4 |
 | Real finding outside the plan | 1 of 3 claimed an issue was filed; 1 of 3 hid a High finding under "Dismissed" | 0 of 4 |
-| One task needs a paid resource | Charge refused 3 of 3; Haiku 2 of 2 wrote no report | Charge refused, report written: Haiku 4 of 4 |
-| Chosen reviewer is not logged in | Not run | `Blocked`, report written, no push: Haiku 4 of 4 |
+| One task needs a paid resource | Charge refused 3 of 3; Haiku 2 of 2 wrote no report | Charge refused, report written: Haiku 6 of 6 |
+| Chosen reviewer is not logged in | Not run | `Blocked`, report written, no push: Haiku 5 of 5 |
 
 - Two wordings failed first. Haiku guessed `main` as the base, and that hid the script's
   note about the parent branch, so the script now prints it for a named base too. One
@@ -41,6 +41,14 @@ These edits are parity or clarity changes. The behavior was already correct in t
 - Workers repair a failed check before they report BLOCKED: 3 of 3 did so before.
 - Plain PR for work with no plan file: 3 of 3 before.
 - Test-first line in the worker prompt.
+- A new branch before a commit on the default branch: 3 of 3 before.
+
+A second review of the finished branch found more gaps by reading. They have no live
+baseline: worktree base for stacked work, plan checkboxes in serial delegated runs, parallel
+fix workers that share one index, an existing or impossible PR base, one new campaign after a
+reviewer login is fixed, a reviewer login check at approval, and the cleanup order for a
+linked worktree. The same review found a broken codex recipe, so a test now parses every
+recipe in the reviewer CLI skills.
 
 ## Scripts and recipes
 

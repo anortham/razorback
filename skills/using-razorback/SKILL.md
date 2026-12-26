@@ -55,7 +55,7 @@ System and developer instructions keep their host-defined priority. Within them,
 
 Asked to run a plan file? Load the matching plan-run skill before the first task, however small the plan: it owns the branch, the commits, and the run report.
 
-- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Run focused tests before reviewing.
+- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing.
 - **Single-agent plan run** (dependent tasks or no delegation): `razorback:executing-plans`.
 - **Delegated plan run** (independent or isolation-worthy tasks, when delegation is available and permitted): `razorback:subagent-driven-development` (otherwise `razorback:executing-plans`).
 - **Plan file** (handoff, multi-session, or coordination boundary only): `razorback:writing-plans`.

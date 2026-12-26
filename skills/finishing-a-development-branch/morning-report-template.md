@@ -17,7 +17,7 @@ The .html digest sibling (razorback:using-razorback references/digest-kit.md) is
 **External-model policy:** {{policy_status}} <!-- policy honored (<providers>) | no policy declared — <provider> received the diff | refused: <provider> not allowed; aggregate every external dispatch in the run -->
 
 ## Not done
-- {{not_done_item}} <!-- one line each: unmet criterion, blocked task, open Critical or Important finding (file:line, effect), required check that did not run (with the reason). "None" when empty -->
+- {{not_done_item}} <!-- one line each: unmet criterion, blocked task, open Critical or Important finding (file:line, effect), the patch path of parked edits, required check that did not run (with the reason). "None" when empty -->
 
 ## What shipped
 - {{shipped_item_example}} <!-- one line per phase or major task -->
@@ -38,7 +38,7 @@ The .html digest sibling (razorback:using-razorback references/digest-kit.md) is
 - **Cost:** {{cost_note}} <!-- claude: sum .total_cost_usd/.usage across passes; codex: note the absence of per-request counts, never fake a number -->
 
 ## Review campaign
-<!-- Always render. No campaign: "not run" for state/evidence, "0/0" for round/invocations. -->
+<!-- No campaign: replace the list with "not run". -->
 - **State:** {{review_campaign_state}} <!-- clean | capped | blocked | not run -->
 - **Evidence:** {{review_campaign_evidence}} <!-- lead-only | fresh-session | external-reviewed | cross-model-reviewed | not run -->
 - **Round:** {{review_campaign_round}}
