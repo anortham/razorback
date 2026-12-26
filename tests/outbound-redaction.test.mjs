@@ -93,6 +93,14 @@ const CASES = [
     mutation: 'Treating a plain configuration word as a secret by variable name alone blocks every payload that contains the word.',
   },
   {
+    name: 'single-digit flags in sensitive-named variables are not secrets',
+    input: 'step 1 of 10',
+    expected: 'step 1 of 10',
+    environment: { MCP_CONNECTION_NONBLOCKING: '1' },
+    secrets: [],
+    mutation: 'Treating a 0 or 1 flag as a secret by variable name alone blocks every payload that contains that digit.',
+  },
+  {
     name: 'unterminated quoted sensitive assignments fail closed',
     input: 'api_key="unterminated-secret',
     expected: null,

@@ -27,7 +27,7 @@ const QUOTED_ASSIGNMENT_START = new RegExp(`${ASSIGNMENT_PREFIX}(${ASSIGNMENT_KE
 const UNQUOTED_ASSIGNMENT = new RegExp(`${ASSIGNMENT_PREFIX}(${ASSIGNMENT_KEY})\\2(${ASSIGNMENT_SEPARATOR})(?!["'])(?!${REDACTED})([^\\s,;&]+)`, 'gim');
 
 const SHORT_VALUE_LENGTH = 8;
-const CONFIG_WORD = /^[a-z]+$/;
+const CONFIG_WORD = /^(?:[a-z]+|\d)$/;
 
 function isShortConfigWord(value) {
   return value.length < SHORT_VALUE_LENGTH && CONFIG_WORD.test(value);
