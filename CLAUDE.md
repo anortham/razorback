@@ -130,10 +130,10 @@ In **subagent-facing prompt files** (implementer/fix/reviewer prompts), state th
 - **Suggestions:** `using-razorback` carries a short table of triggers (a login, sensitive records, public input, slow tests, a release). A match adds one line to the final report that names the skill. A suggestion never stops, delays, or gates the work.
 
 **Per-harness bootstrap mechanics:**
-- **Claude Code:** `hooks/session-start` reads `skills/using-razorback/SKILL.md` verbatim and injects it via the SessionStart hook.
+- **Claude Code:** `hooks/session-start` reads `skills/using-razorback/SKILL.md`, removes the frontmatter and the blocks for other harnesses, and injects the rest via the SessionStart hook.
 - **Cursor:** same `hooks/session-start` script; platform detection keys on `CURSOR_PLUGIN_ROOT` and emits `additional_context` (snake_case).
 - **Codex CLI / ChatGPT desktop app:** the preferred install path is the Codex plugin defined by `.codex-plugin/plugin.json` and exposed through `.agents/plugins/marketplace.json`; local clone plus `~/.agents/skills/razorback/` symlink remains the development fallback. Native skill discovery loads the installed skills at startup. Users see the raw SKILL.md content; one coherent task runs directly, delegated plan runs use `subagent-driven-development` when the session can spawn workers, and `executing-plans` otherwise. Tool-name mapping lives in `skills/using-razorback/references/codex-tools.md`.
-- **OpenCode:** `.opencode/plugins/razorback.js` registers the skills directory and injects the bootstrap on the first user message (via `experimental.chat.messages.transform`). The plugin injects the shared bootstrap verbatim and adds OpenCode tool mapping.
+- **OpenCode:** `.opencode/plugins/razorback.js` registers the skills directory and injects the bootstrap on the first user message (via `experimental.chat.messages.transform`). The plugin removes the frontmatter and the blocks for other harnesses, then adds the OpenCode tool mapping.
 - **Copilot CLI (instruction-tier):** no bootstrap. Copilot reads `.github/copilot-instructions.md` natively, which carries the instruction-tier ruleset and nothing more.
 
 ### Autonomy
