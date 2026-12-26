@@ -41,7 +41,7 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 1. Explore context (files, docs, commits).
 2. Ask only clarifying questions that change the result, one at a time.
 3. Present a short design in chat (approach, files touched, testing).
-4. Wait for the user's answer on each consequential choice their request did not settle.
+4. Wait for the user's answer on each consequential choice their request did not settle. If you must ask, ask in the same message whether you may push and open the PR.
 5. On the default branch, create a branch first. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`).
 6. Verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 

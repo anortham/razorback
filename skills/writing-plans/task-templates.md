@@ -28,6 +28,12 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **Architecture Quality:** [Approved module/interface shape, architecture risk, or `No Architecture Impact` for mechanical plans]
 
+**Reviewer choice:** [codex | claude | none; fill in at approval]
+
+**Push authority:** [authorized | missing | declined, with the source; fill in at approval]
+
+**PR authority:** [authorized | missing | declined, with the source; fill in at approval]
+
 ## Global Constraints
 
 [One line per project-wide requirement, exact values verbatim from the spec]

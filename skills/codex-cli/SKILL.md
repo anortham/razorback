@@ -116,7 +116,7 @@ enforces the stripped constraints afterwards.
 ```bash
 SCHEMA_FILE=$(mktemp); RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp); ERR_FILE=$(mktemp)
 "$SKILL_DIR/scripts/openai-schema" > "$SCHEMA_FILE" || { echo "schema preparation failed" >&2; exit 1; }
-trap 'rm -f "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE" "$ERR_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
+trap 'rm -f "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE" "$ERR_FILE" "$NORMALIZED_RESULT_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
 cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
   -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" --output-schema "$SCHEMA_FILE" -o "$RESULT_FILE" - 2>"$ERR_FILE"
 "$SKILL_DIR/scripts/validate-review-output" "$RESULT_FILE" > "$NORMALIZED_RESULT_FILE" \

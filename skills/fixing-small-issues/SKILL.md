@@ -55,7 +55,7 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 
 - Find affected callers/tests natively; confirm symptom is gone. A failing test iterates on its own id until it passes; the impacted set runs once after. Claim fixed only with fresh output (`razorback:verification-before-completion`).
 - The full suite never runs per fix. It runs once, at the branch gate.
-- Commit clearly. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized; if declined, keep the branch local and do not ask; otherwise ask once, after the gate.
+- Commit clearly. One fix on the user's working branch ends at the commit: no gate and no PR question, unless the user asked for a PR. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized; if declined, keep the branch local and do not ask; otherwise ask once, after the gate.
 - List any `# razorback:` markers left (`<file>:<line>` + ceiling) or say "no markers left."
 
 ## Batch mode: a list of small items
@@ -78,7 +78,7 @@ Checked continuously while fixing:
 - A **second fix attempt fails**
 - Needs a **dependency change or new module**
 
-On any trigger: STOP, commit WIP, promote to `razorback:brainstorming` or `razorback:writing-plans` with evidence. Escalation is a tier change, not a failure.
+On any trigger: STOP, move unfinished edits to a new branch or leave them uncommitted (never commit unverified work to the user's branch), promote to `razorback:brainstorming` or `razorback:writing-plans` with evidence. Escalation is a tier change, not a failure.
 
 ## Rationalization Table — Both Directions
 

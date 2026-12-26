@@ -40,7 +40,7 @@ Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfix
 
 ### Step 2: Determine base branch and merge-base commit
 
-Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. HEAD is the base branch itself → move the run's commits to a new branch before any push; never push the default branch. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
+Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. A `note:` about unpushed commits on the base goes in the report. HEAD is the base branch itself → move the run's commits to a new branch before any push; never push the default branch. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
 BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1

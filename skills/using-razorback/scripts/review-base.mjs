@@ -48,11 +48,21 @@ export function unmergedAncestors(dir, baseSha, baseBranch) {
   return [...new Set(names)].filter(name => ![current, baseBranch, 'HEAD'].includes(name));
 }
 
+// The PR shows what the remote base lacks, so commits that exist only on the local base are part of it.
+export function unpushedBaseCommits(dir, branch) {
+  const result = spawnSync('git', ['-C', dir, 'rev-list', '--count', `refs/remotes/origin/${branch}..refs/heads/${branch}`], { encoding: 'utf8', env: repositoryEnv });
+  return result.status === 0 ? Number(result.stdout.trim()) : 0;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { branch, sha } = reviewBase(process.argv[2] || '.', process.argv[3]);
     console.log('BASE_BRANCH=' + shellQuote(branch));
     console.log('BASE_SHA=' + shellQuote(sha));
+    const unpushed = unpushedBaseCommits(process.argv[2] || '.', branch);
+    if (unpushed) {
+      console.error(`note: local ${branch} has ${unpushed} commit(s) that origin/${branch} does not. Those that HEAD holds are in this diff and in the PR until ${branch} is pushed.`);
+    }
     const stacked = unmergedAncestors(process.argv[2] || '.', sha, branch);
     if (stacked.length) {
       console.error(`note: the base is ${branch}. HEAD also contains these branches that ${branch} does not: ${stacked.join(', ')}. If this work was cut from one of them, pass it as the base.`);

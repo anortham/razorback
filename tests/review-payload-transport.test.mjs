@@ -418,7 +418,7 @@ test('the base resolver names an unmerged branch the work is stacked on when no 
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
   git(repo, 'switch', '-qc', 'ahead-of-origin');
-  assert.equal(resolve().stderr, '');
+  assert.match(resolve().stderr, /^note: local main has 1 commit\(s\) that origin\/main does not\.[^\n]*\n$/);
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'main');
   git(repo, 'switch', '-qc', 'billing-core');
   commit('billing');

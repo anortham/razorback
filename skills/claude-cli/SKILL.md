@@ -107,6 +107,7 @@ the `--json-schema` validator rejects it (`no schema with key or ref`).
 SCHEMA_JSON=$(jq -c 'del(."$schema")' < "$SKILL_DIR/../codex-cli/schemas/review-output.schema.json")
 RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp); ERR_FILE=$(mktemp)
 cd "$REVIEW_ROOT" && claude -p \
+  --safe-mode \
   --no-session-persistence --dangerously-skip-permissions \
   --output-format json --json-schema "$SCHEMA_JSON" \
   --tools "Read,Grep,Glob" --strict-mcp-config \

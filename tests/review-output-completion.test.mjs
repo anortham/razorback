@@ -286,3 +286,15 @@ test('accepts a review that reads the bundle and also cites reviewed files', () 
 
   assert.equal(result.status, 0, result.diagnostic);
 });
+
+test('accepts a Claude envelope whose result text is empty or prose beside structured output', () => {
+  for (const [index, text] of ['', 'Review done, no findings.', 'Checked `{ a }` too.'].entries()) {
+    const result = runValidator({ type: 'result', result: text, structured_output: completeReview }, `claude-prose-${index}.json`);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), completeReview);
+  }
+  for (const text of ['{"verdict":"approve"', '{"verdict":"needs-attention"}']) {
+    assert.notEqual(runValidator({ result: text, structured_output: completeReview }, 'claude-conflict.json').status, 0);
+  }
+  assert.notEqual(runValidator({ result: 'Review done.' }, 'claude-only-prose.json').status, 0);
+});

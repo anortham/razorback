@@ -81,6 +81,18 @@ function lastJsonValue(text) {
   return text.slice(lastStart, lastEnd);
 }
 
+// With --json-schema, claude can put the review in structured_output and leave prose, or nothing, in result.
+function isProse(text) {
+  if (typeof text !== 'string') return false;
+  const chunk = lastJsonValue(text);
+  if (chunk === null) return !text.includes('{');
+  try {
+    return !isRecord(JSON.parse(chunk));
+  } catch {
+    return true;
+  }
+}
+
 function parseText(text) {
   if (typeof text !== 'string') reject('malformed result envelope');
   const chunk = lastJsonValue(text);
@@ -107,6 +119,7 @@ function normalize(envelope) {
   }
   for (const key of ['text', 'result']) {
     if (!Object.hasOwn(envelope, key)) continue;
+    if (candidates.length > 0 && isProse(envelope[key])) continue;
     candidates.push(parseText(envelope[key]));
   }
 
