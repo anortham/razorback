@@ -120,6 +120,22 @@ const CASES = [
     mutation: 'Accepting an unterminated quoted assignment would forward its credential value unchanged.',
   },
   {
+    name: 'a string that leaves its hunk does not take the next file with it',
+    input: 'diff --git a/a.js b/a.js\n@@ -1,2 +1,2 @@\n-const label_key = "Old\n+const label_key = "First line\n second line\ndiff --git a/b.js b/b.js\n@@ -1 +1 @@\n-x("a")\n+x("b")\nEnd of diff.',
+    expected: 'diff --git a/a.js b/a.js\n@@ -1,2 +1,2 @@\n-const label_key = "<REDACTED> (2 more diff lines removed)\ndiff --git a/b.js b/b.js\n@@ -1 +1 @@\n-x("a")\n+x("b")\nEnd of diff.',
+    environment: {},
+    secrets: ['Old', 'First line'],
+    mutation: 'An unbounded quote search removes b.js from the review and still exits 0.',
+  },
+  {
+    name: 'a quote that never closes in its hunk is removed to the end of that hunk only',
+    input: '@@ -0,0 +1,2 @@\n+api_key = "first-part\n+second-part\n@@ -9 +11 @@\n-old()\n+fresh()\nReview this.',
+    expected: '@@ -0,0 +1,2 @@\n+api_key = "<REDACTED> (1 more diff lines removed)\n@@ -9 +11 @@\n-old()\n+fresh()\nReview this.',
+    environment: {},
+    secrets: ['first-part', 'second-part'],
+    mutation: 'Refusing the payload blocks a chosen review; forwarding the rest of the hunk leaks a multi-line secret.',
+  },
+  {
     name: 'benign unmatched quotes remain unchanged',
     input: 'description="unterminated',
     expected: 'description="unterminated',

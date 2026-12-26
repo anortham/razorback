@@ -11,9 +11,9 @@ The chosen reviewer (codex / claude) gets one general adversarial pass and one s
 
 ## Pre-conditions
 
-Called by `razorback:executing-plans` Step 3 and `razorback:subagent-driven-development` Step 4a. Skip entirely when the reviewer choice is `none`. Abort and surface the gap when any of these fails:
+Called by `razorback:executing-plans` Step 3 and `razorback:subagent-driven-development` Step 4a. Skip entirely when the reviewer choice is `none`, or when blockers left no code change on the branch. Abort and surface the gap when any of these fails:
 
-- `git`, `tar`, `jq`, and Node.js are on `PATH` (the bundled helpers run on Node.js).
+- `git`, `tar`, and Node.js are on `PATH` (the bundled helpers run on Node.js); a `claude` review also needs `jq`.
 - All plan tasks are complete or recorded as `not complete`; the verification ledger has passing `affected-change` (whole branch diff) and `security-secrets` entries for HEAD, or the caller runs them now (`none declared` skips the scan). The branch gate is not a pre-condition: it runs once, in `razorback:finishing-a-development-branch`, after the fixes from this review.
 - Reviewer is `codex` or `claude`.
 - External-model policy check in razorback:security-review passes: provider (`codex` → `openai`, `claude` → `anthropic`) allowed and reviewer listed in `Reviewer choices permitted:`. When no external-model policy block exists, proceed and add the loud morning-report note.
@@ -90,11 +90,11 @@ Use `$REVIEW_PROMPT_FILE` for one pass, then clean up the prompt file and any la
 
 The reviewer-prompts file captures each pass directly to `$OUT_DIR/reviewer-output-$PASS.json` (`reviewer-output-general.json`, then `reviewer-output-security.json`) and validates it once with `validate-review-output` against `schemas/review-output.schema.json`, writing `$OUT_DIR/reviewer-normalized-$PASS.json`. Read the normalized files; do not validate a pass a second time.
 
-Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, close the campaign `blocked`, and return to the caller's finish step, which runs the gate, commits the report with `Status: Blocked`, and does not push. Do not end the run here. A run of 10-20+ minutes is working, not stuck: when the host limits foreground commands, run each pass as its own background command and wait for it.
+Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, close the campaign `blocked`, and return to the caller's finish step. If the other pass gave valid output, take its findings through Steps 4 and 5 first (verify, fix, or report each one); they are paid for and may be real. Then load `razorback:finishing-a-development-branch` in the same turn: it runs the gate, commits the report with `Status: Blocked`, and does not push. Do not end the run here. A run of 10-20+ minutes is working, not stuck: when the host limits foreground commands, run each pass as its own background command and wait for it.
 
 Merge both outputs into one list, tagging each finding `general` / `security`. Cost: claude sums `.total_cost_usd` and `.usage` across both passes; codex reports no per-request counts, so note the absence.
 
-After both outputs are parsed (or on any failure path), run `rm -rf -- "$REVIEW_ROOT" "$OUT_DIR"` explicitly; do not rely on an `EXIT` trap surviving between harness calls. On a blocker, copy the stderr log into the blocker report first. This is practical reviewer isolation, not host-wide read confinement: a reviewer process can still read absolute host paths its CLI permits.
+After both outputs are parsed (on a failure path, after you copied every valid finding into the report or ledger), run `rm -rf -- "$REVIEW_ROOT" "$OUT_DIR"` explicitly; do not rely on an `EXIT` trap surviving between harness calls. On a blocker, copy the stderr log into the blocker report first. This is practical reviewer isolation, not host-wide read confinement: a reviewer process can still read absolute host paths its CLI permits.
 
 ## Step 4: Verify and classify
 
@@ -116,7 +116,7 @@ Evidence first either way. Fix small findings (about 20 lines or fewer) yourself
 
 ## Step 6: Local confirmation
 
-After fixes are committed, run the smallest project-defined scope that covers them and inspect only the fix diff. Do not run the branch gate here: the finish skill runs it once, on the final tree. No external reviewer is dispatched. On failure: diagnose, repair, and rerun the failing ids; attempts that do not converge are blocker taxonomy #5 (`razorback:using-razorback` `references/blocker-taxonomy.md`). Do not push a red branch.
+Before you commit a fix, run the smallest project-defined scope that covers it and inspect only the fix diff. Do not run the branch gate here: the finish skill runs it once, on the final tree. No external reviewer is dispatched. On failure: diagnose, repair, and rerun the failing ids; attempts that do not converge are blocker taxonomy #5 (`razorback:using-razorback` `references/blocker-taxonomy.md`). Do not push a red branch.
 
 ## Step 7: Emit the summary
 

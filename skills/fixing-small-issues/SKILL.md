@@ -55,7 +55,8 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 
 - Find affected callers/tests natively; confirm symptom is gone. A failing test iterates on its own id until it passes; the impacted set runs once after. Claim fixed only with fresh output (`razorback:verification-before-completion`).
 - The full suite never runs per fix. It runs once, at the branch gate.
-- Commit clearly. One fix on the user's working branch ends at the commit: no gate and no PR question, unless the user asked for a PR. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized; if declined, keep the branch local and do not ask; otherwise ask once, after the gate.
+- Commit clearly. One fix ends at the commit, on the user's working branch or on the branch you cut for it: no gate and no PR question, unless the user asked for a PR.
+- **Before any push or PR, load `razorback:finishing-a-development-branch` and follow its Plain finish.** The PR belongs to the branch, not to the item, so finish the queued items first (Batch mode). Plain finish finds the PR base, runs the branch gate and any declared secrets scan once, and opens one plain-body PR (done, left out + why, gate result) if authorized; if declined, keep the branch local and do not ask; otherwise ask once, after the gate.
 - List any `# razorback:` markers left (`<file>:<line>` + ceiling) or say "no markers left."
 
 ## Batch mode: a list of small items
@@ -66,7 +67,7 @@ A list of small, independent items is one batch — not N PRs and not a plan. An
 - Triage each item per Step 2 as reached; fix, verify affected scope, commit, move on (track with harness task list).
 - Measure criteria/triggers per item, never against the sum of the branch.
 - Apply the mechanical exception per item. Failed/triggered items leave the batch: note them, finish the rest, then route leftovers to `razorback:brainstorming` triage. One hard item never promotes the whole list to a plan.
-- Full/slow suites run once after the last item as the branch gate, then one PR (Step 4 push rule). Never a gate or a PR per item.
+- Full/slow suites run once after the last item as the branch gate, then one PR (Step 4, Plain finish). Never a gate or a PR per item.
 - No plan file, worker, ledger, task report, or morning report (`razorback:writing-plans` is for handoff/multi-session/coordination, never item count).
 - Disjoint items may use `razorback:dispatching-parallel-agents`; lead reviews each diff, then one gate and one PR.
 

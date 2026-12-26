@@ -436,6 +436,17 @@ test('the base resolver names an unmerged branch the work is stacked on when no 
   const named = resolve('billing-core');
   assert.equal(parseShellAssignments(named.stdout).BASE_BRANCH, 'billing-core');
   assert.equal(named.stderr, '');
+
+  git(repo, 'switch', '-q', 'billing-core');
+  commit('billing moved on');
+  git(repo, 'switch', '-q', 'export');
+  const moved = resolve();
+  assert.match(moved.stderr, /also belong to billing-core and are not on main;[^\n]*Pass that branch as the base/);
+  assert.equal(resolve('billing-core').stderr, '');
+  git(repo, 'switch', '-qc', 'cut-from-export');
+  commit('unrelated later work');
+  git(repo, 'switch', '-q', 'export');
+  assert.doesNotMatch(resolve().stderr, /cut-from-export/);
 });
 
 test('inherited Git paths cannot redirect a scoped review to another checkout', () => {

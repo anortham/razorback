@@ -60,7 +60,7 @@ test('a plan names its base branch and the finish skill uses it', () => {
 test('a blocker stops its task, not the run', () => {
   for (const path of EXECUTORS) {
     assert.match(read(path), /A blocker stops that task and its dependents\. Finish the other tasks, then run the finish step\./, path);
-    assert.match(read(path), /The branch gate must run on a clean tree/, path);
+    assert.match(read(path), /Every later check must run on a clean tree/, path);
   }
 });
 
@@ -137,4 +137,57 @@ test('parallel fix workers do not share the index', () => {
 
 test('a review blocked by an unavailable reviewer can run again after the user fixes the cause', () => {
   assert.match(read('skills/using-razorback/references/run-recovery.md'), /gets one new campaign when the user asks to resume/);
+});
+
+test('a quick-fix or batch PR goes through Plain finish, so it gets a base, a secrets scan, and a clean gate', () => {
+  assert.match(read('skills/fixing-small-issues/SKILL.md'), /Before any push or PR, load `razorback:finishing-a-development-branch` and follow its Plain finish/);
+  const finish = read(FINISH);
+  assert.match(finish, /quick-fix, or Batch mode work\) → \*\*Plain finish\*\*/);
+  assert.doesNotMatch(finish, /Batch mode[^\n]*never reach this skill/);
+});
+
+test('findings from the pass that worked survive the pass that failed', () => {
+  const review = read('skills/pre-merge-review/SKILL.md');
+  assert.match(review, /If the other pass gave valid output, take its findings through Steps 4 and 5 first/);
+  assert.match(review, /after you copied every valid finding into the report or ledger\), run `rm -rf/);
+});
+
+test('ticking a plan checkbox after the gate does not repeat the gate', () => {
+  assert.match(read(FINISH), /only ticks checkboxes in the plan file keeps it too/);
+});
+
+test('jq is required only for the reviewer that uses it, and is checked at approval', () => {
+  assert.doesNotMatch(read('skills/pre-merge-review/reviewer-prompts/codex.md'), /\bjq /);
+  assert.match(read('skills/pre-merge-review/SKILL.md'), /a `claude` review also needs `jq`/);
+  assert.match(read('skills/writing-plans/SKILL.md'), /`command -v jq`/);
+});
+
+test('work with no plan file parks a blocked part and finishes the rest', () => {
+  assert.match(read('skills/brainstorming/SKILL.md'), /is parked: finish the other parts/);
+});
+
+test('a parked task is settled before the next task, so later checks run on a clean tree', () => {
+  for (const path of EXECUTORS) assert.match(read(path), /When you park a task, settle its edits before the next task or check starts/);
+});
+
+test('checks that a worker leaves to the lead run before the task is complete', () => {
+  assert.match(read(EXECUTORS[1]), /first run each check that the worker reported as `not run`/);
+});
+
+test('ad-hoc work is reviewed by the current agent, and parallel ad-hoc workers do not commit or run the full suite', () => {
+  const review = read('skills/requesting-code-review/SKILL.md');
+  assert.match(review, /After ad-hoc work with no plan: the current agent checks its own diff/);
+  assert.doesNotMatch(review, /Before merging ad-hoc work: standalone/);
+  const parallel = read('skills/dispatching-parallel-agents/SKILL.md');
+  assert.match(parallel, /no `git add` and no `git commit`/);
+  assert.match(parallel, /never the full suite; no subagents/);
+});
+
+test('an approved push of a local-only base branch is recorded and used', () => {
+  assert.match(read('skills/writing-plans/SKILL.md'), /`push_authority: authorized, base branch included`/);
+  assert.match(read(FINISH), /push that branch first if the plan or the user authorized it/);
+});
+
+test('a Partial run that waits for publication approval stays Partial', () => {
+  assert.match(read(FINISH), /A `Partial` run with missing authority stays `Partial`/);
 });

@@ -34,7 +34,7 @@ CODEX_MODEL="${RAZORBACK_CODEX_REVIEW_MODEL:-}"
 
 [ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$REVIEW_REF" ] || exit 1
 node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || exit 1
-cd "$REVIEW_ROOT" && cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/../codex-cli/scripts/codex-exec" \
+(cd "$REVIEW_ROOT" && cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/../codex-cli/scripts/codex-exec" \
   --ephemeral --color never \
   -s read-only \
   --skip-git-repo-check \
@@ -43,7 +43,7 @@ cd "$REVIEW_ROOT" && cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/../codex-cli/script
   ${CODEX_MODEL:+-m "$CODEX_MODEL"} \
   --output-schema "$SCHEMA_FILE" \
   - \
-  > "$OUT_DIR/reviewer-output-$PASS.json" 2> "$OUT_DIR/reviewer-stderr-$PASS.log"
+  > "$OUT_DIR/reviewer-output-$PASS.json" 2> "$OUT_DIR/reviewer-stderr-$PASS.log")
 "$SKILL_DIR/../codex-cli/scripts/validate-review-output" "$OUT_DIR/reviewer-output-$PASS.json" > "$OUT_DIR/reviewer-normalized-$PASS.json"
 ```
 

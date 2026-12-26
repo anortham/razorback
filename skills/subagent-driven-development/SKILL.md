@@ -86,11 +86,11 @@ One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt
 
 **Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). A real Critical or Important finding left open makes the run `Partial`. Procedure: `references/fix-loop.md`.
 
-**Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → mark the task complete and continue.
+**Approved:** first run each check that the worker reported as `not run` because the brief gives it to you. `parallel-lead-commit` → lead stages/commits per contract. A reported sibling failure → rerun that worker's check after the sibling task lands, before you mark the task complete. Either mode → mark the task complete and continue.
 
 **Worker reports BLOCKED:** check the claim in source first. Missing context or a wrong brief → answer it and resume the worker. A repairable failure → Step 4. A real blocker → park that task and its dependents, record it in the ledger, and run the remaining tasks.
 
-**Not complete** (parked, or a real finding left open): settle its uncommitted edits before the finish step (see Blockers).
+**Not complete** (parked, or a real finding left open): settle its uncommitted edits now (see Blockers).
 
 ## Step 4: Fixes
 
@@ -125,7 +125,7 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 6. Spending money the plan does not authorize
 7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
 
-A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. Before the finish step, settle the edits of a task that is not complete: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. The branch gate must run on a clean tree, or it tests code that is not on the branch.
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. When you park a task, settle its edits before the next task or check starts: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. Every later check must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. Full definitions in the taxonomy.
 

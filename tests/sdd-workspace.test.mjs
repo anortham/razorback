@@ -427,6 +427,18 @@ test('sdd-workspace keeps artifacts worktree-local and self-ignored in a linked 
 
   writeFileSync(join(worktreeDir, 'artifact.md'), 'y\n');
   assert.equal(git(worktree, 'status', '--porcelain'), '');
+
+  const uncommittedPlan = join(primary, 'plan-uncommitted.md');
+  writeFileSync(uncommittedPlan, '### Task 1: One\n');
+  const fromMain = runScript(worktree, 'sdd-workspace', uncommittedPlan);
+  assert.equal(fromMain.status, 0, fromMain.stderr);
+  const planDir = normalize(fromMain.stdout.trim());
+  assert.ok(planDir.startsWith(join(worktreeRoot, '.razorback')), planDir);
+  writeFileSync(join(planDir, 'progress.md'), '# Razorback SDD ledger — plan: plan-uncommitted.md\n');
+  writeFileSync(join(planDir, 'task-1-unit_tests.log'), 'ok\n');
+  const cleaned = runScript(worktree, 'sdd-workspace', '--cleanup', uncommittedPlan);
+  assert.equal(cleaned.status, 0, cleaned.stderr);
+  assert.equal(existsSync(planDir), false);
 });
 
 test('task-brief matches a task id as a whole and keeps its lettered sub-tasks', () => {
@@ -451,6 +463,17 @@ test('task-brief matches a task id as a whole and keeps its lettered sub-tasks',
     assert.equal(result.status, 0, result.stderr);
     assert.match(readFileSync(out, 'utf8'), new RegExp(body));
   }
+});
+
+test('task-brief keeps a nested or indented code block inside its task', () => {
+  const block = ['````md', '```bash', '### Task 9: sample', '```', '````', '  ```', '## Task 8: sample', '  ```'];
+  writeFileSync(join(repo, 'plan-nested.md'), ['### Task 1: One', ...block, '- [ ] criterion one', '', '### Task 2: Two', 'other', ''].join('\n'));
+  const out = join(testRoot, 'nested.md');
+  const result = runScript(repo, 'task-brief', 'plan-nested.md', '1', out);
+  assert.equal(result.status, 0, result.stderr);
+  const brief = readFileSync(out, 'utf8');
+  assert.match(brief, /criterion one/);
+  assert.doesNotMatch(brief, /Task 2/);
 });
 
 test('task-brief refuses a brief that an unclosed code fence would run to the end of the plan', () => {

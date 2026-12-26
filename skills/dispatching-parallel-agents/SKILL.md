@@ -21,6 +21,9 @@ For plan execution use `razorback:subagent-driven-development` instead — it ad
    - Goal: make these tests pass
    - Constraints: do not change other code
    - Gate invariant: what each assigned failing test, replay, metric, or acceptance gate proves
+   - Quality: failing test first, no stubs, no weakened checks
+   - Test scope: only the tests of its own scope, never the full suite; no subagents of its own
+   - Commits: in a shared checkout, no `git add` and no `git commit`; you commit each scope after you read its diff
    - Expected output: summary of root cause and changes
    - Evidence directives: read the code before changing it; search for the callers before changing anything callers see; prove API shapes (symbol names, signatures, config shapes, routes, CLI flags, public contracts) from current source.
 3. **Dispatch all calls in one turn** using the per-harness dispatch, follow-up, and wait table in razorback:subagent-driven-development's [`references/harness-dispatch.md`](../subagent-driven-development/references/harness-dispatch.md). Cursor dispatches with the `Agent` tool like Claude Code. Harness default model unless the user or environment overrides. Keep a lane in the lead session when it has hidden invariants, shared lifecycle, weak tests, gate interpretation, or repeated failures.

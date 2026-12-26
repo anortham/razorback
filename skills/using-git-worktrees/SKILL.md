@@ -53,7 +53,7 @@ Finding stranded work does **not** block worktree creation, and it is not a bloc
 
 ### 1a. Native worktree tools (preferred)
 
-If the harness offers a worktree tool (`EnterWorktree`, `WorktreeCreate`, a `/worktree` command, a `--worktree` flag), use it and skip to Step 2. `git worktree add` beside a native tool creates state the harness cannot see. These tools often cut from the default branch. For a Continuation, run `git merge --ff-only <chosen branch>` in the new worktree before any edit; if that fails, use 1b.
+If the harness offers a worktree tool (`EnterWorktree`, `WorktreeCreate`, a `/worktree` command, a `--worktree` flag), use it and skip to Step 2. `git worktree add` beside a native tool creates state the harness cannot see. These tools often cut from the default branch. For a Continuation, run `git merge --ff-only <chosen branch>` in the new worktree before any edit; if that fails, remove the new, still empty worktree with the same tool and use 1b. For a Sibling whose base is not the default branch, check that HEAD is the base (`git merge-base --is-ancestor <base> HEAD`); if not, use 1b.
 
 ### 1b. Git worktree fallback
 

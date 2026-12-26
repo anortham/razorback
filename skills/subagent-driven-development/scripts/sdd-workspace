@@ -69,6 +69,7 @@ dir=$(node - "$plan" "$root" "$action" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 
 const planArg = process.argv[2];
 const rootArg = process.argv[3];
@@ -135,21 +136,32 @@ function canonicalPlanPath(planValue) {
   return canonical;
 }
 
-function canonicalLedgerPath(identity, root) {
+// A plan often stays in the main checkout while a linked worktree does the work.
+function linkedPlanRoot(planPath, root) {
+  const git = (dir, ...args) => {
+    const result = spawnSync('git', ['-C', dir, 'rev-parse', '--path-format=absolute', ...args], { encoding: 'utf8' });
+    return result.status === 0 ? realpath(result.stdout.trim()) : null;
+  };
+  const planDir = path.dirname(planPath);
+  const common = git(planDir, '--git-common-dir');
+  return common && common === git(root, '--git-common-dir') ? git(planDir, '--show-toplevel') : null;
+}
+
+function ledgerNamesPlan(identity, planPath, root, planRoot) {
   const candidates = path.isAbsolute(identity)
     ? [identity]
-    : [path.resolve(process.cwd(), identity), path.resolve(root, identity)];
+    : [process.cwd(), root, planRoot].map(base => path.resolve(base, identity));
   for (const candidate of candidates) {
     try {
-      return realpath(candidate);
+      if (realpath(candidate) === planPath) return true;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
   }
-  return null;
+  return false;
 }
 
-function ledgerMatches(dir, planPath, root) {
+function ledgerMatches(dir, planPath, root, planRoot) {
   const ledger = path.join(dir, 'progress.md');
   if (!checkFile(ledger, root)) return false;
   let firstLine;
@@ -161,17 +173,18 @@ function ledgerMatches(dir, planPath, root) {
   }
   const match = firstLine.match(/^# Razorback SDD ledger — plan: (.+)$/);
   if (!match) return false;
-  return canonicalLedgerPath(match[1].trim(), root) === planPath;
+  return ledgerNamesPlan(match[1].trim(), planPath, root, planRoot);
 }
 
 try {
   const rootPath = realpath(rootArg);
   const planPath = canonicalPlanPath(planArg);
-  if (!isWithin(rootPath, planPath)) {
+  const planRoot = isWithin(rootPath, planPath) ? rootPath : linkedPlanRoot(planPath, rootPath);
+  if (!planRoot) {
     fail(`plan outside repository: ${planArg}`);
   }
 
-  const relativePlan = path.relative(rootPath, planPath).split(path.sep).join('/');
+  const relativePlan = path.relative(planRoot, planPath).split(path.sep).join('/');
 
   const filename = path.basename(planPath);
   const basename = filename.endsWith('.md') ? filename.slice(0, -3) : filename;
@@ -188,7 +201,7 @@ try {
 
   const ignore = checkFile(ignoreFile, rootPath);
   const legacy = checkedEntry(legacyDir, rootPath);
-  const dir = legacy?.isDirectory() && ledgerMatches(legacyDir, planPath, rootPath)
+  const dir = legacy?.isDirectory() && ledgerMatches(legacyDir, planPath, rootPath, planRoot)
     ? legacyDir : keyDir;
   const existing = checkedEntry(dir, rootPath);
   const files = existing ? fs.readdirSync(dir) : [];
@@ -196,8 +209,8 @@ try {
 
   if (process.argv[4] === 'cleanup') {
     if (!existing) process.exit(0);
-    if (!ledgerMatches(dir, planPath, rootPath)) fail('missing or mismatched plan ledger');
-    const artifact = /^(progress\.md|task-[a-zA-Z0-9.]+-(brief|report)\.md|task-[a-zA-Z0-9.]+-[a-zA-Z0-9.-]+\.log|review-[a-f0-9]+\.\.(worktree-)?[a-f0-9]+\.diff)$/;
+    if (!ledgerMatches(dir, planPath, rootPath, planRoot)) fail('missing or mismatched plan ledger');
+    const artifact = /^(progress\.md|task-[a-zA-Z0-9.]+-(brief|report)\.md|task-[a-zA-Z0-9.]+-[a-zA-Z0-9._-]+\.log|review-[a-f0-9]+\.\.(worktree-)?[a-f0-9]+\.diff)$/;
     for (const name of files) {
       if (!artifact.test(name)) fail(`unknown workspace file: ${name}`);
     }

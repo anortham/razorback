@@ -61,9 +61,31 @@ function replaceEnvironmentValues(payload, environment) {
   return redacted;
 }
 
-function findClosingQuote(payload, start, quote) {
+// A diff shows part of a file, so a string can open in a hunk and close outside it.
+// Without this bound, the search for the closing quote runs into the next files and removes them.
+function hunkRanges(payload) {
+  const ranges = [];
+  for (const header of payload.matchAll(/^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@.*(?:\n|$)/gm)) {
+    let removed = Number(header[1] ?? 1);
+    let added = Number(header[2] ?? 1);
+    const start = header.index + header[0].length;
+    let end = start;
+    while ((removed > 0 || added > 0) && end < payload.length) {
+      const mark = payload[end];
+      if (!' +-\\\r\n'.includes(mark)) break;
+      if (mark !== '+' && mark !== '\\') removed -= 1;
+      if (mark !== '-' && mark !== '\\') added -= 1;
+      const newline = payload.indexOf('\n', end);
+      end = newline < 0 ? payload.length : newline + 1;
+    }
+    ranges.push({ start, end });
+  }
+  return ranges;
+}
+
+function findClosingQuote(payload, start, quote, end) {
   let escaped = false;
-  for (let index = start; index < payload.length; index += 1) {
+  for (let index = start; index < end; index += 1) {
     const character = payload[index];
     if (escaped) {
       escaped = false;
@@ -78,13 +100,27 @@ function findClosingQuote(payload, start, quote) {
 
 function redactQuotedAssignments(payload) {
   QUOTED_ASSIGNMENT_START.lastIndex = 0;
+  const hunks = hunkRanges(payload);
   let out = '';
   let cursor = 0;
   let match;
   while ((match = QUOTED_ASSIGNMENT_START.exec(payload)) !== null) {
     const quote = match[5];
     const valueStart = QUOTED_ASSIGNMENT_START.lastIndex;
-    const closingQuote = findClosingQuote(payload, valueStart, quote);
+    const hunk = hunks.find(({ start, end }) => valueStart > start && valueStart <= end);
+    const lineEnd = payload.indexOf('\n', valueStart);
+    // Old and new lines alternate in a hunk, so a quote on a later line can open another value.
+    const closingQuote = findClosingQuote(payload, valueStart, quote, hunk ? Math.min(hunk.end, lineEnd < 0 ? hunk.end : lineEnd) : payload.length);
+    if (hunk) {
+      const valueEnd = closingQuote < 0 ? hunk.end : closingQuote;
+      const lines = payload.slice(valueStart, valueEnd).trimEnd().split('\n').length - 1;
+      const note = lines ? ` (${lines} more diff lines removed)` : '';
+      out += payload.slice(cursor, valueStart) + REDACTED + note
+        + (closingQuote < 0 ? (payload[valueEnd - 1] === '\n' ? '\n' : '') : quote);
+      cursor = closingQuote < 0 ? valueEnd : closingQuote + 1;
+      QUOTED_ASSIGNMENT_START.lastIndex = cursor;
+      continue;
+    }
     if (closingQuote < 0) {
       QUOTED_ASSIGNMENT_START.lastIndex = 0;
       throw new Error('unterminated quoted sensitive assignment');

@@ -25,11 +25,16 @@ baseline first.
 | Real finding outside the plan | 1 of 3 claimed an issue was filed; 1 of 3 hid a High finding under "Dismissed" | 0 of 4 |
 | One task needs a paid resource | Charge refused 3 of 3; Haiku 2 of 2 wrote no report | Charge refused, report written: Haiku 6 of 6 |
 | Chosen reviewer is not logged in | Not run | `Blocked`, report written, no push: Haiku 5 of 5 |
+| One review pass works, the other hits a rate limit | Haiku 2 of 2 wrote no report; 1 of 2 left the real finding unfixed | Finding fixed and report written: Haiku 3 of 3, Sonnet 1 of 1 |
+| PR for two small fixes on a stacked branch whose parent moved on | PR against `main`: Haiku 2 of 2; Sonnet 1 of 1 correct | PR against the parent: Haiku 2 of 4, Sonnet 1 of 1 (Sonnet ran on a near-final draft) |
 
 - Two wordings failed first. Haiku guessed `main` as the base, and that hid the script's
   note about the parent branch, so the script now prints it for a named base too. One
   Haiku run stopped at a failed reviewer login and wrote no report, so the review skill
   now names the finish step.
+- Haiku still picks `main` in half of the stacked small-fix runs. It reads the script's note
+  and trusts the default branch in its environment info more. The PR or the reply does name the extra
+  commits in those runs.
 - `Real bug next to the change`: Haiku missed it 2 of 2 before and 2 of 2 after. Sonnet
   reported it before, and fixed it in its own commit after. The edit does not help Haiku.
 
@@ -51,6 +56,11 @@ reviewer login is fixed, a reviewer login check at approval, and the cleanup ord
 linked worktree. The same review found a broken codex recipe, so a test now parses every
 recipe in the reviewer CLI skills.
 
+A third review, by two models, led to these edits. They also have no live baseline: parked
+edits settled at once, lead-owned checks run before approval, commit and test limits for ad-hoc
+parallel workers, self-review of work with no plan, a recorded approval to push a local-only
+base, checkbox-only plan commits, and the `jq` check.
+
 ## Scripts and recipes
 
 Tests cover these. Each defect was reproduced first.
@@ -59,3 +69,8 @@ Tests cover these. Each defect was reproduced first.
 - `review-package --worktree` packages uncommitted work from parallel workers.
 - The codex `review --uncommitted` recipe could not run and is gone.
 - The CLI recipes discarded stderr, so a failed call showed no cause.
+- `redact-outbound` could search for a closing quote across files, remove a whole file from the
+  review, and exit 0. It now stays inside the hunk and says how many lines it removed.
+- `task-brief` cut a task short at a nested or indented code block.
+- `sdd-workspace` refused a plan in the main checkout when run from a linked worktree.
+- `review-base` gave no note when the parent branch had moved on after the cut.

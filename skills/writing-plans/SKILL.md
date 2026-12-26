@@ -55,7 +55,7 @@ Non-mechanical plans record the approved module/interface shape and main archite
 
 ## Base Branch
 
-Every plan header names its `**Base branch:**`: the branch the work was cut from and merges into. Stacked work names the unmerged branch below it. The review diff and the PR target come from this line. If that branch is not on the remote, say in the approval question that the PR needs it pushed too.
+Every plan header names its `**Base branch:**`: the branch the work was cut from and merges into. Stacked work names the unmerged branch below it. The review diff and the PR target come from this line. If that branch is not on the remote, say in the approval question that the PR needs it pushed too, and record a yes in the header: `push_authority: authorized, base branch included`.
 
 ## Spec Pointer
 
@@ -106,7 +106,7 @@ Check: (1) no placeholders (TODO/TBD), (2) spec alignment without creep, (3) cle
    - `pr_authority: authorized | missing | declined — <user/repo instruction>`
 
    Local commits are authorized unless prohibited. Step 2 (or spec approval) is the only ask for push/PR authority. Never ask a separate question for push or PR authority here: unanswered → `missing` (finish asks once at the end); declined → `declined — at approval` (declined at approval is final: finish never asks again; a declined push keeps the branch local, a declined PR alone still pushes). Never infer push or PR authority from "implement it", approval, or commit permission.
-4. **Capture reviewer choice without prompting:** default reviewer choice is `none`; set `codex` or `claude` only when named in the approval/spec. If project instructions declare `## External model policy`, verify it is in `Reviewer choices permitted:` (`razorback:security-review`), surfacing conflicts now. Check now that the reviewer can run (`codex login status` or `claude auth status`): the user is still here to log in.
+4. **Capture reviewer choice without prompting:** default reviewer choice is `none`; set `codex` or `claude` only when named in the approval/spec. If project instructions declare `## External model policy`, verify it is in `Reviewer choices permitted:` (`razorback:security-review`), surfacing conflicts now. Check now that the reviewer can run (`codex login status`, or `claude auth status` and `command -v jq`): the user is still here to fix it.
 5. **Invoke the execution skill immediately** with plan path, reviewer choice, authority ledger, and verification strategy:
    - Independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → `razorback:subagent-driven-development`.
    - Otherwise → `razorback:executing-plans`.

@@ -62,7 +62,7 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 6. Spending money the plan does not authorize
 7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
 
-A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. Before the finish step, settle the edits of a task that is not complete: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. The branch gate must run on a clean tree, or it tests code that is not on the branch.
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. When you park a task, settle its edits before the next task or check starts: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. Every later check must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. If a reasonable path exists, take it. Full definitions in the taxonomy.
 

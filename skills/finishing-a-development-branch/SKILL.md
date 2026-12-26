@@ -9,13 +9,13 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
-**Not here:** `razorback:pre-merge-review` already ran. Quick-fix work and Batch mode (`razorback:fixing-small-issues`) open their own PR with a plain body and never reach this skill.
+**Not here:** `razorback:pre-merge-review` already ran. One quick fix that ends at its commit (`razorback:fixing-small-issues`) never reaches this skill; a quick-fix or Batch mode PR uses Plain finish.
 
 ## Mode selection
 
 - Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
 - Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
-- No plan file, and not invoked directly by the user (Bounded or direct work) → **Plain finish**: Steps 1, 2, and 2a, with the project's full test command as the gate and any secrets scan the project declares, then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- No plan file, and not invoked directly by the user (Bounded, direct, quick-fix, or Batch mode work) → **Plain finish**: run the Step 2 script first and read its notes (the PR base is not always the default branch), then Step 2a, then Step 1 with the project's full test command as the gate and any security scan the project declares (secrets always, dependencies when the work changed them), then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. The recovery, existing-PR, and missing-base rules in Steps 5 and 6 apply. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
 - Ambiguous plan run → Autonomous.
 
 ## Autonomous Mode
@@ -40,7 +40,7 @@ Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfix
 
 ### Step 2: Determine base branch and merge-base commit
 
-Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. A `note:` about unpushed commits on the base goes in the report. HEAD is the base branch itself → move the run's commits to a new branch before any push; never push the default branch. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
+Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch or holds commits of one, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A default branch named in the environment info is not the user's choice of base. Newer commits on the parent branch are no reason against it: a PR does not revert them. A worker branch this run merged is not a base. A `note:` about unpushed commits on the base goes in the report. HEAD is the base branch itself → move the run's commits to a new branch before any push; never push the default branch. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
 BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
@@ -78,13 +78,13 @@ Fill `./morning-report-template.md` from run fields (plan, branch, tasks, durati
 | State | Status |
 |---|---|
 | The branch gate or one of its scopes (security, specialist) fails or cannot run, a chosen reviewer gave no usable review, or a blocker left nothing to ship | `Blocked` |
-| A task or acceptance criterion is not met, a real Critical or Important finding is open (external review: critical or high, in the plan's scope, flagged ones included), or a required check outside the gate did not run | `Partial` |
+| A task or acceptance criterion is not met, a real Critical or Important finding is open (external review: critical or high, in the plan's scope, flagged ones included; an open medium one goes in `Next steps`), or a required check outside the gate did not run | `Partial` |
 | Push authority is `missing`, or push is authorized and PR authority is `missing` | `Awaiting publication approval` |
 | Everything is met | `Complete` (add `- kept local` when push was declined) |
 
 Read the code behind a criterion before you count it as met. List every gap in the report's `Not done` section: the first thing the user reads after the status. A `Partial` run with authority still pushes, and opens the PR as a draft whose body starts with that list. A small gap you can still close is not `Partial` yet: close it, then rerun Step 1.
 
-Render `Status: Awaiting publication approval` before asking so Step 4a asks using the prepared report without dirtying committed metadata.
+Commit `Status: Awaiting publication approval` before Step 4a asks, so the request uses a finished report. A `Partial` run with missing authority stays `Partial`: Step 4a asks the same one question.
 
 - **Full report** — every section, for `.memories/`.
 - **PR summary** — status, Not done, What shipped, External review, Blockers, Next steps; link committed `.memories/` file instead of inlining judgment calls.
@@ -101,7 +101,7 @@ git add .memories/autonomous-run-YYYY-MM-DD-<slug>.md   # plus .html sibling if 
 git commit -m "docs: autonomous run report for <plan name>"
 ```
 
-Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. Any edit outside `.memories/` invalidates evidence and requires rerunning the branch gate before push. Later report mutations update any digest sibling in the same commit.
+Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. A commit that only ticks checkboxes in the plan file keeps it too: tick a criterion that only the gate can prove here, after the gate proved it, and check with `git diff` that no other text changed. Any other edit outside `.memories/` invalidates evidence and requires rerunning the branch gate before push. Later report mutations update any digest sibling in the same commit.
 
 ### Step 4a: Request missing publication authority once
 
@@ -124,7 +124,7 @@ Capture exact output and exit status. On failure, read `references/checkpoint-an
 
 ### Step 6: Create PR
 
-When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the forge's equivalent). The branch already has an open PR (`gh pr view <branch>`) → the push updated it: edit its body with the new summary, keep the Step 3 status, and skip the ladder. The base is missing from the remote (`git ls-remote --heads origin "$BASE_BRANCH"` is empty) → do not push that branch without authority and do not open a PR against another base; use rung 4 and name it. Otherwise walk the forge ladder, stopping at the first rung that succeeds:
+When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the forge's equivalent). The branch already has an open PR (`gh pr view <branch>`) → the push updated it: edit its body with the new summary, mark a draft ready when the status is now `Complete` (`gh pr ready`), keep the Step 3 status, and skip the ladder. The base is missing from the remote (`git ls-remote --heads origin "$BASE_BRANCH"` is empty) → push that branch first if the plan or the user authorized it, then go on; without authority do not push it, do not open a PR against another base, use rung 4, and name it. Otherwise walk the forge ladder, stopping at the first rung that succeeds:
 
 1. `gh pr create --base "$BASE_BRANCH" --title "<plan or feature name>" --body "$(rendered_pr_summary)"` — capture URL.
 2. Another forge CLI (`glab mr create`, `tea pr create`) with equivalent args — capture URL.

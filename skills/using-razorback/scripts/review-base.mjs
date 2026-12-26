@@ -39,13 +39,26 @@ export function reviewBase(dir, requested, head = 'HEAD') {
   };
 }
 
+function branchNames(refs, excluded) {
+  const names = refs.split('\n').filter(Boolean).map(ref => ref.replace(/^refs\/(?:heads|remotes\/origin)\//, ''));
+  return [...new Set(names)].filter(name => ![...excluded, 'HEAD'].includes(name));
+}
+
 // Finished worker branches also match, so this only informs the caller; it never picks the base.
 export function unmergedAncestors(dir, baseSha, baseBranch) {
   const git = (...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: repositoryEnv }).stdout?.trim() ?? '';
   const current = git('branch', '--show-current');
   const refs = git('for-each-ref', '--merged', 'HEAD', '--no-merged', baseSha, '--format=%(refname)', 'refs/heads', 'refs/remotes/origin');
-  const names = refs.split('\n').filter(Boolean).map(ref => ref.replace(/^refs\/(?:heads|remotes\/origin)\//, ''));
-  return [...new Set(names)].filter(name => ![current, baseBranch, 'HEAD'].includes(name));
+  return branchNames(refs, [current, baseBranch]);
+}
+
+// A parent branch that got a commit after the cut is no longer an ancestor, but it still holds this branch's first commit.
+export function movedParents(dir, baseSha, baseBranch) {
+  const git = (...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: repositoryEnv }).stdout?.trim() ?? '';
+  const first = git('rev-list', '--first-parent', '--reverse', `${baseSha}..HEAD`).split('\n')[0];
+  if (!first) return [];
+  return branchNames(git('for-each-ref', '--contains', first, '--no-merged', 'HEAD', '--no-contains', 'HEAD', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin'),
+    [git('branch', '--show-current'), baseBranch]);
 }
 
 // The PR shows what the remote base lacks, so commits that exist only on the local base are part of it.
@@ -66,6 +79,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     const stacked = unmergedAncestors(process.argv[2] || '.', sha, branch);
     if (stacked.length) {
       console.error(`note: the base is ${branch}. HEAD also contains these branches that ${branch} does not: ${stacked.join(', ')}. If this work was cut from one of them, pass it as the base.`);
+    }
+    const moved = movedParents(process.argv[2] || '.', sha, branch).filter(name => !stacked.includes(name));
+    if (moved.length) {
+      console.error(`note: the base is ${branch}. HEAD holds commits that also belong to ${moved.join(', ')} and are not on ${branch}; that branch has moved on since. A PR to ${branch} would carry them too. Pass that branch as the base, unless the user named ${branch}.`);
     }
   } catch (error) {
     console.error(error.message);

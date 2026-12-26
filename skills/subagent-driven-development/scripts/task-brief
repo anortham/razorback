@@ -63,7 +63,13 @@ fi
 rc=0
 lines=$(TASK_BRIEF_PLAN="$plan" TASK_BRIEF_OUT="$out" awk -v n="$n" '
   BEGIN { out = ENVIRON["TASK_BRIEF_OUT"] }
-  /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
+  /^ ? ? ?```/ {
+    fence = $0
+    sub(/^ */, "", fence)
+    match(fence, /^`+/)
+    if (!infence) { infence = 1; fence_length = RLENGTH; fence_line = NR; hidden = 0 }
+    else if (RLENGTH >= fence_length && substr(fence, RLENGTH + 1) ~ /^[ \t\r]*$/) infence = 0
+  }
   infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
   !infence && /^#+[ \t]+Task[ \t]/ {
     id = $0

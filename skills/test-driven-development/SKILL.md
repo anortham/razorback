@@ -18,6 +18,8 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **No-test-surface exception:** TDD remains the default for features, bug fixes, refactoring, and behavior changes. A missing existing test is not an exception. Create a suitable automated test surface when one can cover the behavior. Only when automation is unsuitable for the observable behavior, not merely absent from the current test suite, may you check it manually; record why automation is unsuitable and a concrete observable before-and-after result. Stricter project instructions can prohibit this exception. It does not waive tests for other behavior in the same change.
 
+**Refactoring with no behavior change:** the tests that already cover the behavior are the proof. Run them green before and after. If none cover it, first write a test that passes on the current code. Do not invent a failing test.
+
 ## The Iron Law
 
 ```

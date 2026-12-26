@@ -51,7 +51,7 @@ CLAUDE_MODEL="${RAZORBACK_CLAUDE_REVIEW_MODEL:-}"
 
 [ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$REVIEW_REF" ] || exit 1
 node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || exit 1
-cd "$REVIEW_ROOT" && claude -p \
+(cd "$REVIEW_ROOT" && claude -p \
   --no-session-persistence \
   --dangerously-skip-permissions \
   --safe-mode \
@@ -61,7 +61,7 @@ cd "$REVIEW_ROOT" && claude -p \
   --strict-mcp-config \
   ${CLAUDE_MODEL:+--model "$CLAUDE_MODEL"} \
   --system-prompt-file "$SYSTEM_PROMPT_FILE" \
-  < "$REVIEW_PROMPT_FILE" > "$OUT_DIR/reviewer-output-$PASS.json" 2> "$OUT_DIR/reviewer-stderr-$PASS.log"
+  < "$REVIEW_PROMPT_FILE" > "$OUT_DIR/reviewer-output-$PASS.json" 2> "$OUT_DIR/reviewer-stderr-$PASS.log")
 "$SKILL_DIR/../codex-cli/scripts/validate-review-output" "$OUT_DIR/reviewer-output-$PASS.json" > "$OUT_DIR/reviewer-normalized-$PASS.json"
 ```
 
