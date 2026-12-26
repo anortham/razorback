@@ -168,3 +168,4 @@ rejects the arguments before any model turn.
 - **`unexpected argument '-a'`**: drop `-a never`; `exec` never prompts.
 - **Rate limit** (5-hour rolling window), **timeout tripped**, **empty output**:
   see `references/shared-cli-review.md`. Do not re-run a burned attempt.
+  One exception: `razorback:pre-merge-review` Step 3 allows one retry per campaign.

@@ -191,3 +191,14 @@ test('an approved push of a local-only base branch is recorded and used', () => 
 test('a Partial run that waits for publication approval stays Partial', () => {
   assert.match(read(FINISH), /A `Partial` run with missing authority stays `Partial`/);
 });
+
+test('a failure the base already has allows a draft PR only, and never for a security finding', () => {
+  const finish = read(FINISH);
+  assert.match(finish, /The same test ids fail with the same error on the base/);
+  assert.match(finish, /A security scope that fails its own policy [^\n]*always blocks/);
+  assert.match(finish, /run the failed scope once in full on the final HEAD/);
+  assert.match(finish, /turn it back into a draft before the push/);
+  assert.match(read('skills/finishing-a-development-branch/references/interactive-mode.md'), /a draft PR, or keep the branch\. Do not offer a merge/);
+  assert.match(finish, /\| The branch gate fails only on a failure the base already has [^|]*\| `Partial` \|/);
+  assert.match(read('skills/using-razorback/references/blocker-taxonomy.md'), /allowed only as a draft PR, for a failure proven on the base commit too/);
+});

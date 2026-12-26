@@ -27,3 +27,4 @@
   the same campaign.
 - **Rate limit**, **timeout tripped**, **empty output**: see
   [`shared-cli-review.md`](../../codex-cli/references/shared-cli-review.md). Do not re-run a burned attempt.
+  One exception: `razorback:pre-merge-review` Step 3 allows one retry per campaign.

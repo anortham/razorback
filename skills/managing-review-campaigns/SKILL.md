@@ -43,7 +43,7 @@ The lead always participates. Select others only when available, policy-allowed,
 | Lead plus external reviewer | `external-reviewed` | Adds independent evidence within the fixed campaign. |
 | Lead plus a real different-model reviewer | `cross-model-reviewed` | Satisfies an explicit cross-model requirement. |
 
-A reviewer is explicit when named by the user, required by repo instructions, or recorded in the approved plan. An explicit reviewer that is unavailable before completing its required discovery scope blocks. A required reviewer obligation is satisfied once usable evidence covers every declared required discovery scope; failure of an optional confirmation after that point does not retroactively block. Count the call when dispatched, do not retry or replace it, and let the lead confirm. An unavailable optional participant is omitted and recorded before setup. An optional participant lost mid-campaign is not retried or replaced; use the strongest evidence label already earned and continue within the original budget.
+A reviewer is explicit when named by the user, required by repo instructions, or recorded in the approved plan. An explicit reviewer that is unavailable before completing its required discovery scope blocks. A required reviewer obligation is satisfied once usable evidence covers every declared required discovery scope; failure of an optional confirmation after that point does not retroactively block. Count the call when dispatched, do not retry or replace it, and let the lead confirm. One exception: the pre-merge profile predeclares one retry of a failed call (`razorback:pre-merge-review` Step 3); it counts against the budget. An unavailable optional participant is omitted and recorded before setup. An optional participant lost mid-campaign is not retried or replaced; use the strongest evidence label already earned and continue within the original budget.
 
 ## Bounded Rounds
 
@@ -62,7 +62,7 @@ Extra reviewers never add rounds. They add Round 1 evidence and consume the pred
 | Ordinary lead-only | Lead sweep | Lead | 0 | 2 |
 | Standalone external | One selected reviewer | Lead | 1 | 2 |
 | Standalone Grok completion | One selected reviewer | Lead | 2 | 2 |
-| Pre-merge | General plus security once | Lead | 2 | 2 |
+| Pre-merge | General plus security once | Lead | 3 (one is only for the retry of a failed call) | 2 |
 | Cross-model convergence | Selected reviewers once | At most one targeted external confirmer | selected reviewers + 1 | 3 |
 | Exceptional regression | None | One targeted confirmer | +1 only when predeclared | 1 |
 

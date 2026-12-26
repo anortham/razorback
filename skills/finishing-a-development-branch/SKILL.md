@@ -5,7 +5,7 @@ description: Integrates a verified branch via push/PR with a morning report, or 
 
 # Finishing a Development Branch
 
-Two flows behind one gate: the branch gate must pass before any push, merge, or menu. Autonomous Mode ends at PR creation; merge is never automatic.
+Two flows behind one gate: the branch gate must pass before any push, merge, or menu (one exception: a draft PR for a failure the base already has, Step 1). Autonomous Mode ends at PR creation; merge is never automatic.
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
@@ -15,7 +15,7 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 - Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
 - Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
-- No plan file, and not invoked directly by the user (Bounded, direct, quick-fix, or Batch mode work) → **Plain finish**: run the Step 2 script first and read its notes (the PR base is not always the default branch), then Step 2a, then Step 1 with the project's full test command as the gate and any security scan the project declares (secrets always, dependencies when the work changed them), then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. The recovery, existing-PR, and missing-base rules in Steps 5 and 6 apply. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- No plan file, and not invoked directly by the user (Bounded, direct, quick-fix, or Batch mode work) → **Plain finish**: run the Step 2 script first and read its notes (the PR base is not always the default branch), then Step 2a, then Step 1 with the project's full test command as the gate and any security scan the project declares (secrets always, dependencies when the work changed them), then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. The recovery, existing-PR, and missing-base rules in Steps 5 and 6 apply. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that fails only on a failure the base already has (all four rules in Step 1) also makes it a draft PR. Any other gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
 - Ambiguous plan run → Autonomous.
 
 ## Autonomous Mode
@@ -36,7 +36,16 @@ Run the plan's `branch-gate` scope (or reuse a passing ledger entry for current 
 
 On failure: keep branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against failing test ids via the runner's filter (`razorback:systematic-debugging` Phase 4); rerun the failed scope once when every id passes, not after each repair. Follow `razorback:security-review` for security failures. Record attempts and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
 
-Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfixable tests, #1 environment). No PR. Write partial report (`Status: Blocked`) to `.memories/autonomous-run-YYYY-MM-DD-<slug>.md`. When Goldfish is available, save a checkpoint before committing using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`), including the blocker and `next` recovery action, and stage it with the report. Emit `Blocked. Report: <path>`, exit.
+**A failure the base already has.** The run may still publish, as a draft PR only, when all of these hold:
+
+1. No repair fits the scope: the failure is unrelated to this work, or its files are not yours to change.
+2. The same test ids fail with the same error on the base. Run those ids in a temporary worktree at `$BASE_SHA`, then remove that worktree. A missing dependency there is not the same failure. A note from the start of the run is a lead, not proof.
+3. Set those ids aside, repair the others, then run the failed scope once in full on the final HEAD. In that run every other test ran and passed. A failure that stops the suite early fails this rule.
+4. It is a test, build, or lint failure. A security scope that fails its own policy (`razorback:security-review`) always blocks, even when the base has the finding.
+
+The status is then `Partial`. `Not done` starts with the failing ids, the error, and the base commit that shows it. The PR stays a draft until the gate is green. PR declined → keep the branch local too, because no draft can carry the warning. An open PR that is ready for review → turn it back into a draft before the push (`gh pr ready --undo`); if that fails, do not push, and report `Blocked`.
+
+Otherwise, only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfixable tests, #1 environment). No PR. Write partial report (`Status: Blocked`) to `.memories/autonomous-run-YYYY-MM-DD-<slug>.md`. When Goldfish is available, save a checkpoint before committing using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`), including the blocker and `next` recovery action, and stage it with the report. Emit `Blocked. Report: <path>`, exit.
 
 ### Step 2: Determine base branch and merge-base commit
 
@@ -77,7 +86,8 @@ Fill `./morning-report-template.md` from run fields (plan, branch, tasks, durati
 
 | State | Status |
 |---|---|
-| The branch gate or one of its scopes (security, specialist) fails or cannot run, a chosen reviewer gave no usable review, or a blocker left nothing to ship | `Blocked` |
+| The branch gate or one of its scopes (security, specialist) fails or cannot run (except a failure the base already has, Step 1), a chosen reviewer gave no usable review, or a blocker left nothing to ship | `Blocked` |
+| The branch gate fails only on a failure the base already has (all four rules in Step 1) | `Partial` |
 | A task or acceptance criterion is not met, a real Critical or Important finding is open (external review: critical or high, in the plan's scope, flagged ones included; an open medium one goes in `Next steps`), or a required check outside the gate did not run | `Partial` |
 | Push authority is `missing`, or push is authorized and PR authority is `missing` | `Awaiting publication approval` |
 | Everything is met | `Complete` (add `- kept local` when push was declined) |
@@ -147,11 +157,11 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 
 - **Never merge the PR or target branch** (integrating remote changes into the feature branch under Step 5 is not merging the PR).
 - **Never show an options menu or fall back to Interactive Mode mid-run.** Step 4a is the only routine prompt after local work and review materials are ready; on failure, emit `Status: Blocked` or `Status: Partial` and exit.
-- **Never merge, push, or offer options with a failing/unverified branch gate; never force-push without explicit request.**
+- **Never merge, push, or offer options with a failing/unverified branch gate; the one exception is the draft PR for a failure the base already has (Step 1). Never force-push without explicit request.**
 - **Always write the report to `.memories/`** on every outcome.
 - **Never report `Complete` with an unmet criterion, an open Critical or Important finding, or a required check that did not run.**
 - **Never report `Complete` with unaccounted source-control state.** Run Check B (`source-control-hygiene.md`); Step 2a lands or names stranded work.
-- **Never remove a worktree in Autonomous Mode.** Disposition behind an open PR is the user's call.
+- **Never remove a worktree in Autonomous Mode**, except the temporary one this skill made for a check. Disposition behind an open PR is the user's call.
 
 ## Rationalizations
 

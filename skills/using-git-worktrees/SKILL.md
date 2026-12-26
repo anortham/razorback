@@ -89,7 +89,7 @@ Run the project-documented setup command (repo docs, scripts, CI metadata, manif
 Run the project-defined baseline or smoke scope. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is not a baseline: it runs once, at the branch gate.
 
 - A failed baseline is evidence to investigate, not an automatic blocker. Diagnose it first. Repair a relevant, recoverable failure when the approved task safely covers it, then rerun the baseline.
-- If the failure is unrelated and cannot be repaired within scope, record its command and evidence. Continue only when an isolated affected-change check proves the task; otherwise stop under the blocker taxonomy. An isolated check does not waive a required branch gate. Do not proceed to publication with a failing required gate.
+- If the failure is unrelated and cannot be repaired within scope, record its command and evidence. Continue only when an isolated affected-change check proves the task; otherwise stop under the blocker taxonomy. An isolated check does not waive a required branch gate. Do not proceed to a normal publication with a failing required gate: `razorback:finishing-a-development-branch` Step 1 decides: at most a draft PR, and only for a failure the base already has.
 - Treat the failure as unresolvable only after reasonable recovery paths are exhausted. Do not call the first failure unrecoverable.
 - No automated suite (docs, skills, config-only repos) → skip; report "manual-verify-only" and list the checks a reviewer would run instead.
 - Passes → report:
@@ -124,7 +124,7 @@ Ready to implement <feature-name>
 - Create worktree without verifying it's ignored (project-local)
 - Skip baseline verification
 - Skip diagnosis or recovery of a failed baseline
-- Treat an isolated affected-change check as permission to publish with a failing required branch gate
+- Treat an isolated affected-change check as permission to publish with a failing required branch gate (the finish skill decides that, from its own check on the base)
 - Stop to ask for a worktree directory preference (default to `.worktrees/`)
 
 ## It's working if

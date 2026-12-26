@@ -50,7 +50,7 @@ SYSTEM_PROMPT_FILE="$OUT_DIR/system-prompt-$PASS.txt"
 CLAUDE_MODEL="${RAZORBACK_CLAUDE_REVIEW_MODEL:-}"
 
 [ "$(git -C "$PROJECT_DIR" rev-parse HEAD)" = "$REVIEW_REF" ] || exit 1
-node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || exit 1
+node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" ${RETRY:-} || exit 1
 (cd "$REVIEW_ROOT" && claude -p \
   --no-session-persistence \
   --dangerously-skip-permissions \
@@ -75,12 +75,12 @@ node "$SKILL_DIR/scripts/reserve-pass.mjs" "$OUT_DIR" "$PASS" "$REVIEW_REF" || e
 
 ## Error handling
 
-Generic unavailability, timeout, and schema/completion failures follow `SKILL.md` Step 3 (all blocker #1, never #5; consumed, no retry). Claude-specific cases:
+Generic unavailability, timeout, and schema/completion failures follow `SKILL.md` Step 3 (consumed; one retry per campaign with `RETRY=--retry`, then blocker #1, never #5). Claude-specific cases:
 
 | Trigger | Blocker | Note |
 |---|---|---|
 | `claude auth status` exits 1 | #1 | Tell the user to run `claude auth login`. |
-| Old `--bare` snippet in the command | — | Do not dispatch. If dispatched and failed, the invocation is consumed and the campaign blocks. |
+| Old `--bare` snippet in the command | — | Do not dispatch. If dispatched and failed, the invocation is consumed: fix the command and use the one retry. |
 
 ## Security pass
 

@@ -121,7 +121,8 @@ evidence-free output, and any review whose files and evidence cite only
 file/line/observation `evidence`; `needs-attention` needs at least one
 finding. A successful exit, tool use, or a future-tense plan is not completion
 evidence. A rejected result consumes the invocation; do not narrow the diff or
-retry inside the same campaign.
+retry inside the same campaign. One exception: `razorback:pre-merge-review`
+Step 3 allows one retry of a failed call per campaign.
 
 Schema: `$SKILL_DIR/../codex-cli/schemas/review-output.schema.json`, shared by
 all reviewers. Each skill sanitizes it as its provider requires.
@@ -152,6 +153,8 @@ renders the shared template into a system prompt file with its
 `scripts/render-system-prompt`, which points each placeholder at the user message.
 
 ## Shared failure handling
+
+The pre-merge retry (above) also covers a rate limit, a timeout, and empty output.
 
 - Rate limit: the service is unavailable, not the review too big. Tell the
   user; wait or swap reviewer. Do not shrink the prompt or downgrade the model.
