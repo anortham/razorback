@@ -64,7 +64,7 @@ Read the buggy function and search for every call site that can trigger it.
 ### Phase 4: Implementation
 
 1. **Failing test first** — simplest reproduction, automated when possible. **REQUIRED SUB-SKILL:** razorback:test-driven-development.
-2. **Single fix** — find the callers and the tests of the symbol you change first. ONE change; no "while I'm here" improvements, no bundled refactoring.
+2. **Single fix** — find the callers and the tests of the symbol you change first. ONE change; no "while I'm here" improvements, no bundled refactoring. A second real bug gets its own test and commit after this one, or a line in the report.
 3. **Verify** — rerun only the failing test ids until they pass, then the affected scope once; issue actually resolved. If a wider command failed, rerun that command once after every listed id passes on the changed tree or repaired environment; new failures → step 1 with the new ids. Only that final run is completion evidence.
 4. **Fix failed?** STOP. Count attempts. Under 3 → Phase 1 with the new information. **3 or more → question the architecture. Do not attempt fix #4.**
 5. **3+ failures = architectural problem**, not a failed hypothesis. Signs: each fix reveals new shared state or coupling elsewhere, fixes need "massive refactoring", each fix creates new symptoms. In an approved autonomous run, route through the blocker taxonomy: take a plan-consistent architecture fix and log the decision, or stop as a real blocker when the plan is contradicted or tests are unresolvable. Outside a run, discuss the architecture before more fixes. Use razorback:architecture-quality.

@@ -48,14 +48,14 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 
 - Edit on current checkout (protected branch → plain feature branch, never a worktree).
 - TDD applies when suitable automation can test the behavior: write a failing regression test first, watch it fail for the expected reason, then make the minimal fix (`razorback:test-driven-development` only if test shape is unclear). A missing test is not an exception. Only when there is no suitable automated test surface (unsuitable, not merely absent from the current test suite) may you use a manual check — record why automation is unsuitable and an observable before-and-after result. Stricter project instructions can prohibit this exception, and it does not waive tests for other behavior in the change.
-- One fix at a time; no drive-by edits.
+- One fix at a time; no unrequested refactors or improvements. A real bug you see in the code you read for this fix is different: fix it in its own commit when it passes Step 2, otherwise name it in the summary with `file:line`.
 - If the fix cuts a real corner with a known ceiling, mark it `# razorback: <ceiling>, <upgrade trigger>` (`//` in C-family). `razorback:harvesting-debt` collects markers later.
 
 ## Step 4: Verify the affected scope only
 
 - Find affected callers/tests natively; confirm symptom is gone. A failing test iterates on its own id until it passes; the impacted set runs once after. Claim fixed only with fresh output (`razorback:verification-before-completion`).
 - The full suite never runs per fix. It runs once, at the branch gate.
-- Commit clearly. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized, otherwise ask once, after the gate.
+- Commit clearly. The PR belongs to the branch, not to the item: continue queued items (Batch mode), then run the branch gate once; push and open one plain-body PR (done, left out + why, gate result) if authorized; if declined, keep the branch local and do not ask; otherwise ask once, after the gate.
 - List any `# razorback:` markers left (`<file>:<line>` + ceiling) or say "no markers left."
 
 ## Batch mode: a list of small items

@@ -12,6 +12,7 @@ Dispatch one implementer subagent:
     verbatim: [brief path printed by task-brief, .razorback/sdd/<plan-key>/task-N-brief.md]
 
     The brief is the single source of task requirements; exact values live there, not here.
+    It ends with the plan's Global Constraints when the plan has any: they bind this task too.
 
     ## Context
 
@@ -34,7 +35,8 @@ Dispatch one implementer subagent:
     Stop and report BLOCKED only for the blocker taxonomy: broken credentials/env with no
     plan recovery; a destructive action the plan does not authorize; code state contradicting
     a load-bearing plan assumption; safety-critical ambiguity (security, data integrity,
-    billing, auth) with no plan answer; test failures that do not converge.
+    billing, auth) with no plan answer; test failures that do not converge; spending money the
+    plan does not authorize; a product decision the brief and the code do not settle.
 
     ## Approach
 
@@ -77,8 +79,13 @@ Dispatch one implementer subagent:
 
     ## Your Job
 
-    Implement the task to its acceptance criteria (TDD when the task says so), verify with the assigned worker
-    scope, apply the commit mode, self-review, report.
+    Implement the task to its acceptance criteria, test-first: write the failing test, see it fail
+    for the expected reason, then write the code (razorback:test-driven-development; skip only for
+    an exception the brief states). Then verify with the assigned worker scope, apply the commit mode, self-review, report.
+
+    No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior.
+    Do not weaken a test, threshold, or acceptance criterion to make the task look complete. If
+    you cannot meet one, report it as not met.
 
     Work from: [directory]
     Report file: [path under the plan's workspace, .razorback/sdd/<plan-key>/]
@@ -95,8 +102,9 @@ Dispatch one implementer subagent:
       assigned scope once; capture wide output to a file instead of rerunning to read it.
     - State the invariant each assigned test, replay, metric, or acceptance gate proves; for
       replay/metric evidence, separate hard gates from report-only metrics.
-    - If assigned verification fails, stop and report BLOCKED unless the plan says to update
-      that gate. Never commit failing verification.
+    - If assigned verification fails, find the cause, repair it, and rerun. Report BLOCKED only
+      when repeated attempts do not converge or the fix needs a file you do not own. Change the
+      gate itself only when the plan says so. Never commit failing verification.
     - Do not own affected-change, branch-gate, or expensive-specialist scopes; a broad command
       run for diagnostics is diagnostic output, not acceptance evidence.
     - Report invariant, scope label, command, commit SHA, result, and timestamp.
@@ -132,11 +140,13 @@ Dispatch one implementer subagent:
     ## Report Format
 
     - What you implemented; files changed
+    - The new test's failing run before the code: command and failure message
     - Verification invariant, scope label, command, commit SHA if any, result, timestamp;
       hard-gate vs report-only metrics when relevant
     - **API-shape evidence** — the search or file read that confirmed each
       symbol name, signature, config shape, route, CLI flag, or public contract relied on
     - **Judgment calls made** — `file:line - chose X over Y because [reason]`, one per
       ambiguity resolved without asking (feeds the morning report)
+    - Not done: each acceptance criterion not met and each check not run, with the reason, or `None`
     - Self-review findings, issues, concerns
 ```

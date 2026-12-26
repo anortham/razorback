@@ -176,7 +176,7 @@ git -C ~/razorback pull --ff-only && agy plugin import ~/razorback --force
 The core process scales with the task. Clear, ordinary work goes straight to TDD, review, and finish. Unclear or consequential work adds brainstorming, and work that needs a handoff or parallel workers adds a written plan.
 
 **Execution model (primary path depends on harness):**
-- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the push and PR question; a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. An optional pre-merge external review (codex / claude) runs before branch finish. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
+- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the push and PR question; a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
 - **One coherent task:** the current agent does it directly. No plan file, worker, or task report.
 - **Independent tasks, or tasks that benefit from a separate context (any plugin-tier harness):** `subagent-driven-development` dispatches fresh implementer subagents (in parallel when tasks are independent), and the lead does inline review (spec compliance + code quality) per task.
 - **A written plan with dependent tasks, or no delegation available:** `executing-plans` runs it in the current agent.
@@ -245,7 +245,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | subagent-driven-development/code-quality-reviewer-prompt.md | Review guide: code quality criteria |
 | subagent-driven-development/scripts/sdd-workspace | Creates a separate directory for each plan. Use `--cleanup PLAN_FILE` after completion. The helper checks the ledger and refuses links or unknown files. |
 | subagent-driven-development/scripts/task-brief | Extracts one task's full text from the plan into a brief file, so task text never passes through the lead's context |
-| subagent-driven-development/scripts/review-package | Writes the commit list, stat summary, and `BASE..HEAD` diff to one file the reviewer reads in a single call |
+| subagent-driven-development/scripts/review-package | Writes the commit list, stat summary, and `BASE..HEAD` diff to one file the reviewer reads in a single call; `--worktree PATH...` packages uncommitted worker changes |
 
 ## Test razorback
 

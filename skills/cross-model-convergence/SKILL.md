@@ -1,6 +1,6 @@
 ---
 name: cross-model-convergence
-description: Runs a bounded (max 3 rounds) two-model verification or design-challenge loop until both agree. Use when asked to "go back and forth until clean", verify findings with a second model, converge an audit under /loop, or challenge a decision ("doubt this", medium/high architecture risk).
+description: Runs a bounded (max 3 rounds) two-model verification or design-challenge loop until both agree. Use when asked to "go back and forth until clean", verify findings with a second model, converge an audit under /loop, or challenge a decision with a second model ("doubt this"). Only on such a request or a project instruction.
 ---
 
 # Cross-Model Convergence
@@ -70,7 +70,7 @@ The goal predicate for `/loop`, Codex goals, or any until-condition runner is `c
 
 ## Doubt Pass (pre-implementation)
 
-A design doubt pass is a stricter one-round campaign: setup with the decision as scope, one different-model reviewer, `external_invocation_budget: 1`, `max_rounds: 1`, `round: 0/1`, `external_invocations: 0/1`. Send one read-only refutation prompt, reconcile against repo evidence, revise the decision when a refutation survives, close. Never implements code, never repeats discovery.
+Only when the user or the project instructions asked for a second model on this design; `razorback:brainstorming` otherwise refutes the design itself. A design doubt pass is a stricter one-round campaign: setup with the decision as scope, one different-model reviewer, `external_invocation_budget: 1`, `max_rounds: 1`, `round: 0/1`, `external_invocations: 0/1`. Send one read-only refutation prompt, reconcile against repo evidence, revise the decision when a refutation survives, close. Never implements code, never repeats discovery.
 
 ## Red Flags — STOP
 

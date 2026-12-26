@@ -50,7 +50,7 @@ Approved scope authorizes local commits. If user/host rules forbid commits, pres
 
 ## File Handoffs
 
-Helpers live in `"$SKILL_DIR/scripts/"` (`sdd-workspace`, `task-brief`, `review-package`). Run by absolute path from the working tree (`-C DIR` for another checkout). `"$SKILL_DIR/scripts/task-brief" PLAN_FILE N` writes `task-N-brief.md` (worker writes `task-N-report.md` beside it); `"$SKILL_DIR/scripts/review-package" PLAN_FILE BASE HEAD` builds the lead's focused diff (no reviewer subagents). Details and exit codes: `references/ledger.md`.
+Helpers live in `"$SKILL_DIR/scripts/"` (`sdd-workspace`, `task-brief`, `review-package`). Run by absolute path from the working tree (`-C DIR` for another checkout). `"$SKILL_DIR/scripts/task-brief" PLAN_FILE N` writes `task-N-brief.md` (worker writes `task-N-report.md` beside it); `"$SKILL_DIR/scripts/review-package" PLAN_FILE BASE HEAD` builds the lead's focused diff (no reviewer subagents); in `parallel-lead-commit` nothing is committed yet, so use `PLAN_FILE BASE --worktree <owned paths>`. Details and exit codes: `references/ledger.md`.
 
 ## Durable Progress
 
@@ -82,9 +82,13 @@ One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt
 
 **Severity:** Critical/Important enter Step 4; Minor → `minor (deferred)` ledger line for Step 4a.
 
-**Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). Procedure: `references/fix-loop.md`.
+**Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). A real Critical or Important finding left open makes the run `Partial`. Procedure: `references/fix-loop.md`.
 
 **Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → mark the task complete and continue.
+
+**Worker reports BLOCKED:** check the claim in source first. Missing context or a wrong brief → answer it and resume the worker. A repairable failure → Step 4. A real blocker → park that task and its dependents, record it in the ledger, and run the remaining tasks.
+
+**Not complete** (parked, or a real finding left open): settle its uncommitted edits before the finish step (see Blockers).
 
 ## Step 4: Fixes
 
@@ -92,13 +96,15 @@ Read `references/fix-loop.md` before every fix round (even if read earlier): it 
 
 ## Step 4a: Pre-merge external review (if chosen)
 
-Reviewer `codex` or `claude`: ensure a passing `branch-gate` ledger entry for current HEAD (run now if missing, including the plan's declared Security scope `security-secrets`/`security-deps` — `razorback:security-review`; `none declared` skips them). Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, verification ledger, and deferred ledger lines (`none` skips Step 4a). It owns the bounded campaign: one general pass plus one security pass, fixes, local verification (no post-fix external re-review), and terminal `REVIEW CAMPAIGN STATUS`. Then Step 5.
+Reviewer `codex` or `claude`: ensure passing ledger entries for current HEAD for the `affected-change` scope over the whole branch diff and the plan's declared `security-secrets` command (`razorback:security-review`; `none declared` skips it). Do not run the branch gate here: it runs once, in Step 5, after any review fixes, with the rest of the plan's declared Security scope. Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, verification ledger, and deferred ledger lines (`none` skips Step 4a). It owns the bounded campaign: one general pass plus one security pass, fixes, local verification (no post-fix external re-review), and terminal `REVIEW CAMPAIGN STATUS`. Then Step 5.
 
 ## Step 5: Complete
 
+Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned.
+
 1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong.
 2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once.
-3. **Clean up only after the finish skill reports `Complete`:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
+3. **Clean up only after the finish skill reports `Complete`** (kept local counts)**:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
 
 ## Blockers
 
@@ -114,6 +120,10 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 3. Plan-contradicting data (codebase reality invalidates a load-bearing assumption)
 4. Safety-critical ambiguity (security, data integrity, billing, auth) with no plan answer
 5. Unresolvable test failures (repeated fix attempts do not converge)
+6. Spending money the plan does not authorize
+7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
+
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. Before the finish step, settle the edits of a task that is not complete: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree and restore only its files. The branch gate must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. Full definitions in the taxonomy.
 

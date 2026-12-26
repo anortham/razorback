@@ -43,7 +43,7 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 3. Present a short design in chat (approach, files touched, testing).
 4. Wait for the user's answer on each consequential choice their request did not settle.
 5. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`).
-6. Verify, commit, report; use `razorback:finishing-a-development-branch` when ready to integrate.
+6. Verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 
 ### **Architectural**
 New projects, subsystems, or changes restructuring components/shared interfaces.
@@ -74,7 +74,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
 1. **Write design** to `docs/plans/YYYY-MM-DD-<topic>-design.md` (do not commit yet).
 2. **Spec self-review:** fix placeholders (TBD/TODO), inconsistency, scope creep, and ambiguity inline (or dispatch `spec-document-reviewer-prompt.md` if subagents exist).
-3. **Doubt pass (conditional):** if `razorback:architecture-quality` rated risk medium/high, run `razorback:cross-model-convergence` Doubt Pass and fold surviving objections into the spec (lead work, not a user gate).
+3. **Doubt pass (conditional):** if `razorback:architecture-quality` rated risk medium/high, try to refute the design here: for each key decision, name the strongest way it fails, check that against current source, and fold surviving objections into the spec (lead work, not a user gate). Do not send the design to another provider on your own. Run `razorback:cross-model-convergence` Doubt Pass only when the user or the project instructions asked for a second model; an allowed-provider list permits a call, it does not ask for one.
 4. **User Review Gate:** User reviews written spec — the one approval for design and run. Summarize briefly, then ask:
    > "Spec written to `<path>`. Please review it and reply **approved** or tell me what to change. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? Name a pre-merge reviewer if you want one (codex or claude; none is the default)."
 

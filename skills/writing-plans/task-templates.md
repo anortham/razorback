@@ -18,6 +18,8 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **Goal:** [One sentence]
 
+**Base branch:** [branch this work is cut from and merges into; for work stacked on an unmerged branch, that branch]
+
 **Architecture:** [2-3 sentences]
 
 **Tech Stack:** [Key technologies/libraries]
@@ -46,9 +48,9 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **Worker gate invariant:** [Per assigned worker gate, the behavior or evidence it proves]
 
-**Lead affected-change scope:** [Changed-files or affected-area gate, run after a coherent batch]
+**Lead affected-change scope:** [Changed-files or affected-area gate, run after a coherent batch and before an external review]
 
-**Branch gate:** [Broad confidence gate before handoff, push, or PR]
+**Branch gate:** [Broad confidence gate before handoff, push, or PR; runs once, at the finish]
 
 **Expensive tier:** [Every slow suite (browser, end-to-end, real database, or anything longer than a few minutes) with its command. Each runs once at the branch gate against the whole batch, or when an escalation trigger fires; never after each task. Write `none` when the repo has no such suite.]
 
@@ -58,7 +60,7 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **Escalation triggers:** [Changed areas or failure modes that require broader tiers]
 
-**Assigned verification failure:** Workers stop and report when assigned verification fails, unless this plan explicitly says to update that gate.
+**Assigned verification failure:** Workers repair and rerun, and report BLOCKED when attempts do not converge. They never change the gate unless this plan explicitly says to.
 
 **Verification ledger:** Record invariant, command, scope label, commit SHA, result, and timestamp (plus hard-gate and report-only metrics). Reuse a passing entry for the same HEAD and scope instead of rerunning.
 ```

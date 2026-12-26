@@ -247,7 +247,8 @@ test('pre-merge payload construction includes the complete diff, stat, and commi
   const prompt = read('skills/pre-merge-review/reviewer-prompts/claude.md');
   const codex = read('skills/pre-merge-review/reviewer-prompts/codex.md');
 
-  assert.match(skill, /DIFF=\$\(git diff[\s\S]*?HEAD/);
+  assert.match(skill, /REVIEW_REF=\$\(git rev-parse HEAD\)/);
+  assert.match(skill, /DIFF=\$\(git diff "\$BASE_SHA"\.\."\$REVIEW_REF"/);
   assert.match(skill, /FILE_STAT=\$\(git diff --stat/);
   assert.match(skill, /COMMIT_LOG=\$\(git log --oneline/);
   assert.match(prompt, /Diff:\n\$DIFF/);

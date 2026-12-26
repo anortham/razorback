@@ -25,9 +25,11 @@ For `Awaiting publication approval`, call `goldfish:checkpoint` once after rende
 
 ## Resuming after publication approval wait (Step 4a)
 
+This applies only to `missing` authority. A declined push is a finished run, not a wait.
+
 1. Recall the checkpoint with the absolute project/worktree root as `workspace`, read its workspace-relative report path, then verify live branch, worktree, HEAD, tested source commit, verification evidence, and authority source before continuing. If Goldfish is unavailable, read the committed report and git state.
-2. Preserve every previously authorized entry and its source; update only what the answer grants; never repeat granted questions. A checkpoint records prior user-granted authority; it does not grant authority or make implementation approval imply push or PR permission.
-3. Persist report status and authority metadata updates. When the authority state changes, save a new checkpoint using the Step 4 checkpoint contents above, with `next` set to the push and the PR, before committing the updated report (and digest).
+2. Preserve every previously authorized entry and its source; update only what the answer grants; record a refusal as `declined`; never repeat granted questions. A checkpoint records prior user-granted authority; it does not grant authority or make implementation approval imply push or PR permission.
+3. Choose the status again from the table in Step 3 of the skill, and persist it with the authority metadata updates. Push refused → commit the report, save no checkpoint, and go to Step 7: the run is finished. When the authority state changes to a granted push, save a new checkpoint using the Step 4 checkpoint contents above, with `next` set to the push and the PR (the push only when the PR was refused), before committing the updated report (and digest).
 4. Stage the report, checkpoint, and digest together, commit, then run the source-control state check before push. If anything outside `.memories/` changed, rerun the affected branch gate.
 5. If authority remains missing, keep `Status: Awaiting publication approval`; do not call the work blocked or failed. An unchanged resume does not create a duplicate checkpoint.
 

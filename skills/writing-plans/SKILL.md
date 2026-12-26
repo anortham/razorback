@@ -47,11 +47,15 @@ Put every invariant in a binding field, not only Approach. Do not prewrite the i
 
 ## Global Constraints
 
-Required before the task list: requirements binding every task (version floors, dependency limits, naming/copy rules, platform support, exact strings/formats). Copy verbatim from spec; tasks do not repeat them.
+Required before the task list: requirements binding every task (version floors, dependency limits, naming/copy rules, platform support, exact strings/formats). Copy verbatim from spec; tasks do not repeat them, because each worker brief ends with this section.
 
 ## Architecture Quality
 
 Non-mechanical plans record the approved module/interface shape and main architecture risk in the header's `Architecture Quality` field; mechanical plans write `No Architecture Impact`. If code reality contradicts the approved shape, workers report a plan mismatch instead of redesigning locally.
+
+## Base Branch
+
+Every plan header names its `**Base branch:**`: the branch the work was cut from and merges into. Stacked work names the unmerged branch below it. The review diff and the PR target come from this line.
 
 ## Spec Pointer
 
@@ -98,10 +102,10 @@ Check: (1) no placeholders (TODO/TBD), (2) spec alignment without creep, (3) cle
    Add "with a visual digest at `<plan>.html`" if requested. Hedges/questions/silence do not unblock. On change requests: revise, re-check, re-ask. This is the last human stop before autonomous local execution.
 3. **Record authority.** Implementation approval does not imply publication authority. Record sources from approval reply, spec approval, request, or project instructions:
    - `local_commit_authority: authorized — <implementation request/repo instruction>`
-   - `push_authority: authorized | missing — <user/repo instruction>`
-   - `pr_authority: authorized | missing — <user/repo instruction>`
+   - `push_authority: authorized | missing | declined — <user/repo instruction>`
+   - `pr_authority: authorized | missing | declined — <user/repo instruction>`
 
-   Local commits are authorized unless prohibited. Step 2 (or spec approval) is the only ask for push/PR authority. Never ask a separate question for push or PR authority here: unanswered → `missing` (finish asks once at the end); declined → `missing — declined at approval` (finish stops local without re-asking). Never infer push or PR authority from "implement it", approval, or commit permission.
+   Local commits are authorized unless prohibited. Step 2 (or spec approval) is the only ask for push/PR authority. Never ask a separate question for push or PR authority here: unanswered → `missing` (finish asks once at the end); declined → `declined — at approval` (declined at approval is final: finish never asks again; a declined push keeps the branch local, a declined PR alone still pushes). Never infer push or PR authority from "implement it", approval, or commit permission.
 4. **Capture reviewer choice without prompting:** default reviewer choice is `none`; set `codex` or `claude` only when named in the approval/spec. If project instructions declare `## External model policy`, verify it is in `Reviewer choices permitted:` (`razorback:security-review`), surfacing conflicts now.
 5. **Invoke the execution skill immediately** with plan path, reviewer choice, authority ledger, and verification strategy:
    - Independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → `razorback:subagent-driven-development`.

@@ -9,13 +9,14 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
-**Not here:** `razorback:pre-merge-review` already ran. Quick-fix work and Batch mode (`razorback:fixing-small-issues`) open their own PR with a plain body and never reach this skill; the morning report and its metadata commits belong to plan runs.
+**Not here:** `razorback:pre-merge-review` already ran. Quick-fix work and Batch mode (`razorback:fixing-small-issues`) open their own PR with a plain body and never reach this skill.
 
 ## Mode selection
 
 - Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
 - Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
-- Ambiguous → Autonomous.
+- No plan file, and not invoked directly by the user (Bounded or direct work) → **Plain finish**: Steps 1, 2, and 2a, then push and open one plain-body PR (what changed, gate result, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. A gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- Ambiguous plan run → Autonomous.
 
 ## Autonomous Mode
 
@@ -23,7 +24,7 @@ No options menu. With recorded authority: commit report, push, open PR with morn
 
 ### Step 0: Resolve publication authority
 
-Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
+Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. `declined` is the user's answer, not a gap (an older plan writes it as `missing — declined at approval`): never ask again. Push declined → the branch stays local, whatever the PR entry says. Only the PR declined → push, no PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
 
 An approval pause is unfinished work. Prepare the report and save a checkpoint pointer when Goldfish is available. Stage only those files. Commit them together before asking for publication authority.
 
@@ -37,7 +38,7 @@ Only after recovery paths are exhausted: classify per blocker taxonomy (#5 unfix
 
 ### Step 2: Determine base branch and merge-base commit
 
-Set SKILL_DIR to this skill directory and PLAN_BASE to the planned target. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
+Set SKILL_DIR to this skill directory and PLAN_BASE to the plan's `**Base branch:**`. When the plan names none, leave PLAN_BASE empty; do not guess `main`. When the script then prints a `note:` that HEAD contains an unmerged branch, check `git log`: if this work was cut from that branch, set PLAN_BASE to it, rerun, and log the choice. A worker branch this run merged is not a base. Resolve `$BASE_BRANCH` (`gh pr create --base`) and `$BASE_SHA`:
 
 ```bash
 BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
@@ -70,15 +71,26 @@ Deliberately left stranded work goes in `Next steps` (`Status: Complete`). Unexp
 
 Fill `./morning-report-template.md` from run fields (plan, branch, tasks, duration, publication authority + sources, judgment calls, external review, tests, blockers, `git diff --stat $BASE_SHA..HEAD`, Step 2a state, next steps).
 
-Render `Status: Awaiting publication approval` when `push_authority` or `pr_authority` is missing so Step 4a asks using the prepared report without dirtying committed metadata.
+**Status comes from evidence, not from PR creation.** Read the plan's checkboxes, the ledger's `not complete`, `deferred`, and `cap ruling` lines, the campaign status, and the scopes that ran. Take the first row that matches:
+
+| State | Status |
+|---|---|
+| The branch gate or one of its scopes (security, specialist) fails or cannot run, a chosen reviewer gave no usable review, or a blocker left nothing to ship | `Blocked` |
+| A task or acceptance criterion is not met, a real Critical or Important finding is open (external review: critical or high, in the plan's scope, flagged ones included), or a required check outside the gate did not run | `Partial` |
+| Push authority is `missing`, or push is authorized and PR authority is `missing` | `Awaiting publication approval` |
+| Everything is met | `Complete` (add `- kept local` when push was declined) |
+
+Read the code behind a criterion before you count it as met. List every gap in the report's `Not done` section: the first thing the user reads after the status. A `Partial` run with authority still pushes, and opens the PR as a draft whose body starts with that list. A small gap you can still close is not `Partial` yet: close it, then rerun Step 1.
+
+Render `Status: Awaiting publication approval` before asking so Step 4a asks using the prepared report without dirtying committed metadata.
 
 - **Full report** — every section, for `.memories/`.
-- **PR summary** — status, What shipped, External review, Blockers, Next steps; link committed `.memories/` file instead of inlining judgment calls.
+- **PR summary** — status, Not done, What shipped, External review, Blockers, Next steps; link committed `.memories/` file instead of inlining judgment calls.
 - **Report digest (opt-in)** — `.html` sibling per `razorback:using-razorback` `references/digest-kit.md`, written only when requested in this session or project instructions.
 
 ### Step 4: Write full report + commit
 
-Write `.memories/autonomous-run-YYYY-MM-DD-<slug>.md` (plus `.html` sibling if requested). Render `{{pr_url}}` as `opened after this report: gh pr view <branch>`. The report is committed before PR creation, and no later commit writes the URL back.
+Write `.memories/autonomous-run-YYYY-MM-DD-<slug>.md` (plus `.html` sibling if requested). Render `{{pr_url}}` as `opened after this report: gh pr view <branch>`, as `declined` when push or PR was declined, or as `not created (blocked)`; with no PR, drop the `Review PR` line. The report is committed before PR creation, and no later commit writes the URL back.
 
 The report is the run's handoff record. If stopping with unfinished work (`Blocked`, `Partial`, or `Awaiting publication approval`), read `references/checkpoint-and-recovery.md` for exact Step 4 checkpoint contents and save one `goldfish:checkpoint` before this commit when Goldfish is available (stage its `Saved:` artifact in the same commit; never a checkpoint-only follow-up commit). A run that ends `Complete` saves no checkpoint here. If Goldfish is unavailable, the report and git state remain sufficient for recovery.
 
@@ -91,7 +103,10 @@ Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. Any e
 
 ### Step 4a: Request missing publication authority once
 
-Skip if Step 0 found push/PR authority recorded, or if `declined at approval` (keep branch local, report `Status: Awaiting publication approval`, exit). `razorback:writing-plans` and `razorback:brainstorming` ask at approval, so this stop is the fallback.
+- **Status `Blocked`** → skip Steps 5 and 6, whatever the authority. Do not ask. Go to Step 7 with the blocker.
+- **Authority recorded** → skip this step; go to Step 5.
+- **Push declined at approval** → skip Steps 5 and 6. Keep the branch local with the status from Step 3, and go to Step 7. Do not ask, and do not offer to push.
+- **Missing** → ask once, as below. `razorback:writing-plans` and `razorback:brainstorming` ask at approval, so this stop is the fallback.
 
 On resume, verify live authority and name the next action first. Check that the report and any checkpoint are committed. Ask using the prepared report once for all missing push/PR authority. Emit local terminal pointer and stop.
 
@@ -107,20 +122,22 @@ Capture exact output and exit status. On failure, read `references/checkpoint-an
 
 ### Step 6: Create PR
 
-Walk the forge ladder, stopping at the first rung that succeeds:
+When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the forge's equivalent). Walk the forge ladder, stopping at the first rung that succeeds:
 
 1. `gh pr create --base "$BASE_BRANCH" --title "<plan or feature name>" --body "$(rendered_pr_summary)"` — capture URL.
 2. Another forge CLI (`glab mr create`, `tea pr create`) with equivalent args — capture URL.
 3. Creation URL printed on push — record `PR: not created — open <creation-url>`; `next` = open URL.
 4. No rung worked — record in `Blockers hit`; `next` = retry PR creation after resolving failure.
 
-Rungs 1–2 end `Complete` with no further commit. Rungs 3–4 end `Status: Partial`: when Goldfish is available, save a checkpoint using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`) with that `next` unless already captured. Stage the report, checkpoint, and digest when present together, commit, push, emit pointer (with creation URL on rung 3), exit.
+Rungs 1–2 keep the status from Step 3 with no further commit. Rungs 3–4 end `Status: Partial`: when Goldfish is available, save a checkpoint using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`) with that `next` unless already captured. Stage the report, checkpoint, and digest when present together, commit, push, emit pointer (with creation URL on rung 3), exit.
 
 ### Step 7: Emit terminal pointer
 
 ```
 Done. PR: <url>. Report: .memories/autonomous-run-YYYY-MM-DD-<slug>.md.
 ```
+
+For another status, put it in place of `Done` and name what is not done: `Partial. Draft PR: <url>. Not done: <items>. Report: <path>`. Kept local: `Done. Branch <name> kept local, as you chose. Report: <path>`.
 
 Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested.
 
@@ -130,6 +147,7 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 - **Never show an options menu or fall back to Interactive Mode mid-run.** Step 4a is the only routine prompt after local work and review materials are ready; on failure, emit `Status: Blocked` or `Status: Partial` and exit.
 - **Never merge, push, or offer options with a failing/unverified branch gate; never force-push without explicit request.**
 - **Always write the report to `.memories/`** on every outcome.
+- **Never report `Complete` with an unmet criterion, an open Critical or Important finding, or a required check that did not run.**
 - **Never report `Complete` with unaccounted source-control state.** Run Check B (`source-control-hygiene.md`); Step 2a lands or names stranded work.
 - **Never remove a worktree in Autonomous Mode.** Disposition behind an open PR is the user's call.
 
@@ -139,6 +157,7 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 |--------|---------|
 | "Tests passed earlier, the gate is a formality" | The gate needs evidence for the current HEAD. Stale evidence is no evidence. |
 | "Fixed one failure, rerun the whole gate to see the rest" | The captured first run lists every failure. Fix them against their ids; rerun the gate once. |
+| "The gate is green and the finding was deferred, so the run is complete" | Deferred is not fixed. The gate did not test it. `Partial`, listed first. |
 | "The PR is open, the run may as well merge it" | Stopping at PR creation is the design. Merge is a separate human (or agent) action after review. |
 | "The push failed — I'll just show the menu" | Mid-run fallback breaks the autonomous contract. Report `Blocked` and exit. |
 | "The other worktree isn't this run's problem" | Unaccounted state makes the report a lie. Land it or name it. |

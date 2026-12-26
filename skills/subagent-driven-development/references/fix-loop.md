@@ -9,10 +9,10 @@ Send `fix-prompt.md` (this skill directory) with the findings to the saved imple
 ## Scoped re-review
 
 1. Gate the fix report: covering tests, exact command, output. Missing evidence bounces the report; that is not a fix iteration.
-2. Build the fix diff: `"$SKILL_DIR/scripts/review-package" PLAN_FILE FIX_BASE HEAD` by its absolute path (`FIX_BASE` = the head the previous review saw).
+2. Build the fix diff: `"$SKILL_DIR/scripts/review-package" PLAN_FILE FIX_BASE HEAD` by its absolute path (`FIX_BASE` = the head the previous review saw). In `parallel-lead-commit`, use `PLAN_FILE <snapshot> --worktree <owned paths>` with the `snapshot` ID the previous package printed.
 3. Verdict every prior finding ADDRESSED or NOT ADDRESSED with file:line. "Attempted" is not ADDRESSED.
 4. Inspect only the fix diff for new breakage.
-5. Observations outside the fix diff never extend the loop: ledger them at observed severity; Critical/Important go to cap adjudication; a blocker-taxonomy match stops the run.
+5. Observations outside the fix diff never extend the loop: ledger them at observed severity; Critical/Important go to cap adjudication; a blocker-taxonomy match parks that task and its dependents.
 6. Write the fix-round ledger line (`references/ledger.md`).
 
 ## Review cap and cap adjudication
@@ -22,8 +22,8 @@ Send `fix-prompt.md` (this skill directory) with the findings to the saved imple
 1. **Reframed 4th attempt:** dispatch a fresh implementer with reframed context (`./fix-prompt.md`, "Reframed-Context Attempt") and a prior-commit pointer. The 4th attempt's value is the reframing — skip it if no honest reframe exists.
 2. **Cap adjudication** (only at the cap, if the 4th attempt fails or is skipped): rule each open finding explicitly:
    - **Contested** (wrong or not required by the plan) → record, continue.
-   - **Real but deferred** (no later task builds on it) → record, continue.
-   - **Real and load-bearing** (later tasks depend on it) → stop per blocker taxonomy #5.
+   - **Real but deferred** (no later task builds on it) → record, continue. Critical or Important severity, or an acceptance criterion it breaks: the task is not complete, leave that checkbox unticked, and the run ends `Partial`.
+   - **Real and load-bearing** (later tasks depend on it) → blocker taxonomy #5 for this task and its dependents.
 
 Every ruling is a `cap ruling` ledger line (`references/ledger.md`) and appears in the morning report's "Blockers hit"; an unruled open finding is a broken run.
 

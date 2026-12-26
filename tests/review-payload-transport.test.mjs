@@ -408,6 +408,36 @@ test('review and publication resolve the same branch even without a local tracki
   }
 });
 
+test('the base resolver names an unmerged branch the work is stacked on when no base was given', () => {
+  const repo = createSampleRepo();
+  const resolver = join(repositoryRoot, 'skills/using-razorback/scripts/review-base.mjs');
+  const resolve = (...args) => spawnSync(process.execPath, [resolver, repo, ...args], { encoding: 'utf8' });
+  const commit = message => git(repo, ...identityFlags('t', 't@example.com'), 'commit', '-q', '--allow-empty', '-m', message);
+  git(repo, 'branch', '-M', 'main');
+  assert.equal(resolve().stderr, '');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+  git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  git(repo, 'switch', '-qc', 'ahead-of-origin');
+  assert.equal(resolve().stderr, '');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'main');
+  git(repo, 'switch', '-qc', 'billing-core');
+  commit('billing');
+  git(repo, 'switch', '-qc', 'export');
+  commit('export');
+
+  const guessed = resolve();
+  assert.equal(guessed.status, 0, guessed.stderr);
+  assert.equal(parseShellAssignments(guessed.stdout).BASE_BRANCH, 'main');
+  assert.match(guessed.stderr, /billing-core/);
+  assert.doesNotMatch(guessed.stderr, /export/);
+
+  assert.match(resolve('main').stderr, /billing-core/);
+
+  const named = resolve('billing-core');
+  assert.equal(parseShellAssignments(named.stdout).BASE_BRANCH, 'billing-core');
+  assert.equal(named.stderr, '');
+});
+
 test('inherited Git paths cannot redirect a scoped review to another checkout', () => {
   const repo = createSampleRepo();
   const other = createSampleRepo();

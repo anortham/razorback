@@ -1,6 +1,6 @@
 ---
 name: pre-merge-review
-description: Runs the chosen external reviewer (codex or claude) on a verified branch, confirms findings against source, and fixes them before integration. Use after branch verification passes and before razorback:finishing-a-development-branch when an external pre-merge reviewer was selected.
+description: Runs the chosen external reviewer (codex or claude) on a finished branch, confirms findings against source, and fixes them before integration. Use after all plan tasks pass their checks and before razorback:finishing-a-development-branch when an external pre-merge reviewer was selected.
 ---
 
 # Pre-Merge External Review
@@ -14,8 +14,7 @@ The chosen reviewer (codex / claude) gets one general adversarial pass and one s
 Called by `razorback:executing-plans` Step 3 and `razorback:subagent-driven-development` Step 4a. Skip entirely when the reviewer choice is `none`. Abort and surface the gap when any of these fails:
 
 - `git`, `tar`, `jq`, and Node.js are on `PATH` (the bundled helpers run on Node.js).
-- All plan tasks complete; the verification ledger has a passing `branch-gate` entry for HEAD (or the caller runs it now).
-- Branch not pushed, no PR.
+- All plan tasks are complete or recorded as `not complete`; the verification ledger has passing `affected-change` (whole branch diff) and `security-secrets` entries for HEAD, or the caller runs them now (`none declared` skips the scan). The branch gate is not a pre-condition: it runs once, in `razorback:finishing-a-development-branch`, after the fixes from this review.
 - Reviewer is `codex` or `claude`.
 - External-model policy check in razorback:security-review passes: provider (`codex` → `openai`, `claude` → `anthropic`) allowed and reviewer listed in `Reviewer choices permitted:`. When no external-model policy block exists, proceed and add the loud morning-report note.
 
@@ -29,7 +28,7 @@ A dispatch consumes its invocation even when output is unusable. A required revi
 
 `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill. Shell variables do not survive between tool calls, so set `SKILL_DIR=<that absolute path>` at the start of each shell command that runs a script. Run Steps 1-3 in one shell command, or carry each variable into the next.
 
-Set PLAN_BASE from the plan. Carry BASE_BRANCH and BASE_SHA into the finish handoff. Inspect changed symbols, trace callers of changed public APIs, and identify relevant tests with native search and file reads; summarize that as `$SOURCE_EVIDENCE`. The external reviewer reads the bundle and the exported tree and reports missing evidence when they cannot support a conclusion.
+Set PLAN_BASE from the plan's `**Base branch:**` line. When the plan has none and the script prints a `note:`, follow Step 2 of `razorback:finishing-a-development-branch`. A branch that already has a remote copy or a PR gets the same full-diff review; note it in the report. Carry BASE_BRANCH and BASE_SHA into the finish handoff. Inspect changed symbols, trace callers of changed public APIs, and identify relevant tests with native search and file reads; summarize that as `$SOURCE_EVIDENCE`. The external reviewer reads the bundle and the exported tree and reports missing evidence when they cannot support a conclusion.
 
 ```bash
 BASE_RESULT=$(node "$SKILL_DIR/../using-razorback/scripts/review-base.mjs" . "${PLAN_BASE:-}") || exit 1
@@ -91,7 +90,7 @@ Use `$REVIEW_PROMPT_FILE` for one pass, then clean up the prompt file and any la
 
 The reviewer-prompts file captures each pass directly to `$OUT_DIR/reviewer-output-$PASS.json` (`reviewer-output-general.json`, then `reviewer-output-security.json`) and validates it once with `validate-review-output` against `schemas/review-output.schema.json`, writing `$OUT_DIR/reviewer-normalized-$PASS.json`. Read the normalized files; do not validate a pass a second time.
 
-Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, stop without pushing or creating a PR, and emit a partial morning report with `Status: Blocked`. A run of 10-20+ minutes is working, not stuck.
+Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, close the campaign `blocked`, and return to the caller's finish step, which runs the gate, commits the report with `Status: Blocked`, and does not push. Do not end the run here. A run of 10-20+ minutes is working, not stuck.
 
 Merge both outputs into one list, tagging each finding `general` / `security`. Cost: claude sums `.total_cost_usd` and `.usage` across both passes; codex reports no per-request counts, so note the absence.
 
@@ -106,7 +105,8 @@ Full protocol with examples: [`verification-protocol.md`](verification-protocol.
 | real-bug | Fix, mandatory |
 | real-improvement | Fix unless it expands scope beyond the plan |
 | false-positive | Dismiss with a written, evidence-citing reason |
-| out-of-scope | Dismiss: "out of scope, filed as follow-up" |
+| out-of-scope, high or critical | Flag for the user: real, not fixed, outside the plan |
+| out-of-scope, other | Dismiss as "out of scope, listed in Next steps", and list it there |
 
 Dedupe: both passes flagging the same file, lines, and root issue collapse into one `dual-flagged` finding; classify, fix, and count it once. No silent dismissals. A real finding whose fix needs human input (architecture, priority trade-off, security boundary) is flagged with a "why uncertain" note, not fixed.
 
@@ -116,7 +116,7 @@ Evidence first either way. With delegation: one fresh implementer per finding, o
 
 ## Step 6: Local confirmation
 
-After fixes are committed, run the smallest project-defined scope that covers them and inspect only the fix diff. Re-run the branch-gate scope if the fixes invalidate the prior ledger entry; reuse a passing entry for the same HEAD. No external reviewer is dispatched. On failure: one focused fix round, then blocker taxonomy #5 (`razorback:using-razorback` `references/blocker-taxonomy.md`). Do not push a red branch.
+After fixes are committed, run the smallest project-defined scope that covers them and inspect only the fix diff. Do not run the branch gate here: the finish skill runs it once, on the final tree. No external reviewer is dispatched. On failure: diagnose, repair, and rerun the failing ids; attempts that do not converge are blocker taxonomy #5 (`razorback:using-razorback` `references/blocker-taxonomy.md`). Do not push a red branch.
 
 ## Step 7: Emit the summary
 
@@ -136,7 +136,7 @@ Fill every External review placeholder in `../finishing-a-development-branch/mor
 
 ## Red flags
 
-- **Never ship a PR without the chosen reviewer.** Unavailability in either pass (auth, rate limit, timeout, empty stdout, schema violation) is blocker #1: no push, no PR, partial morning report with `Status: Blocked` and the failure in `Blockers hit`.
+- **Never ship a PR without the chosen reviewer.** Unavailability in either pass (auth, rate limit, timeout, empty stdout, schema violation) is blocker #1: no push and no PR. Still run the finish step: it commits the report with `Status: Blocked` and the failure in `Blockers hit`.
 
 ## It's working if
 

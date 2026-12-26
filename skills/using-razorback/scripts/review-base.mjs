@@ -39,11 +39,24 @@ export function reviewBase(dir, requested, head = 'HEAD') {
   };
 }
 
+// Finished worker branches also match, so this only informs the caller; it never picks the base.
+export function unmergedAncestors(dir, baseSha, baseBranch) {
+  const git = (...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: repositoryEnv }).stdout?.trim() ?? '';
+  const current = git('branch', '--show-current');
+  const refs = git('for-each-ref', '--merged', 'HEAD', '--no-merged', baseSha, '--format=%(refname)', 'refs/heads', 'refs/remotes/origin');
+  const names = refs.split('\n').filter(Boolean).map(ref => ref.replace(/^refs\/(?:heads|remotes\/origin)\//, ''));
+  return [...new Set(names)].filter(name => ![current, baseBranch, 'HEAD'].includes(name));
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { branch, sha } = reviewBase(process.argv[2] || '.', process.argv[3]);
     console.log('BASE_BRANCH=' + shellQuote(branch));
     console.log('BASE_SHA=' + shellQuote(sha));
+    const stacked = unmergedAncestors(process.argv[2] || '.', sha, branch);
+    if (stacked.length) {
+      console.error(`note: the base is ${branch}. HEAD also contains these branches that ${branch} does not: ${stacked.join(', ')}. If this work was cut from one of them, pass it as the base.`);
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
