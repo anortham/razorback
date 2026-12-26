@@ -19,11 +19,11 @@ Read `references/harness-dispatch.md` before first dispatch for harness dispatch
 
 Set `SKILL_DIR=<this skill's absolute directory>` at the start of every shell command that invokes a helper script (shell vars do not persist across calls).
 
-1. Read the plan once and `TaskCreate` per task. If the plan names a Spec, read that too — conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
+1. Read the plan once and add each task to the host's task list, if it has one; the ledger is the record. If the plan names a Spec, read that too — conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
 2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE) && cat "$ws/progress.md"`. Trust it only if line 1 names this plan file; ignore other ledgers or a stray `.razorback/sdd/progress.md`.
 3. Tasks complete **with a named commit** in `git log` are DONE. Missing, `pending`, or unverifiable SHAs are **INCOMPLETE** (`parallel-lead-commit` crash window): check `git status`, inspect owned files, then re-review and commit per Commit Mode Contract or re-dispatch.
 4. Read the plan's code areas so review catches drift.
-5. Validate `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together (disjoint file ownership, no ordering dependency, `Serialization required: No`). Serialized lanes require `Serialization required: Yes` + `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
+5. Validate `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together (disjoint file ownership, no shared resource that both tasks write, no ordering dependency, `Serialization required: No`). Before you call a batch safe, open the script behind each task's assigned command (`package.json`, Makefile, and the files they call) and write in the ledger which database, port, or output it resets, binds, or writes. When two tasks share one, the workers still go out together, but each gets its own instance, or the lead runs those commands one at a time and both briefs say so. Serialized lanes require `Serialization required: Yes` + `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
 6. **Pre-dispatch conflict scan:** before Task 1, read `references/preflight.md`, write its conflict table to the ledger, and rule on every conflict.
 
 ## Step 2: Dispatch Implementer Subagent
@@ -84,7 +84,7 @@ One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt
 
 **Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). Procedure: `references/fix-loop.md`.
 
-**Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → `TaskUpdate` complete and continue.
+**Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → mark the task complete and continue.
 
 ## Step 4: Fixes
 

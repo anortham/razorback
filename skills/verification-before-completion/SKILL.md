@@ -37,7 +37,7 @@ Run the required scope once after recovery. Cite the repair with the result.
 
 | Claim | Requires | Not Sufficient | How to verify |
 |-------|----------|----------------|---------------|
-| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures | Stale run, wrong scope, "should pass", an unexplained retry | Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
+| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures. After a filtered run, each intended test is named in the output | Stale run, wrong scope, "should pass", an unexplained retry, a filter that matched no test | Filtered run: find the test's own name, not only its file or a pass count (`node --test` reports 1 pass when no name matches). Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
 | Linter clean | Linter output: 0 errors | Partial check | Read the output |
 | Build succeeds | Build exit 0 | Linter passing, logs look good | Long logs: capture to file, then search or read a bounded slice |
 | Bug fixed | Original symptom passes at worker scope | Code changed, assumed fixed | Run the original repro once after the fix; a regression test that reproduces the symptom is that repro |

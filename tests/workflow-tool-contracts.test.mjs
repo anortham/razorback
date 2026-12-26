@@ -39,6 +39,16 @@ test('bootstrap chooses process from risk instead of forcing skill loads', () =>
   assert.match(skill, /A bug fix still finds the root cause/);
 });
 
+test('plan execution and recovery do not require a host task-list tool', () => {
+  for (const path of [
+    'skills/executing-plans/SKILL.md',
+    'skills/subagent-driven-development/SKILL.md',
+    'skills/using-razorback/references/run-recovery.md',
+  ]) {
+    assert.doesNotMatch(read(path), /TaskCreate|TaskUpdate|TaskList|TodoWrite/, path);
+  }
+});
+
 test('Codex mapping follows live schemas and treats wait wakeups as notifications', () => {
   const mapping = read('skills/using-razorback/references/codex-tools.md');
 

@@ -81,6 +81,14 @@ test('codex tools require parallel safe batches to use multiple spawn_agent call
   assert.match(codexTools, /serializing requires a recorded dependency or tool limitation/i);
 });
 
+test('standalone Codex reviewer dispatch excludes the parent conversation', () => {
+  const skill = read('skills/requesting-code-review/SKILL.md');
+  const dispatches = skill.match(/spawn_agent\([^`]*\)/g) ?? [];
+
+  assert.ok(dispatches.length > 0);
+  for (const dispatch of dispatches) assert.match(dispatch, /fork_turns="none"/);
+});
+
 test('codex tools reference documents V2 context isolation, event-driven waiting, and spawn routing', () => {
   const codexTools = read('skills/using-razorback/references/codex-tools.md');
 

@@ -89,8 +89,10 @@ fi
 | Harness | How to invoke |
 |---------|---------------|
 | Claude Code / Cursor | Dispatch the `razorback:code-reviewer` plugin agent with the redacted payload as its prompt |
-| Codex | `spawn_agent(task_name="code-review", message=<two-file message>)` |
+| Codex | `spawn_agent(task_name="code-review", message=<two-file message>, fork_turns="none")` |
 | OpenCode | `Task` tool with `general` subagent (two-file message) |
+
+**Isolated context:** the reviewer sees the redacted payload and the repository, never this conversation. If the host cannot exclude the conversation, review inline.
 
 **Two-file message (Codex / OpenCode):** concatenate the body of the plugin's `agents/code-reviewer.md` (at `$SKILL_DIR/../../agents/code-reviewer.md`, frontmatter stripped) and the filled template, redact the result as in step 2, and send that as the subagent's task message.
 

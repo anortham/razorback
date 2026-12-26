@@ -19,15 +19,15 @@ Announce: "I'm using the executing-plans skill to implement this plan."
 
 1. Read the plan; confirm file paths and symbols still match current code.
 2. Real blocker per `razorback:using-razorback` `references/blocker-taxonomy.md` (#3 or #4) → stop and report. Other questions → decide plan-consistently and log (`file:line` + reason).
-3. `TaskCreate` per task.
+3. Add each task to the host's task list, if it has one. The plan checkboxes and commits are the record.
 
 ## Step 2: Execute Tasks
 
 Per task:
-1. Mark `in_progress`.
+1. Mark it in progress in the task list, if there is one.
 2. Read touched code, find callers before changing a symbol, and prove API shapes from current source.
 3. Meet acceptance criteria and run the assigned verification scope. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. The Approach is a starting point: if code shows a better way keeping all binding parts (acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, approved architecture) and external behavior, take it and log (`file:line - chose X over Y because Z`); if it alters a binding part, follow the plan and propose the alternative in the report. Fix failing checks and rerun until green; non-converging failures are blocker #5.
-4. Tick acceptance-criteria checkboxes (`[ ]` → `[x]`), stage the plan file in the task's commit, and `TaskUpdate` completed. Do not pause; continue.
+4. Tick acceptance-criteria checkboxes (`[ ]` → `[x]`), stage the plan file in the task's commit, and update the task list, if there is one. Do not pause; continue.
 5. Candidate Mode: log non-required refactor candidates in the report or ADR offer, not the diff; fold in only refactors needed for correctness, testability, or avoiding a brittle patch.
 
 Return to Step 1 only if new code evidence contradicts the plan (blocker #3 if it fails).
