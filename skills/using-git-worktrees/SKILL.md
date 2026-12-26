@@ -53,7 +53,7 @@ Finding stranded work does **not** block worktree creation, and it is not a bloc
 
 ### 1a. Native worktree tools (preferred)
 
-If the harness offers a worktree tool (`EnterWorktree`, `WorktreeCreate`, a `/worktree` command, a `--worktree` flag), use it and skip to Step 2. `git worktree add` beside a native tool creates state the harness cannot see.
+If the harness offers a worktree tool (`EnterWorktree`, `WorktreeCreate`, a `/worktree` command, a `--worktree` flag), use it and skip to Step 2. `git worktree add` beside a native tool creates state the harness cannot see. These tools often cut from the default branch. For a Continuation, run `git merge --ff-only <chosen branch>` in the new worktree before any edit; if that fails, remove the new, still empty worktree with the same tool and use 1b. For a Sibling whose base is not the default branch, check that HEAD is the base (`git merge-base --is-ancestor <base> HEAD`); if not, use 1b.
 
 ### 1b. Git worktree fallback
 
@@ -70,10 +70,11 @@ Project-local directories MUST be ignored before creation; global directories ne
 git check-ignore -q "$WORKTREE_DIR"    # $WORKTREE_DIR = .worktrees or worktrees, the one chosen above
 ```
 
-If not ignored: add to `.gitignore`, commit, then proceed.
+If not ignored: add `/$WORKTREE_DIR/` to the file that `git rev-parse --git-path info/exclude` names. It is local, so nothing is committed to the current branch.
 
 ```bash
-git worktree add "$path" -b "$BRANCH_NAME"    # $path = <location>/$BRANCH_NAME
+# $path = <location>/$BRANCH_NAME; $START = the chosen branch (Continuation) or the base branch (Sibling)
+git worktree add "$path" -b "$BRANCH_NAME" "$START"
 cd "$path"
 ```
 
@@ -107,7 +108,7 @@ Ready to implement <feature-name>
 | In a submodule | Treat as normal repo (Step 0) |
 | Sibling worktree unmerged or dirty | Report, then continuation / sibling / reuse (Step 0b) |
 | Native worktree tool available | Use it (Step 1a) |
-| Directory not ignored | Add to .gitignore + commit (Step 1b) |
+| Directory not ignored | Add to the local `info/exclude` (Step 1b) |
 | Permission error on create | Sandbox fallback, work in place |
 | Baseline fails | Diagnose and recover; record unrelated failures and prove the affected change in isolation, or stop if reliable verification remains blocked |
 

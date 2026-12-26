@@ -8,6 +8,7 @@ Read the modified symbols and search for their callers.
 
 **Test quality:**
 - Run the mutation check: mentally mutate the production code; a test should fail for each realistic mutation.
+- Look at each changed or deleted test, threshold, and skip marker: was a check weakened to get a pass? That is a Critical finding.
 
 <!-- Canonical security checklist: skills/security-review/SKILL.md — update all copies together. -->
 **Security:**

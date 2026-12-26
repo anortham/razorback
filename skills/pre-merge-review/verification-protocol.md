@@ -9,7 +9,7 @@ External reviewers over-report. Classify every finding against the actual code b
 | real-bug | The described defect exists: a caller, callee, edge case, or invariant breaks as claimed | Fix, mandatory | "Verified real, fixed" |
 | real-improvement | Not a bug; a legitimate quality gain (naming, coupling, missed edge case, missing boundary error handling) | Fix if scope-contained; else reclassify out-of-scope | "Verified real, fixed" or "Dismissed" |
 | false-positive | Reviewer misread the code, invented a path, or flagged an intentional pattern | Dismiss with an evidence-citing reason | "Dismissed" |
-| out-of-scope | Real, but outside the plan: unrelated subsystem, architectural decision the plan lacks, or pre-existing and untouched | Dismiss "out of scope, filed as follow-up"; note in Next steps if worth tracking | "Dismissed" + "Next steps" |
+| out-of-scope | Real, but outside the plan: unrelated subsystem, architectural decision the plan lacks, or pre-existing and untouched | High or critical: flag it, do not dismiss it. Other: dismiss "out of scope, listed in Next steps". Always add a Next steps line with `file:line`, severity, and effect | "Flagged for your review" or "Dismissed", + "Next steps" |
 | any real finding the lead cannot resolve | Needs human input | Flag with a why-uncertain note | "Flagged for your review" |
 
 The false-positive standard is "I looked and the premise is wrong", not "I don't think that's a problem". Out-of-scope still requires confirming the finding is real before comparing it to the plan's scope.
@@ -20,11 +20,11 @@ The false-positive standard is "I looked and the premise is wrong", not "I don't
 
 **false-positive.** Reviewer: `fs.readFileSync` at `src/config/load.ts:88-92` has no try/catch. Lead inspects `loadConfig`: the call sits inside a try/catch spanning lines 80-110. Dismissal: "Reviewer missed the outer try/catch at src/config/load.ts:80-110."
 
-**out-of-scope.** Reviewer: string-interpolated SQL at `src/reports/export.ts:120-160`. Lead confirms the interpolation and user-sourced callers, but the plan touches review orchestration only and the issue pre-dates the branch. Dismissal: "Pre-existing injection risk in src/reports/export.ts:120-160, unrelated to this branch's scope. Filed as follow-up."
+**out-of-scope.** Reviewer: string-interpolated SQL at `src/reports/export.ts:120-160`. Lead confirms the interpolation and user-sourced callers, but the plan touches review orchestration only and the issue pre-dates the branch. Severity is high, so it goes under "Flagged for your review", not "Dismissed": "Real, not fixed: injection in src/reports/export.ts:120-160, reachable from user input. Pre-dates this branch and is outside the plan." Next steps gets the same line.
 
 ## Dismissal rule
 
-No dismissal without a written reason in the morning report's "Dismissed" sub-block; the user can override only what they can see. Acceptable reasons cite evidence ("missed the outer try/catch at 80-110", "codebase uses `id` by convention, see CONTRIBUTING.md#naming", "pre-existing, unrelated to scope, filed as follow-up"). Unacceptable: "doesn't apply", "not a real problem", "low priority".
+No dismissal without a written reason in the morning report's "Dismissed" sub-block; the user can override only what they can see. Acceptable reasons cite evidence ("missed the outer try/catch at 80-110", "codebase uses `id` by convention, see CONTRIBUTING.md#naming", "pre-existing, unrelated to scope, listed in Next steps"). Write "filed" only when you created an issue, with its link. Unacceptable: "doesn't apply", "not a real problem", "low priority".
 
 ## Flagging rule
 

@@ -7,6 +7,9 @@
 # Default OUTFILE: <repo-root>/.razorback/sdd/<plan-key>/task-<N>-brief.md
 # (per plan and per worktree; concurrent runs of the SAME plan in the same
 # working tree share it). -C DIR runs as if started in DIR, as in sdd-workspace.
+#
+# The brief ends with the plan's Global Constraints section, which binds every
+# task and which the implementer cannot see anywhere else.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -60,13 +63,20 @@ fi
 rc=0
 lines=$(TASK_BRIEF_PLAN="$plan" TASK_BRIEF_OUT="$out" awk -v n="$n" '
   BEGIN { out = ENVIRON["TASK_BRIEF_OUT"] }
-  /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
+  /^ ? ? ?```/ {
+    fence = $0
+    sub(/^ */, "", fence)
+    match(fence, /^`+/)
+    if (!infence) { infence = 1; fence_length = RLENGTH; fence_line = NR; hidden = 0 }
+    else if (RLENGTH >= fence_length && substr(fence, RLENGTH + 1) ~ /^[ \t\r]*$/) infence = 0
+  }
   infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
   !infence && /^#+[ \t]+Task[ \t]/ {
     id = $0
     sub(/^#+[ \t]+Task[ \t]+/, "", id)
     if (match(id, /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*/) && substr(id, 1, RLENGTH) ~ /[0-9]/) {
       tasks++
+      inconstraints = 0
       id = substr(id, 1, RLENGTH)
       match($0, /^#+/)
       subtask = intask && RLENGTH > level && substr(id, 1, length(n)) == n \
@@ -77,9 +87,22 @@ lines=$(TASK_BRIEF_PLAN="$plan" TASK_BRIEF_OUT="$out" awk -v n="$n" '
       }
     }
   }
+  !infence && !intask && /^#+[ \t]/ {
+    match($0, /^#+/)
+    if ($0 ~ /^#+[ \t]+Global Constraints[ \t\r]*$/) { inconstraints = 1; constraints_level = RLENGTH }
+    else if (RLENGTH <= constraints_level) inconstraints = 0
+  }
+  inconstraints && intask { inconstraints = 0 }
+  inconstraints && !/^---+[ \t\r]*$/ { constraints[++constraint_lines] = $0 }
   !infence && /^#+[ \t]+[^ \t]+[ \t]+[A-Za-z0-9.]*[0-9]/ && shaped < 5 { shaped_heading[++shaped] = $0 }
   intask { print > out; lines++ }
   END {
+    while (constraint_lines && constraints[constraint_lines] ~ /^[ \t\r]*$/) constraint_lines--
+    if (lines && constraint_lines > 1) {
+      print "" > out
+      for (i = 1; i <= constraint_lines; i++) print constraints[i] > out
+      lines += constraint_lines + 1
+    }
     if (lines) close(out)
     where = "the code fence opened at line " fence_line " of " ENVIRON["TASK_BRIEF_PLAN"] " never closes"
     if (infence && hidden && (intask || !lines)) {

@@ -81,6 +81,25 @@ test('codex tools require parallel safe batches to use multiple spawn_agent call
   assert.match(codexTools, /serializing requires a recorded dependency or tool limitation/i);
 });
 
+test('every Codex dispatch example excludes the parent conversation', () => {
+  for (const path of [
+    'skills/requesting-code-review/SKILL.md',
+    'skills/subagent-driven-development/references/harness-dispatch.md',
+  ]) {
+    const dispatches = read(path).match(/spawn_agent\([^`]*\)/g) ?? [];
+
+    assert.ok(dispatches.length > 0, path);
+    for (const dispatch of dispatches) assert.match(dispatch, /fork_turns="none"/, path);
+  }
+});
+
+test('a safe batch requires a check of the resources its commands write', () => {
+  const skill = read('skills/subagent-driven-development/SKILL.md');
+
+  assert.match(skill, /no unhandled shared resource/);
+  assert.match(skill, /open the script behind each task's assigned command/);
+});
+
 test('codex tools reference documents V2 context isolation, event-driven waiting, and spawn routing', () => {
   const codexTools = read('skills/using-razorback/references/codex-tools.md');
 

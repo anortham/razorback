@@ -69,13 +69,14 @@ pass, review it in passes yourself and say so in your report.
 
 **Testing:**
 - Tests actually test logic (not mocks)?
+- Any test, threshold, or check weakened, skipped, or deleted to get a pass?
 - Edge cases covered?
 - Integration tests where needed?
 - Required verification scopes reported passing for this HEAD? Cite the given evidence; a missing scope is a finding, not a reason to rerun it.
 - Run the mutation check from `test-driven-development/writing-good-tests.md`: mentally mutate the production code; a test should fail for each realistic mutation.
 
 **Requirements:**
-- All plan requirements met?
+- All plan requirements met, with real behavior and no stub, fake data, or hard-coded happy path?
 - Implementation matches spec?
 - No scope creep?
 - Breaking changes documented?

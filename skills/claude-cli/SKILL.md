@@ -56,7 +56,9 @@ for `claude -p`: `references/programmatic-billing.md`.
   `.usage`/`.total_cost_usd` carry cost). Pair with `--json-schema <string>`.
 - **Stdin**: `< /dev/null` (`< NUL` on Windows cmd/PowerShell) on every call
   that does not pipe input; `claude -p` reads stdin to EOF and hangs on an
-  open pipe. Append `2>/dev/null`.
+  open pipe. Send stderr to a file
+  (`ERR_FILE=$(mktemp)`, `2>"$ERR_FILE"`), never to `/dev/null`. A failed call puts its
+  cause on stderr or on stdout, so show both.
 - **Hidden flags**: `--system-prompt-file` and `--append-system-prompt-file`
   are absent from `--help` but supported (a missing-value probe says
   `argument missing`, not `unknown option`).
@@ -70,12 +72,15 @@ for `claude -p`: `references/programmatic-billing.md`.
 ```bash
 PROMPT="Your prompt here"
 # Redact per shared-cli-review.md, then:
-cd /path/to/project && claude -p \
+ERR_FILE=$(mktemp)
+OUT=$(cd /path/to/project && claude -p \
   --no-session-persistence --dangerously-skip-permissions \
   --tools "Read,Grep,Glob" --strict-mcp-config \
   ${CLAUDE_MODEL:+--model "$CLAUDE_MODEL"} ${CLAUDE_EFFORT:+--effort "$CLAUDE_EFFORT"} \
-  < "$REDACTED_PAYLOAD_FILE" 2>/dev/null
-rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE"
+  < "$REDACTED_PAYLOAD_FILE" 2>"$ERR_FILE"); RC=$?
+printf '%s\n' "$OUT"
+[ "$RC" -eq 0 ] && [ -n "$OUT" ] || { echo "claude failed (exit $RC)" >&2; tail -n 20 "$ERR_FILE" >&2; }
+rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE" "$ERR_FILE"
 ```
 
 Free-form text, no `--json-schema`. Name paths in the prompt to focus it.
@@ -100,18 +105,19 @@ the `--json-schema` validator rejects it (`no schema with key or ref`).
 
 ```bash
 SCHEMA_JSON=$(jq -c 'del(."$schema")' < "$SKILL_DIR/../codex-cli/schemas/review-output.schema.json")
-RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp)
+RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp); ERR_FILE=$(mktemp)
 cd "$REVIEW_ROOT" && claude -p \
+  --safe-mode \
   --no-session-persistence --dangerously-skip-permissions \
   --output-format json --json-schema "$SCHEMA_JSON" \
   --tools "Read,Grep,Glob" --strict-mcp-config \
   ${CLAUDE_MODEL:+--model "$CLAUDE_MODEL"} ${CLAUDE_EFFORT:+--effort "$CLAUDE_EFFORT"} \
   ${CLAUDE_FALLBACK_MODEL:+--fallback-model "$CLAUDE_FALLBACK_MODEL"} \
-  < "$REVIEW_PROMPT_FILE" 2>/dev/null > "$RESULT_FILE"
+  < "$REVIEW_PROMPT_FILE" 2>"$ERR_FILE" > "$RESULT_FILE"
 "$SKILL_DIR/../codex-cli/scripts/validate-review-output" "$RESULT_FILE" > "$NORMALIZED_RESULT_FILE" \
-  || { echo "Claude did not return a completed review" >&2; exit 1; }
+  || { echo "Claude did not return a completed review" >&2; tail -n 20 "$ERR_FILE" >&2; tail -c 2000 "$RESULT_FILE" >&2; exit 1; }
 cd - >/dev/null
-rm -f -- "$REVIEW_PROMPT_FILE" "$RESULT_FILE"; rm -rf -- "$REVIEW_ROOT"
+rm -f -- "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$ERR_FILE"; rm -rf -- "$REVIEW_ROOT"
 jq '.findings[]?' < "$NORMALIZED_RESULT_FILE"
 ```
 

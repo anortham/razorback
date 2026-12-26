@@ -5,10 +5,17 @@
 # tasks intact.
 #
 # Usage: review-package [-C DIR] PLAN_FILE BASE HEAD [OUTFILE]
+#        review-package [-C DIR] PLAN_FILE BASE --worktree PATH...
 # Default OUTFILE: <repo-root>/.razorback/sdd/<plan-key>/review-<base7>..<head7>.diff
 # (named per range, so a re-review after fixes gets a distinct fresh file).
 # The repository is the one sdd-repo names; -C DIR runs as if started in DIR,
 # as in sdd-workspace.
+#
+# --worktree packages uncommitted work (commit mode parallel-lead-commit): the
+# diff from BASE to the named files as they are now, new files included. PATHs
+# are relative to the repository root; other workers' edits stay out. It prints
+# a snapshot ID; pass that as BASE after a fix round to see only the fix. The
+# diff is built in a temporary index, so the real index does not change.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,9 +25,16 @@ if [ "${1:-}" = "-C" ]; then
   shift 2
 fi
 
-if [ $# -lt 3 ] || [ $# -gt 4 ]; then
+usage() {
   echo "usage: review-package [-C DIR] PLAN_FILE BASE HEAD [OUTFILE]" >&2
+  echo "       review-package [-C DIR] PLAN_FILE BASE --worktree PATH..." >&2
   exit 2
+}
+[ $# -ge 3 ] || usage
+if [ "$3" = "--worktree" ]; then
+  [ $# -ge 4 ] || usage
+elif [ $# -gt 4 ]; then
+  usage
 fi
 
 plan=$1
@@ -33,13 +47,50 @@ head=$3
 repo=$("${BASH:-bash}" "$here/sdd-repo" --with-commit)
 
 base_short=$(git -C "$repo" rev-parse --verify --quiet --short "$base") || { echo "bad BASE: $base" >&2; exit 2; }
+
+if [ "$head" = "--worktree" ]; then
+  shift 3
+  export GIT_LITERAL_PATHSPECS=1
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/razorback-review-index.XXXXXX")
+  trap 'rm -rf -- "$tmp"' EXIT
+  export GIT_INDEX_FILE="$tmp/index"
+  git -C "$repo" read-tree "$base"
+  owned=()
+  for path in "$@"; do
+    if [ -e "$repo/$path" ] || [ -L "$repo/$path" ] || [ -n "$(git -C "$repo" ls-files -- "$path")" ]; then
+      owned+=("$path")
+    else
+      echo "review-package: warning: $path does not exist in the working tree or in BASE" >&2
+    fi
+  done
+  if [ ${#owned[@]} -gt 0 ]; then git -C "$repo" add -A -- "${owned[@]}"; fi
+  snapshot=$(git -C "$repo" write-tree)
+  files=$(git -C "$repo" diff --name-only "$base" "$snapshot" | wc -l | tr -d '[:space:]')
+  [ "$files" -gt 0 ] || { echo "no uncommitted change in the named paths since ${base}" >&2; exit 3; }
+  dir=$("${BASH:-bash}" "$here/sdd-workspace" --repo "$repo" "$plan")
+  out="$dir/review-${base_short}..worktree-${snapshot:0:7}.diff"
+  {
+    echo "# Review package: ${base}..working tree (uncommitted)"
+    echo
+    echo "## Files changed"
+    git -C "$repo" diff --stat "$base" "$snapshot"
+    echo
+    echo "## Diff"
+    git -C "$repo" diff -U10 "$base" "$snapshot"
+  } > "$out"
+  bytes=$(wc -c < "$out")
+  echo "wrote ${out}: ${files} file(s), ${bytes//[[:space:]]/} bytes"
+  echo "snapshot ${snapshot}"
+  exit 0
+fi
+
 head_short=$(git -C "$repo" rev-parse --verify --quiet --short "$head") || { echo "bad HEAD: $head" >&2; exit 2; }
 
 # Range guards (exit 3): a wrong-branch HEAD yields a range that is empty or
 # not rooted at BASE; either would silently produce a clean review of nothing.
 git -C "$repo" merge-base --is-ancestor "$base" "$head" || { echo "HEAD is not a descendant of BASE: ${base}..${head}" >&2; exit 3; }
 commits=$(git -C "$repo" rev-list --count "${base}..${head}")
-[ "$commits" -gt 0 ] || { echo "empty commit range: ${base}..${head}" >&2; exit 3; }
+[ "$commits" -gt 0 ] || { echo "empty commit range: ${base}..${head}. For uncommitted work, use: review-package PLAN_FILE BASE --worktree PATH..." >&2; exit 3; }
 
 if [ $# -eq 4 ]; then
   out=$4

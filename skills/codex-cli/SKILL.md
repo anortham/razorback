@@ -35,10 +35,13 @@ Run every recipe in ONE shell invocation starting with `SKILL_DIR=<this skill's 
   Never pass `-a`/`--ask-for-approval` to `exec`: codex 0.143 removed it
   (`unexpected argument '-a'`). `--dangerously-bypass-approvals-and-sandbox`
   only on explicit user request inside an external sandbox.
-- **Always**: `--ephemeral --color never`, `2>/dev/null`, and `< /dev/null`
+- **Always**: `--ephemeral --color never`, `2>"$ERR_FILE"`, and `< /dev/null`
   (`< NUL` on Windows cmd/PowerShell) on every call that does not pipe a
   prompt. `codex exec` reads stdin to EOF; an open stdin on Windows hangs it
   forever.
+- **Stderr**: set `ERR_FILE=$(mktemp)`. Codex writes progress and errors there.
+  Never discard it: a rejected argument or a failed preflight shows up only
+  in that file. Delete it after you read it.
 - **Working directory**: `-C <dir>`. **Clean capture**: `-o <file>` writes the
   final message to a file.
 - **Caps & timeout**: uncapped (no turn/spend caps) with a 30-min harness
@@ -51,26 +54,20 @@ Run every recipe in ONE shell invocation starting with `SKILL_DIR=<this skill's 
 ```bash
 PROMPT="Your prompt here"
 # Redact per shared-cli-review.md (sets REDACTED_PROMPT), then:
-"$SKILL_DIR/scripts/codex-exec" --ephemeral --color never -s read-only -C /path/to/project \
-  "$REDACTED_PROMPT" < /dev/null 2>/dev/null
-rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE"
+ERR_FILE=$(mktemp)
+OUT=$("$SKILL_DIR/scripts/codex-exec" --ephemeral --color never -s read-only -C /path/to/project \
+  "$REDACTED_PROMPT" < /dev/null 2>"$ERR_FILE"); RC=$?
+printf '%s\n' "$OUT"
+[ "$RC" -eq 0 ] && [ -n "$OUT" ] || { echo "codex failed (exit $RC)" >&2; tail -n 20 "$ERR_FILE" >&2; }
+rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE" "$ERR_FILE"
 ```
 
 Codex reads files itself; name paths in the prompt (no `@file` syntax).
 
 ## Code Review
 
-**Native scoped review** (quick codex-flavored pass, no cross-reviewer prompt
-parity): `codex exec review --uncommitted | --base <branch> | --commit <sha>`,
-optional `--title`, `--output-schema`, `-o`. Exec-level flags (`-C`, `-s`,
-`--color`) go BEFORE `review`:
-
-```bash
-"$SKILL_DIR/scripts/codex-exec" --color never -C /path/to/project -s read-only \
-  review --uncommitted --ephemeral -o /tmp/review.txt "$REDACTED_PROMPT" < /dev/null 2>/dev/null
-```
-
-**Unified prompt** (parity with the other reviewer skills):
+Do not use `codex exec review`: its scope flags (`--uncommitted`, `--base`,
+`--commit`) reject a prompt, and it sends the diff without redaction.
 
 **Step 1**: set the review directory, scope and base per
 [`review-targeting.md`](../using-razorback/references/review-targeting.md).
@@ -86,9 +83,12 @@ eval "$BUNDLE"
 **Step 3: Send**
 
 ```bash
-cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
-  -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" - 2>/dev/null
-rm -f -- "$REVIEW_PROMPT_FILE"; rm -rf -- "$REVIEW_ROOT"
+ERR_FILE=$(mktemp)
+OUT=$(cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
+  -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" - 2>"$ERR_FILE"); RC=$?
+printf '%s\n' "$OUT"
+[ "$RC" -eq 0 ] && [ -n "$OUT" ] || { echo "codex failed (exit $RC)" >&2; tail -n 20 "$ERR_FILE" >&2; }
+rm -f -- "$REVIEW_PROMPT_FILE" "$ERR_FILE"; rm -rf -- "$REVIEW_ROOT"
 ```
 
 ## Adversarial Review
@@ -114,13 +114,13 @@ canonical schema with `scripts/openai-schema`; `validate-review-output`
 enforces the stripped constraints afterwards.
 
 ```bash
-SCHEMA_FILE=$(mktemp); RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp)
+SCHEMA_FILE=$(mktemp); RESULT_FILE=$(mktemp); NORMALIZED_RESULT_FILE=$(mktemp); ERR_FILE=$(mktemp)
 "$SKILL_DIR/scripts/openai-schema" > "$SCHEMA_FILE" || { echo "schema preparation failed" >&2; exit 1; }
-trap 'rm -f "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
+trap 'rm -f "$REVIEW_PROMPT_FILE" "$RESULT_FILE" "$SCHEMA_FILE" "$ERR_FILE" "$NORMALIZED_RESULT_FILE"; rm -rf "$REVIEW_ROOT"' EXIT
 cat "$REVIEW_PROMPT_FILE" | "$SKILL_DIR/scripts/codex-exec" --ephemeral --color never \
-  -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" --output-schema "$SCHEMA_FILE" -o "$RESULT_FILE" - 2>/dev/null
+  -s read-only --skip-git-repo-check -C "$REVIEW_ROOT" --output-schema "$SCHEMA_FILE" -o "$RESULT_FILE" - 2>"$ERR_FILE"
 "$SKILL_DIR/scripts/validate-review-output" "$RESULT_FILE" > "$NORMALIZED_RESULT_FILE" \
-  || { echo "Codex did not return a completed review" >&2; exit 1; }
+  || { echo "Codex did not return a completed review" >&2; tail -n 20 "$ERR_FILE" >&2; exit 1; }
 cat "$NORMALIZED_RESULT_FILE"
 ```
 
@@ -131,9 +131,12 @@ Accept only the normalized output.
 ```bash
 PROMPT="Task instructions. Apply changes directly."
 # Redact per shared-cli-review.md, then:
-"$SKILL_DIR/scripts/codex-exec" --ephemeral --color never --sandbox workspace-write -C /path/to/project \
-  "$REDACTED_PROMPT" < /dev/null 2>/dev/null
-rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE"
+ERR_FILE=$(mktemp)
+OUT=$("$SKILL_DIR/scripts/codex-exec" --ephemeral --color never --sandbox workspace-write -C /path/to/project \
+  "$REDACTED_PROMPT" < /dev/null 2>"$ERR_FILE"); RC=$?
+printf '%s\n' "$OUT"
+[ "$RC" -eq 0 ] && [ -n "$OUT" ] || { echo "codex failed (exit $RC)" >&2; tail -n 20 "$ERR_FILE" >&2; }
+rm -f -- "$PAYLOAD_FILE" "$REDACTED_PAYLOAD_FILE" "$ERR_FILE"
 ```
 
 `--add-dir <DIR>` per extra writable directory; `--skip-git-repo-check`
@@ -144,7 +147,7 @@ rejects the arguments before any model turn.
 ## Sessions and Other Projects
 
 - Persistent session: drop `--ephemeral`; follow up with
-  `"$SKILL_DIR/scripts/codex-exec" resume --last "$REDACTED_PROMPT" < /dev/null 2>/dev/null`.
+  `"$SKILL_DIR/scripts/codex-exec" resume --last "$REDACTED_PROMPT" < /dev/null 2>"$ERR_FILE"`.
 - Other project: `-C ~/source/other-project`. Codex follows that project's
   `AGENTS.md` (32KB max).
 - Truly fresh reviewer: add `--ignore-user-config --ignore-rules` (auth still

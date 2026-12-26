@@ -21,6 +21,8 @@ Lead inline review — spec compliance for Task N:
     Verify by reading code, not the report. Compare implementation to requirements line by line.
 
     - Missing: anything requested but skipped, or claimed but not implemented?
+    - Constraints: does the diff keep every Global Constraint at the end of the brief?
+    - Faked: a stub, placeholder, fake data, or hard-coded happy path standing in for real behavior?
     - Extra: anything built that was not requested, over-engineered, or "nice to have"?
     - Misread: wrong interpretation, wrong problem, right feature done the wrong way?
 

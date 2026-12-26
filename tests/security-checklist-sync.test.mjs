@@ -322,6 +322,14 @@ test('the canonical home documents the policy block, provider mapping, and scan 
   }
 });
 
+test('the secrets scope covers every commit a push would send', () => {
+  const skill = read('skills/security-review/SKILL.md');
+
+  assert.match(skill, /the current files and every commit to be pushed/);
+  assert.match(skill, /`git log -p -m HEAD --not --remotes`/);
+  assert.match(skill, /A secret that a later commit deleted is still a finding/);
+});
+
 test('both reviewer prompt files wire the security pass', () => {
   for (const rel of PRE_MERGE_REVIEWER_PROMPTS) {
     const text = read(rel);

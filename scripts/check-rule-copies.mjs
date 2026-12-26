@@ -41,6 +41,8 @@ export const INVARIANTS = [
   "capture a wide run's output to a file", // read captured output, never rerun to re-read
   'rerun only the failing test ids', // after-failure loop
   'A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task', // slow-tier rule
+  'No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior', // real-behavior rule
+  'Do not weaken tests or docs to make incomplete work look complete', // honest-check rule
 ];
 
 // The three files that restate the evidence rules. Not byte-comparable to each other:

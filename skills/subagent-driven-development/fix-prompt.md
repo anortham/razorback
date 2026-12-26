@@ -74,4 +74,4 @@ After 3 failed context-preserving attempts, dispatch a **fresh subagent with ref
 - All three rounds of review findings.
 - A reframing note stating what to try differently, e.g. "Simplify: core behavior in one file first; prior attempts over-abstracted", "Prior attempts misread X; the plan's intent is Y", or "Split into sub-steps A, B, C and commit each".
 
-The value is the reframing, not the freshness. If the lead cannot state a reframe ("try harder" is not one), skip this attempt. After it, the lead reviews inline; remaining findings go to cap adjudication (SKILL.md Step 3, "Cap adjudication"): contested, real-but-deferred, or real-and-load-bearing — only load-bearing stops the run (blocker taxonomy #5).
+The value is the reframing, not the freshness. If the lead cannot state a reframe ("try harder" is not one), skip this attempt. After it, the lead reviews inline; remaining findings go to cap adjudication (SKILL.md Step 3, "Cap adjudication"): contested, real-but-deferred, or real-and-load-bearing — only load-bearing stops the dependent tasks (blocker taxonomy #5), and a real Critical or Important finding left open makes the run `Partial`.

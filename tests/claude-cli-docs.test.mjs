@@ -50,6 +50,11 @@ test('pre-merge claude reviewer invocation enables the verified safe mode', () =
   }
 });
 
+test('the claude-cli review of an exported tree disables branch-controlled hooks', () => {
+  const block = bashBlocks(read('skills/claude-cli/SKILL.md')).find((text) => text.includes('cd "$REVIEW_ROOT" && claude -p'));
+  assert.match(block, /--safe-mode/);
+});
+
 test('README stops advertising bare mode as the default claude-cli path', () => {
   const readme = read('README.md');
 

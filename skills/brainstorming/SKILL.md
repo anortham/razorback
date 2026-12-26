@@ -41,9 +41,9 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 1. Explore context (files, docs, commits).
 2. Ask only clarifying questions that change the result, one at a time.
 3. Present a short design in chat (approach, files touched, testing).
-4. Wait for the user's answer on each consequential choice their request did not settle.
-5. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`).
-6. Verify, commit, report; use `razorback:finishing-a-development-branch` when ready to integrate.
+4. Wait for the user's answer on each consequential choice their request did not settle. If you must ask, ask in the same message whether you may push and open the PR.
+5. On the default branch, create a branch first. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`). A part that hits a blocker (`razorback:using-razorback` `references/blocker-taxonomy.md`) is parked: finish the other parts, then report it as not done.
+6. Review your own diff (Mode 1 checks of `razorback:requesting-code-review`: built what was asked, then quality), verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 
 ### **Architectural**
 New projects, subsystems, or changes restructuring components/shared interfaces.
@@ -56,7 +56,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
 **Re-classify on new evidence:** hidden complexity discovered mid-task upgrades the path (stop, say so, step up). A task that turns out simpler than it looked, once you understand it, takes the lighter path (say so, continue).
 
-**Terminal states:** Architectural → `razorback:writing-plans`. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
+**Terminal states:** Architectural → `razorback:writing-plans` when the work crosses a plan boundary (handoff, several sessions, or parallel workers) or the user chose a pre-merge reviewer, because only a plan run calls the reviewer; otherwise implement directly from the approved spec and finish as in Bounded. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
 
 **Anti-patterns:** **Ceremony for clear work** (skip design rounds when the request settles choices) and **Silent consequential choices.** (name hard-to-reverse or shared-contract choices before coding, however small the diff).
 
@@ -74,13 +74,15 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
 1. **Write design** to `docs/plans/YYYY-MM-DD-<topic>-design.md` (do not commit yet).
 2. **Spec self-review:** fix placeholders (TBD/TODO), inconsistency, scope creep, and ambiguity inline (or dispatch `spec-document-reviewer-prompt.md` if subagents exist).
-3. **Doubt pass (conditional):** if `razorback:architecture-quality` rated risk medium/high, run `razorback:cross-model-convergence` Doubt Pass and fold surviving objections into the spec (lead work, not a user gate).
+3. **Doubt pass (conditional):** if `razorback:architecture-quality` rated risk medium/high, try to refute the design here: for each key decision, name the strongest way it fails, check that against current source, and fold surviving objections into the spec (lead work, not a user gate). Do not send the design to another provider on your own. Run `razorback:cross-model-convergence` Doubt Pass only when the user or the project instructions asked for a second model; an allowed-provider list permits a call, it does not ask for one.
 4. **User Review Gate:** User reviews written spec — the one approval for design and run. Summarize briefly, then ask:
    > "Spec written to `<path>`. Please review it and reply **approved** or tell me what to change. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? Name a pre-merge reviewer if you want one (codex or claude; none is the default)."
 
+   When the base branch is not on the remote, add that the PR needs it pushed too, and ask for that in the same question.
+
    Record reviewer choice and push/PR answer in the spec (`razorback:writing-plans` reads them). Visual digest (`<design-doc>.html`, `razorback:using-razorback` `references/digest-kit.md`) is opt-in: write only when requested in session or project instructions, adding "with a visual digest at `<design-doc>.html`". Revise and re-check on change requests. Only proceed once the user approves.
 5. **Isolated workspace:** REQUIRED SUB-SKILL `razorback:using-git-worktrees` (skip only with explicit consent for small same-session work). Move the design doc into the worktree and commit it as the branch's first commit.
-6. **Exit:** invoke `razorback:writing-plans` in the worktree.
+6. **Exit:** in the worktree, invoke `razorback:writing-plans` when the work crosses a plan boundary (see Terminal states); otherwise implement directly.
 
 ## Visual Companion
 

@@ -254,6 +254,43 @@ test('task-brief writes the brief into its plan directory', () => {
   assert.match(readFileSync(briefPath, 'utf8'), /## Task 1: First thing/);
 });
 
+test('task-brief gives every task the plan\'s Global Constraints once', () => {
+  const checkout = setupRepo('constraints');
+  const plan = [
+    '# Plan', '', '## Global Constraints', '', '- Node 18 or later.', '```', '## not a heading', '```', '- No new dependencies.', '', '---', '',
+    '## Verification Strategy', '', 'Branch gate: npm test', '',
+    '### Task 1: First', '', 'Do one.', '', '### Task 2: Second', '', 'Do two.', '',
+  ];
+  const brief = (n, lines) => {
+    writeFileSync(join(checkout, 'plan-a.md'), lines.join('\n'));
+    const result = runScript(checkout, 'task-brief', 'plan-a.md', n);
+    assert.equal(result.status, 0, result.stderr);
+    const [, path, count] = result.stdout.match(/^wrote (.*): (\d+) lines$/m);
+    const text = readFileSync(path, 'utf8');
+    assert.equal(text.split('\n').length - 1, Number(count));
+    return text;
+  };
+
+  for (const [n, own, other] of [['1', 'Do one.', 'Do two.'], ['2', 'Do two.', 'Do one.']]) {
+    const text = brief(n, plan);
+    assert.match(text, new RegExp(own));
+    assert.doesNotMatch(text, new RegExp(other));
+    assert.equal(text.match(/Global Constraints/g).length, 1);
+    assert.match(text, /- Node 18 or later\.[\s\S]*## not a heading[\s\S]*- No new dependencies\./);
+    assert.doesNotMatch(text, /Verification Strategy|Branch gate/);
+  }
+
+  const constraintsLast = [...plan.slice(12), '## Global Constraints', '', '- No new dependencies.', ''];
+  for (const n of ['1', '2']) {
+    assert.equal(brief(n, constraintsLast).match(/- No new dependencies\./g).length, 1);
+  }
+  assert.match(brief('1', plan.join('\r\n').split('\n')), /- No new dependencies\./);
+  const adjacent = ['## Global Constraints', '', '- No new dependencies.', '', '### Task 1: First', '', 'Do one.', '', '### Task 2: Second', '', 'Do two.', ''];
+  assert.doesNotMatch(brief('2', adjacent), /Do one/);
+  assert.match(brief('2', adjacent), /- No new dependencies\./);
+  assert.equal(brief('1', ['## Task 1: Alone', '', 'Do it.', '']), '## Task 1: Alone\n\nDo it.\n');
+});
+
 test('review-package requires the plan file first and writes into its plan directory', () => {
   git(repo, 'add', 'plan-a.md', 'plan-b.md');
   git(repo, ...gitIdentity, 'commit', '-qm', 'c1');
@@ -329,6 +366,53 @@ test('review-package refuses an empty or non-descendant range with exit 3', () =
   assert.match(reversed.stderr, /HEAD is not a descendant of BASE/);
 });
 
+test('review-package --worktree packages only the named uncommitted files and leaves the index alone', () => {
+  const checkout = setupCommittedRepo('review-worktree');
+  writeFileSync(join(checkout, 'sibling'), 'other worker\n');
+  writeFileSync(join(checkout, 'f'), 'first draft\n');
+  writeFileSync(join(checkout, 'new [1].js'), 'created\n');
+  git(checkout, 'rm', '-q', '--cached', 'plan-b.md');
+  const before = git(checkout, 'status', '--porcelain');
+  const pack = (base, ...paths) => runScript(checkout, 'review-package', 'plan-a.md', base, '--worktree', ...paths);
+
+  const first = pack('HEAD', 'f', 'new [1].js', 'not-created-yet.js');
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stderr, /not-created-yet\.js/);
+  const [, path] = first.stdout.match(/^wrote (.*): \d+ file\(s\), \d+ bytes$/m);
+  const [, snapshot] = first.stdout.match(/^snapshot ([0-9a-f]{40,})$/m);
+  const text = readFileSync(path, 'utf8');
+  assert.match(text, /\+first draft/);
+  assert.match(text, /\+created/);
+  assert.doesNotMatch(text, /other worker/);
+  assert.equal(git(checkout, 'status', '--porcelain'), before);
+
+  writeFileSync(join(checkout, 'f'), 'second draft\n');
+  const fix = pack(snapshot, 'f', 'new [1].js');
+  assert.equal(fix.status, 0, fix.stderr);
+  const fixPath = fix.stdout.match(/^wrote (.*): 1 file/m)[1];
+  assert.notEqual(fixPath, path);
+  const fixText = readFileSync(fixPath, 'utf8');
+  assert.match(fixText, /-first draft\n\+second draft/);
+  assert.doesNotMatch(fixText, /\+created/);
+
+  const unchanged = pack('HEAD', 'plan-a.md');
+  assert.equal(unchanged.status, 3);
+  assert.match(unchanged.stderr, /no uncommitted change/);
+  assert.equal(pack('HEAD').status, 2);
+
+  writeFileSync(join(dirname(path), 'progress.md'), '# Razorback SDD ledger — plan: plan-a.md\n');
+  writeFileSync(join(dirname(path), 'task-1-test-output.log'), 'ok\n');
+  const cleanup = runScript(checkout, 'sdd-workspace', '--cleanup', 'plan-a.md');
+  assert.equal(cleanup.status, 0, cleanup.stderr);
+});
+
+test('review-package names --worktree when a commit range is empty', () => {
+  const checkout = setupCommittedRepo('review-hint');
+  const result = runScript(checkout, 'review-package', 'plan-a.md', 'HEAD', 'HEAD');
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /--worktree/);
+});
+
 test('sdd-workspace keeps artifacts worktree-local and self-ignored in a linked git worktree', () => {
   const primary = setupCommittedRepo('worktree-primary');
   const primaryDir = normalize(runScript(primary, 'sdd-workspace', 'plan-a.md').stdout.trim());
@@ -343,6 +427,18 @@ test('sdd-workspace keeps artifacts worktree-local and self-ignored in a linked 
 
   writeFileSync(join(worktreeDir, 'artifact.md'), 'y\n');
   assert.equal(git(worktree, 'status', '--porcelain'), '');
+
+  const uncommittedPlan = join(primary, 'plan-uncommitted.md');
+  writeFileSync(uncommittedPlan, '### Task 1: One\n');
+  const fromMain = runScript(worktree, 'sdd-workspace', uncommittedPlan);
+  assert.equal(fromMain.status, 0, fromMain.stderr);
+  const planDir = normalize(fromMain.stdout.trim());
+  assert.ok(planDir.startsWith(join(worktreeRoot, '.razorback')), planDir);
+  writeFileSync(join(planDir, 'progress.md'), '# Razorback SDD ledger — plan: plan-uncommitted.md\n');
+  writeFileSync(join(planDir, 'task-1-unit_tests.log'), 'ok\n');
+  const cleaned = runScript(worktree, 'sdd-workspace', '--cleanup', uncommittedPlan);
+  assert.equal(cleaned.status, 0, cleaned.stderr);
+  assert.equal(existsSync(planDir), false);
 });
 
 test('task-brief matches a task id as a whole and keeps its lettered sub-tasks', () => {
@@ -367,6 +463,17 @@ test('task-brief matches a task id as a whole and keeps its lettered sub-tasks',
     assert.equal(result.status, 0, result.stderr);
     assert.match(readFileSync(out, 'utf8'), new RegExp(body));
   }
+});
+
+test('task-brief keeps a nested or indented code block inside its task', () => {
+  const block = ['````md', '```bash', '### Task 9: sample', '```', '````', '  ```', '## Task 8: sample', '  ```'];
+  writeFileSync(join(repo, 'plan-nested.md'), ['### Task 1: One', ...block, '- [ ] criterion one', '', '### Task 2: Two', 'other', ''].join('\n'));
+  const out = join(testRoot, 'nested.md');
+  const result = runScript(repo, 'task-brief', 'plan-nested.md', '1', out);
+  assert.equal(result.status, 0, result.stderr);
+  const brief = readFileSync(out, 'utf8');
+  assert.match(brief, /criterion one/);
+  assert.doesNotMatch(brief, /Task 2/);
 });
 
 test('task-brief refuses a brief that an unclosed code fence would run to the end of the plan', () => {

@@ -24,7 +24,7 @@ After each implementer reports DONE in `razorback:subagent-driven-development` (
 
 ## Mode 2: Standalone Review (Ad-Hoc / Baseline)
 
-Standalone review is for ad-hoc or baseline review: when stuck, before a refactor, after a major feature outside an approved plan, or before merging ad-hoc work. Planned pre-merge external review uses `razorback:pre-merge-review`, which owns the branch-gate, chosen-reviewer, classification, fix, and report flow. A standalone external CLI second opinion stays in its provider skill (`razorback:codex-cli` or `razorback:claude-cli`) under the redaction and policy gate below; do not force it through a plan or clean-HEAD gate.
+Standalone review is for ad-hoc or baseline review: when stuck, before a refactor, or when the user asks for a separate review of ad-hoc work. Planned pre-merge external review uses `razorback:pre-merge-review`, which owns the chosen-reviewer, classification, fix, and report flow. A standalone external CLI second opinion stays in its provider skill (`razorback:codex-cli` or `razorback:claude-cli`) under the redaction and policy gate below; do not force it through a plan or clean-HEAD gate.
 
 Restricted external reviewers in a planned pre-merge review get the lead's sanitized source-backed evidence and report missing evidence without MCP.
 
@@ -89,8 +89,10 @@ fi
 | Harness | How to invoke |
 |---------|---------------|
 | Claude Code / Cursor | Dispatch the `razorback:code-reviewer` plugin agent with the redacted payload as its prompt |
-| Codex | `spawn_agent(task_name="code-review", message=<two-file message>)` |
+| Codex | `spawn_agent(task_name="code-review", message=<two-file message>, fork_turns="none")` |
 | OpenCode | `Task` tool with `general` subagent (two-file message) |
+
+**Isolated context:** the reviewer sees the redacted payload and the repository, never this conversation. If the host cannot exclude the conversation, review inline.
 
 **Two-file message (Codex / OpenCode):** concatenate the body of the plugin's `agents/code-reviewer.md` (at `$SKILL_DIR/../../agents/code-reviewer.md`, frontmatter stripped) and the filled template, redact the result as in step 2, and send that as the subagent's task message.
 
@@ -101,8 +103,8 @@ fi
 ## When to Request Review
 
 - After each task during plan execution: inline by the lead (Mode 1); never a reviewer subagent.
-- Before merging ad-hoc work: standalone (Mode 2). Planned work goes to `razorback:pre-merge-review`.
-- Optional (ad-hoc only): when stuck, before refactoring, after a complex bug fix.
+- After ad-hoc work with no plan: the current agent checks its own diff with the Mode 1 list. Standalone (Mode 2) only when the user asks for it. Planned work goes to `razorback:pre-merge-review`.
+- Optional Mode 2 (ad-hoc only): when stuck, or for a baseline before a refactor.
 
 Plan execution has no standalone dispatch and no per-batch review stops: execute all tasks → optional `razorback:pre-merge-review` → `razorback:finishing-a-development-branch`.
 

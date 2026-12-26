@@ -18,28 +18,31 @@ Announce: "I'm using the executing-plans skill to implement this plan."
 ## Step 1: Load and Review Plan
 
 1. Read the plan; confirm file paths and symbols still match current code.
-2. Real blocker per `razorback:using-razorback` `references/blocker-taxonomy.md` (#3 or #4) → stop and report. Other questions → decide plan-consistently and log (`file:line` + reason).
-3. `TaskCreate` per task.
+2. Real blocker per `razorback:using-razorback` `references/blocker-taxonomy.md` (#3, #4, or #7) → park the affected task and its dependents and continue; stop only when it invalidates the whole plan. Other questions → decide plan-consistently and log (`file:line` + reason).
+3. Add each task to the host's task list, if it has one. The plan checkboxes and commits are the record.
 
 ## Step 2: Execute Tasks
 
 Per task:
-1. Mark `in_progress`.
+1. Mark it in progress in the task list, if there is one.
 2. Read touched code, find callers before changing a symbol, and prove API shapes from current source.
-3. Meet acceptance criteria and run the assigned verification scope. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. The Approach is a starting point: if code shows a better way keeping all binding parts (acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, approved architecture) and external behavior, take it and log (`file:line - chose X over Y because Z`); if it alters a binding part, follow the plan and propose the alternative in the report. Fix failing checks and rerun until green; non-converging failures are blocker #5.
-4. Tick acceptance-criteria checkboxes (`[ ]` → `[x]`), stage the plan file in the task's commit, and `TaskUpdate` completed. Do not pause; continue.
-5. Candidate Mode: log non-required refactor candidates in the report or ADR offer, not the diff; fold in only refactors needed for correctness, testability, or avoiding a brittle patch.
+3. Work test-first (`razorback:test-driven-development`). Meet acceptance criteria and run the assigned verification scope. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. The Approach is a starting point: if code shows a better way keeping all binding parts (acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, approved architecture) and external behavior, take it and log (`file:line - chose X over Y because Z`); if it alters a binding part, follow the plan and propose the alternative in the report. Fix failing checks and rerun until green; non-converging failures are blocker #5.
+4. Review the task's diff: spec compliance, then code quality, including no stub and no weakened check. Fix what you find.
+5. Tick this task's acceptance-criteria checkboxes (`[ ]` → `[x]`) that you verified, and no other task's. Stage the plan file in the task's commit, and update the task list, if there is one. Do not pause; continue.
+6. Candidate Mode: log non-required refactor candidates in the report or ADR offer, not the diff; fold in only refactors needed for correctness, testability, or avoiding a brittle patch.
 
 Return to Step 1 only if new code evidence contradicts the plan (blocker #3 if it fails).
 
 ## Step 3: Pre-merge external review (if chosen)
 
-For `reviewer_choice` `codex` or `claude`: ensure a passing `branch-gate` ledger entry for current HEAD (run now if missing, including the plan's declared Security scope `security-secrets`/`security-deps` — `razorback:security-review`; `none declared` skips them and is noted). Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, and ledger. Preserve its immutable `REVIEW CAMPAIGN` setup, counters, and terminal `REVIEW CAMPAIGN STATUS` verbatim. `none` skips this step.
+For `reviewer_choice` `codex` or `claude`: ensure passing ledger entries for current HEAD for the `affected-change` scope over the whole branch diff and the plan's declared `security-secrets` command (`razorback:security-review`; `none declared` skips it). Do not run the branch gate here: it runs once, in Step 4, after any review fixes, with the rest of the plan's declared Security scope. Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, and ledger. Preserve its immutable `REVIEW CAMPAIGN` setup, counters, and terminal `REVIEW CAMPAIGN STATUS` verbatim. `none` skips this step.
 
 ## Step 4: Complete Development
 
+Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned. It writes the run report; it pushes only with authority.
+
 1. List every worktree and branch this run created.
-2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then pushes, opens the PR, writes the report, and stops before merge. Do not run either check here first: each runs once.
+2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then writes the report, pushes and opens the PR when authorized, and stops before merge. Do not run either check here first: each runs once.
 
 ## Blockers
 
@@ -56,6 +59,10 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 3. Plan-contradicting data (codebase reality invalidates a load-bearing assumption)
 4. Safety-critical ambiguity (security, data integrity, billing, auth) with no plan answer
 5. Unresolvable test failures (repeated fix attempts do not converge)
+6. Spending money the plan does not authorize
+7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
+
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. When you park a task, settle its edits before the next task or check starts: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. Every later check must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. If a reasonable path exists, take it. Full definitions in the taxonomy.
 

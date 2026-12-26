@@ -1,20 +1,23 @@
 <!--
-Rendered into three destinations: PR description (status, what shipped, external review, blockers, next steps),
+Rendered into three destinations: PR description (status, not done, what shipped, external review, blockers, next steps),
 .memories/autonomous-run-YYYY-MM-DD-<slug>.md (full), and the one-line terminal pointer.
 The .html digest sibling (razorback:using-razorback references/digest-kit.md) is opt-in only.
 -->
 
 # Autonomous Execution Report - {{plan_name}}
 
-**Status:** {{status}} <!-- Complete | Blocked | Partial | Awaiting publication approval -->
+**Status:** {{status}} <!-- Complete | Complete - kept local | Blocked | Partial | Awaiting publication approval; SKILL.md Step 3 decides -->
 **Plan:** {{plan_path}}
 **Branch:** {{branch_name}}
-**PR:** {{pr_url}} <!-- "opened after this report: gh pr view <branch>" | "not created — open <creation-url>" | "not created (blocked)" -->
-**Publication authority:** local commit={{local_commit_authority}}; push={{push_authority}}; PR={{pr_authority}} <!-- each value names its source; push/PR add authorized/missing -->
+**PR:** {{pr_url}} <!-- "opened after this report: gh pr view <branch>" | "not created — open <creation-url>" | "not created (blocked)" | "declined" -->
+**Publication authority:** local commit={{local_commit_authority}}; push={{push_authority}}; PR={{pr_authority}} <!-- each value names its source; push/PR add authorized/missing/declined -->
 **Duration:** {{duration}}
 **Phases:** {{phases_complete}}/{{phases_total}} complete
 **Tasks:** {{tasks_complete}}/{{tasks_total}} complete
 **External-model policy:** {{policy_status}} <!-- policy honored (<providers>) | no policy declared — <provider> received the diff | refused: <provider> not allowed; aggregate every external dispatch in the run -->
+
+## Not done
+- {{not_done_item}} <!-- one line each: unmet criterion, blocked task, open Critical or Important finding (file:line, effect), the patch path of parked edits, required check that did not run (with the reason). "None" when empty -->
 
 ## What shipped
 - {{shipped_item_example}} <!-- one line per phase or major task -->
@@ -35,7 +38,7 @@ The .html digest sibling (razorback:using-razorback references/digest-kit.md) is
 - **Cost:** {{cost_note}} <!-- claude: sum .total_cost_usd/.usage across passes; codex: note the absence of per-request counts, never fake a number -->
 
 ## Review campaign
-<!-- Always render. No campaign: "not run" for state/evidence, "0/0" for round/invocations. -->
+<!-- No campaign: replace the list with "not run". -->
 - **State:** {{review_campaign_state}} <!-- clean | capped | blocked | not run -->
 - **Evidence:** {{review_campaign_evidence}} <!-- lead-only | fresh-session | external-reviewed | cross-model-reviewed | not run -->
 - **Round:** {{review_campaign_round}}
@@ -46,6 +49,7 @@ The .html digest sibling (razorback:using-razorback references/digest-kit.md) is
 
 ## Tests
 - {{test_summary}} <!-- e.g. "142 passing, 0 failing", or the failure summary when Blocked -->
+- **Security scope:** {{security_scope_result}} <!-- each command with its result, or "none declared" -->
 
 ## Blockers hit
 - {{blockers_summary}} <!-- "None", or the blocker plus what the user must supply -->

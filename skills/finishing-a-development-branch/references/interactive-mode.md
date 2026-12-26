@@ -15,6 +15,8 @@ Used when the user invokes the skill directly ("finish this branch").
 
 ## Step 1: Verify branch gate
 
+Run Check B (Step 6) first, so uncommitted work is landed or named before the gate and before anything is published.
+
 Run the plan's `branch-gate` scope, or cite a passing ledger entry for current HEAD. Running the branch gate includes running the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`); `none declared` skips them.
 
 If it fails, show the failures and stop:
@@ -38,7 +40,7 @@ Resolve `$BASE_BRANCH` and `$BASE_SHA` with the Autonomous Step 2 lookup chain. 
 
 ## Step 3: Present options
 
-Present exactly these 4 options, no explanation:
+If the request already names the choice ("push it and open a PR"), do that and skip the menu. Discard still needs the typed confirmation. Otherwise present exactly these 4 options, no explanation:
 
 ```
 Implementation complete. What would you like to do?
@@ -53,10 +55,12 @@ Which option?
 
 ## Step 4: Execute choice
 
+In a linked worktree the base is checked out elsewhere, so options 1 and 4 run from that checkout: `cd` there instead of `git checkout <base>`, and delete the feature branch only after Step 5 removes the worktree.
+
 | Option | Commands | Then |
 |--------|----------|------|
-| 1. Merge locally | `git checkout <base>` → `git pull` → `git merge <feature>` → if the merge fast-forwarded to the HEAD Step 1 verified, cite that ledger entry; otherwise `<branch-gate command>` once → if green, `git branch -d <feature>` | Step 5 |
-| 2. Push + PR | `git push -u origin <feature>` → `gh pr create --title "<title>" --body "<Summary bullets + Test Plan checklist>"`; if `gh` fails, walk the Autonomous Step 6 forge ladder | Keep worktree |
+| 1. Merge locally | `git checkout <base>` → `git pull` → `git merge <feature>` → if the merge fast-forwarded to the HEAD Step 1 verified, cite that ledger entry; otherwise `<branch-gate command>` once → if green, `git branch -d <feature>`; if red, do not push: repair it, or show the failure and ask before you undo the merge | Step 5 |
+| 2. Push + PR | `git push -u origin <feature>` → `gh pr create --base "$BASE_BRANCH" --title "<title>" --body "<Summary bullets + Test Plan checklist>"`; if `gh` fails, walk the Autonomous Step 6 forge ladder | Keep worktree |
 | 3. Keep as-is | Report: "Keeping branch <name>. Worktree preserved at <path>." | Keep worktree |
 | 4. Discard | Show branch, commit list, and worktree path. Require the user to type `discard`. Then `git checkout <base>` → `git branch -D <feature>` | Step 5 |
 

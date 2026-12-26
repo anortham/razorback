@@ -115,12 +115,12 @@
           <tr>
             <th scope="row">Long plan runs</th>
             <td data-label="A bare agent">No rule for when to stop, and no saved state when the context compacts.</td>
-            <td data-label="With razorback">After you approve the design or the plan, the run needs no per-task confirmation. It stops only for five kinds of real blocker. With Goldfish installed, it writes a checkpoint for a key decision, a surprising failure, or unfinished work.</td>
+            <td data-label="With razorback">After you approve the design or the plan, the run needs no per-task confirmation. It stops only for seven kinds of real blocker, and a blocker stops only its task and the tasks that depend on it. With Goldfish installed, it writes a checkpoint for a key decision, a surprising failure, or unfinished work.</td>
           </tr>
           <tr>
             <th scope="row">Tests</th>
             <td data-label="A bare agent">Test order and test scope are up to the agent.</td>
-            <td data-label="With razorback">A failing test comes first on every task. Focused tests run in the inner loop. The full suite runs once at the branch gate. Repeats need a changed condition or hypothesis. Slow suites such as browser tests run once at the branch gate against the whole batch, never after each task.</td>
+            <td data-label="With razorback">A failing test comes first on every task. Focused tests run in the inner loop. The full suite runs once at the branch gate, after any review fixes. Repeats need a changed condition or hypothesis. Slow suites such as browser tests run once at the branch gate against the whole batch, never after each task.</td>
           </tr>
           <tr>
             <th scope="row">Review</th>
@@ -210,7 +210,7 @@
             </div>
             <div>
               <dt>Razorback</dt>
-              <dd>The lead reviews each task inline, spec first, then code quality. A pre-merge reviewer makes exactly two calls, one general and one security. The lead checks each finding against the current code and fixes the real ones.</dd>
+              <dd>The lead reviews each task inline, spec first, then code quality. A pre-merge reviewer makes exactly two calls, one general and one security. The lead checks each finding against the current code and fixes the real ones. The full suite does not run here; it runs once in the finish step.</dd>
             </div>
           </dl>
         </li>
@@ -223,7 +223,7 @@
             </div>
             <div>
               <dt>Razorback</dt>
-              <dd>Runs the branch gate, including the secrets scan and dependency audit. It writes a morning report to <code>.memories/</code> in one commit, pushes, and opens the pull request. It never merges.</dd>
+              <dd>Runs the branch gate, including the secrets scan and dependency audit. It writes a morning report to <code>.memories/</code> in one commit, pushes, and opens the pull request. If a criterion is not met or a serious finding is still open, the status is <code>Partial</code> and the pull request is a draft. It never merges.</dd>
             </div>
           </dl>
         </li>
@@ -253,7 +253,7 @@
               <dt>Bounded</dt>
               <dd>A change to a flow that already exists, with one or two consequential choices. A short design in chat; the agent waits for your answer only on choices you have not made. No spec file.</dd>
               <dt>Architectural</dt>
-              <dd>A new project, subsystem, or interface change. Two or three approaches, an architecture check, a written spec you review, then a plan.</dd>
+              <dd>A new project, subsystem, or interface change. Two or three approaches, an architecture check, a written spec you review, then a plan if the work needs a handoff, more than one session, or parallel workers.</dd>
             </dl>
             <p>Clear, low-consequence work skips brainstorming. The agent judges by uncertainty and consequence, not by the size of the diff. A path upgrades when hidden complexity appears and downgrades when the task turns out simpler. It asks a question only when the answer changes what gets built and nothing already answers it; otherwise it states its call as a proposal you can correct.</p>
           </div>
@@ -275,13 +275,15 @@
 
       <div class="stops">
         <h3>Where it stops</h3>
-        <p>After you approve the plan, the run stops for only five reasons:</p>
+        <p>After you approve the plan, a task stops for only seven reasons. The tasks that depend on it wait too; the others finish:</p>
         <ol class="blockers">
           <li>Credentials, login, or the environment are broken and the plan gives no way to recover.</li>
           <li>A destructive action, such as deleting data, a force-push, or a production migration, that the plan did not authorize.</li>
           <li>The code contradicts a key assumption of the plan, so its approach no longer works.</li>
           <li>A safety-critical choice about security, data integrity, billing, or auth has two plausible readings and the plan does not decide.</li>
           <li>Test failures that repeated fix attempts cannot resolve.</li>
+          <li>Spending money that the plan does not authorize.</li>
+          <li>A product decision that changes what users get and that no source answers.</li>
         </ol>
         <p>
           The agent decides everything else, such as naming, style, small design choices, a better approach than the plan's that keeps its contracts, or a small bug next
@@ -324,7 +326,7 @@
         </li>
         <li>
           <h3>Allow push and PR up front for an unattended finish</h3>
-          <p>Approval allows local commits only. Answer the push and PR question with yes or no in the same reply. Without that answer, the run stops once at the end with <code>Status: Awaiting publication approval</code>.</p>
+          <p>Approval allows local commits only. Answer the push and PR question with yes or no in the same reply. A no is final: the run keeps the branch local and does not ask again. Without that answer, the run stops once at the end with <code>Status: Awaiting publication approval</code>.</p>
           <p class="say"><span class="say-label">Say</span> <code>approved, push and PR</code></p>
           <a class="skill-ref" href="https://github.com/anortham/razorback/blob/main/skills/finishing-a-development-branch/SKILL.md">finishing-a-development-branch</a>
         </li>
@@ -460,7 +462,7 @@
         <div class="skill-group">
           <h3>Review and ship</h3>
           <ul>
-            <li id="skill-pre-merge-review"><a href="https://github.com/anortham/razorback/blob/main/skills/pre-merge-review/SKILL.md"><code data-skill="pre-merge-review">pre-merge-review</code></a> Optional review by codex or claude after the branch is green: one general pass and one security pass.</li>
+            <li id="skill-pre-merge-review"><a href="https://github.com/anortham/razorback/blob/main/skills/pre-merge-review/SKILL.md"><code data-skill="pre-merge-review">pre-merge-review</code></a> Optional review by codex or claude after all tasks pass their checks: one general pass and one security pass.</li>
             <li id="skill-running-review-councils"><a href="https://github.com/anortham/razorback/blob/main/skills/running-review-councils/SKILL.md"><code data-skill="running-review-councils">running-review-councils</code></a> On request: several reviewers, one topic each, over a diff or a subsystem. Writes one findings file for a later fix session.</li>
             <li id="skill-managing-review-campaigns"><a href="https://github.com/anortham/razorback/blob/main/skills/managing-review-campaigns/SKILL.md"><code data-skill="managing-review-campaigns">managing-review-campaigns</code></a> Caps repeated or multi-reviewer reviews with a fixed setup, a round limit, and a call budget.</li>
             <li id="skill-finishing-a-development-branch"><a href="https://github.com/anortham/razorback/blob/main/skills/finishing-a-development-branch/SKILL.md"><code data-skill="finishing-a-development-branch">finishing-a-development-branch</code></a> Runs the branch gate, writes the morning report, pushes, and opens a pull request. Stops before merge.</li>

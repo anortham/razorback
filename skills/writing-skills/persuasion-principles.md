@@ -43,7 +43,7 @@ LLMs respond to the same persuasion principles as humans. Understanding this psy
 **How it works in skills:**
 - Require announcements: "Announce skill usage"
 - Force explicit choices: "Choose A, B, or C"
-- Use tracking: TaskCreate for checklists
+- Use tracking: a visible checklist
 
 **When to use:**
 - Ensuring skills are actually followed
@@ -90,8 +90,8 @@ LLMs respond to the same persuasion principles as humans. Understanding this psy
 
 **Example:**
 ```markdown
-✅ Checklists without TaskCreate tracking = steps get skipped. Every time.
-❌ Some people find TaskCreate helpful for checklists.
+✅ Every run ticks each checklist step as it finishes.
+❌ Some people find it helpful to tick checklist steps.
 ```
 
 ### 5. Unity

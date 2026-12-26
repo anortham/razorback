@@ -10,7 +10,7 @@ Write a `goldfish:checkpoint` only when it carries information a later session n
 2. **Pre-review** — before pre-merge external review begins (if a reviewer was chosen): reviewer choice, diff range, verification strategy, the immutable REVIEW CAMPAIGN setup and current counters.
 3. **Post-review** — after pre-merge external review completes: findings, classifications, fix commits, and the terminal `REVIEW CAMPAIGN STATUS` block.
 
-`razorback:finishing-a-development-branch` owns the checkpoint of an unfinished stop at the end of the run. A run that ends with an open PR saves no further checkpoint.
+`razorback:finishing-a-development-branch` owns the checkpoint of an unfinished stop at the end of the run. A run that ends `Complete` saves no further checkpoint.
 
 ## Rules
 

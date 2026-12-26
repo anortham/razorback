@@ -81,6 +81,18 @@ function lastJsonValue(text) {
   return text.slice(lastStart, lastEnd);
 }
 
+// With --json-schema, claude can put the review in structured_output and leave prose, or nothing, in result.
+function isProse(text) {
+  if (typeof text !== 'string') return false;
+  const chunk = lastJsonValue(text);
+  if (chunk === null) return !text.includes('{');
+  try {
+    return !isRecord(JSON.parse(chunk));
+  } catch {
+    return true;
+  }
+}
+
 function parseText(text) {
   if (typeof text !== 'string') reject('malformed result envelope');
   const chunk = lastJsonValue(text);
@@ -107,6 +119,7 @@ function normalize(envelope) {
   }
   for (const key of ['text', 'result']) {
     if (!Object.hasOwn(envelope, key)) continue;
+    if (candidates.length > 0 && isProse(envelope[key])) continue;
     candidates.push(parseText(envelope[key]));
   }
 
@@ -164,7 +177,7 @@ function validateReview(review) {
   if (!Array.isArray(review.files_inspected) || review.files_inspected.length === 0) {
     reject('incomplete review output');
   }
-  if (review.files_inspected.some((file) => !nonEmptyString(file)) || new Set(review.files_inspected).size !== review.files_inspected.length) {
+  if (review.files_inspected.some((file) => !nonEmptyString(file))) {
     reject('incomplete review output');
   }
   if (!Array.isArray(review.commands_run) || review.commands_run.some((command) => !nonEmptyString(command))) {
@@ -188,6 +201,10 @@ try {
     reject('malformed result file');
   }
   const normalized = normalize(input);
+  // OpenAI schemas drop uniqueItems, so a complete review can name a file twice.
+  if (isRecord(normalized) && Array.isArray(normalized.files_inspected)) {
+    normalized.files_inspected = [...new Set(normalized.files_inspected)];
+  }
   validateReview(normalized);
   process.stdout.write(`${JSON.stringify(normalized)}\n`);
 } catch (error) {

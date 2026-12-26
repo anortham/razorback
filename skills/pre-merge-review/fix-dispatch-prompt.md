@@ -49,9 +49,10 @@ Fresh implementer dispatch (delegation available):
 
     ## Your job
 
-    1. Apply the minimum change that resolves the finding.
-    2. Add or update the test that would have caught it (real-bug findings;
-       skip when a test is not meaningful for a real-improvement). Iterate on that
+    1. Add or update the test that would have caught it, and see it fail for the
+       reason in the finding (real-bug findings; skip when a test is not
+       meaningful for a real-improvement). Do not weaken an existing test.
+    2. Apply the minimum change that resolves the finding. Iterate on that
        test alone through the runner's own filter until it passes.
     3. Then run the assigned verification scope from the plan once:
 
@@ -61,7 +62,10 @@ Fresh implementer dispatch (delegation available):
 
        It must pass before you commit. Do not run broader scopes unassigned.
 
-    4. Commit as `fix(review): <finding short title>`. One commit per finding.
+    4. Commit mode: [serial-worker-commit | parallel-lead-commit].
+       serial-worker-commit: stage only your files and commit as
+       `fix(review): <finding short title>`, one commit per finding.
+       parallel-lead-commit: do not run `git add` or `git commit`; the lead does.
 
     ## Report format (required)
 
@@ -70,7 +74,8 @@ Fresh implementer dispatch (delegation available):
     **Status:** DONE | BLOCKED
 
     - What you changed (file:line references)
-    - Commit SHA (first 7 chars)
+    - The new test's failing run before the fix: command and failure message
+    - Commit SHA (first 7 chars), or `uncommitted` in parallel-lead-commit
     - Verification scope, command, commit SHA, result, and timestamp
     - **API-shape evidence** - the search or file read that confirmed any symbol names, function signatures, config shapes, route names, CLI flags, or public contracts you relied on
     - Observations for the morning report's judgment-calls log

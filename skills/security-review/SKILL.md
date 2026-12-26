@@ -11,13 +11,15 @@ Canonical home of razorback's security lane: two scan scopes at the branch gate,
 
 ## Scan Scopes
 
-The plan declares the real commands for each scope or writes `none declared`; silence is not allowed, and `none declared` is rendered in the morning report. Both scopes run at the branch gate before push or PR. The quick-fix tier (razorback:fixing-small-issues) already defers suite-level verification to the branch gate.
+The plan declares the real commands for each scope or writes `none declared`; silence is not allowed, and `none declared` is rendered in the morning report. Both scopes run at the branch gate before push or PR; `security-secrets` also runs before an external review, because that review sends the diff out. The quick-fix tier (razorback:fixing-small-issues) already defers suite-level verification to the branch gate.
 
 For a missing declared scanner or a security finding, diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains, with the branch kept local (no push, no PR). Missing tooling becomes blocker taxonomy #1, and a non-converging finding becomes the applicable blocker, only after safe, plan-consistent recovery paths are exhausted. Recovery never weakens the gates below or substitutes an unapproved scanner skip.
 
-### `security-secrets` — whole-tree secrets scan
+### `security-secrets` — secrets scan of the tree and outgoing commits
 
 Example default: `gitleaks detect`. **Any finding is a HARD GATE: no push, no PR.** Suppress false positives only in the tool's own baseline/ignore mechanism and record each suppression in the morning report as a judgment call.
+
+The scan covers the current files and every commit to be pushed. When the declared scanner reads only files, also search the added lines in `git log -p -m HEAD --not --remotes` (the commits a push would send, merges included), without printing any match. A secret that a later commit deleted is still a finding, because the push sends the older commit too. Remove it from the commit that added it, then rescan. Rewrite history only as far as the user's and project's rules allow; otherwise stop and ask. Tell the user to rotate the credential. Never suppress a real secret. For a secret in commits already on the remote, report it and leave that history alone.
 
 ### `security-deps` — dependency/CVE audit
 

@@ -19,11 +19,11 @@ Read `references/harness-dispatch.md` before first dispatch for harness dispatch
 
 Set `SKILL_DIR=<this skill's absolute directory>` at the start of every shell command that invokes a helper script (shell vars do not persist across calls).
 
-1. Read the plan once and `TaskCreate` per task. If the plan names a Spec, read that too — conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
+1. Read the plan once and add each task to the host's task list, if it has one; the ledger is the record. If the plan names a Spec, read that too — conflicts resolve against the spec; without a reachable spec, note in the ledger that rulings are provisional.
 2. Read the ledger: `ws=$("$SKILL_DIR/scripts/sdd-workspace" PLAN_FILE) && cat "$ws/progress.md"`. Trust it only if line 1 names this plan file; ignore other ledgers or a stray `.razorback/sdd/progress.md`.
 3. Tasks complete **with a named commit** in `git log` are DONE. Missing, `pending`, or unverifiable SHAs are **INCOMPLETE** (`parallel-lead-commit` crash window): check `git status`, inspect owned files, then re-review and commit per Commit Mode Contract or re-dispatch.
 4. Read the plan's code areas so review catches drift.
-5. Validate `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together (disjoint file ownership, no ordering dependency, `Serialization required: No`). Serialized lanes require `Serialization required: Yes` + `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
+5. Validate `## Parallel Execution Contract`: a safe batch with 2+ eligible tasks dispatches together (disjoint file ownership, no unhandled shared resource, no ordering dependency, `Serialization required: No`). Before you call a batch safe, open the script behind each task's assigned command (`package.json`, Makefile, and the files they call) and write in the ledger which database, port, or output it resets, binds, or writes. When two tasks share one, handle it: give each worker its own instance, or have the lead run those commands one at a time and say so in both briefs. The batch is then safe and goes out together. Serialized lanes require `Serialization required: Yes` + `Dependency reason`. Serializing a safe batch requires a recorded dependency or tool limitation — caution is not one.
 6. **Pre-dispatch conflict scan:** before Task 1, read `references/preflight.md`, write its conflict table to the ledger, and rule on every conflict.
 
 ## Step 2: Dispatch Implementer Subagent
@@ -44,13 +44,15 @@ Copy one mode into every dispatch and fix prompt:
 
 Approved scope authorizes local commits. If user/host rules forbid commits, preserve the reviewed diff and report that boundary; never fabricate a SHA.
 
+**Lead tick (`serial-worker-commit`):** after you approve the task, tick its verified acceptance-criteria checkboxes. Commit only the plan file, once, at the end of the serial lane.
+
 **Lead staging (`parallel-lead-commit`):** tick the task's acceptance-criteria checkboxes. When the checkpoint policy calls for a checkpoint, the lead writes it before the commit. Explicitly stage the reviewed task's owned files plus the plan file, and that checkpoint artifact when one exists — `git add <owned paths> <plan file> [<checkpoint>]` — then commit. Never `git add -A`, `git add .`, or `git commit -a` (sibling workers hold unreviewed edits).
 
 **Commit before you record:** commit first, then write the durable-progress line with the real commit SHA.
 
 ## File Handoffs
 
-Helpers live in `"$SKILL_DIR/scripts/"` (`sdd-workspace`, `task-brief`, `review-package`). Run by absolute path from the working tree (`-C DIR` for another checkout). `"$SKILL_DIR/scripts/task-brief" PLAN_FILE N` writes `task-N-brief.md` (worker writes `task-N-report.md` beside it); `"$SKILL_DIR/scripts/review-package" PLAN_FILE BASE HEAD` builds the lead's focused diff (no reviewer subagents). Details and exit codes: `references/ledger.md`.
+Helpers live in `"$SKILL_DIR/scripts/"` (`sdd-workspace`, `task-brief`, `review-package`). Run by absolute path from the working tree (`-C DIR` for another checkout). `"$SKILL_DIR/scripts/task-brief" PLAN_FILE N` writes `task-N-brief.md` (worker writes `task-N-report.md` beside it); `"$SKILL_DIR/scripts/review-package" PLAN_FILE BASE HEAD` builds the lead's focused diff (no reviewer subagents); in `parallel-lead-commit` nothing is committed yet, so use `PLAN_FILE BASE --worktree <owned paths>`. Details and exit codes: `references/ledger.md`.
 
 ## Durable Progress
 
@@ -82,9 +84,13 @@ One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt
 
 **Severity:** Critical/Important enter Step 4; Minor → `minor (deferred)` ledger line for Step 4a.
 
-**Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). Procedure: `references/fix-loop.md`.
+**Review cap: 3 iterations**, then an optional reframed 4th attempt (`./fix-prompt.md`, skip if no honest reframe exists), then **Cap adjudication** (Contested / Real but deferred / Real and load-bearing → blocker #5; log every ruling). A real Critical or Important finding left open makes the run `Partial`. Procedure: `references/fix-loop.md`.
 
-**Approved:** `parallel-lead-commit` → lead stages/commits per contract. Either mode → `TaskUpdate` complete and continue.
+**Approved:** first run each check that the worker reported as `not run` because the brief gives it to you. `parallel-lead-commit` → lead stages/commits per contract. A reported sibling failure → rerun that worker's check after the sibling task lands, before you mark the task complete. Either mode → mark the task complete and continue.
+
+**Worker reports BLOCKED:** check the claim in source first. Missing context or a wrong brief → answer it and resume the worker. A repairable failure → Step 4. A real blocker → park that task and its dependents, record it in the ledger, and run the remaining tasks.
+
+**Not complete** (parked, or a real finding left open): settle its uncommitted edits now (see Blockers).
 
 ## Step 4: Fixes
 
@@ -92,13 +98,15 @@ Read `references/fix-loop.md` before every fix round (even if read earlier): it 
 
 ## Step 4a: Pre-merge external review (if chosen)
 
-Reviewer `codex` or `claude`: ensure a passing `branch-gate` ledger entry for current HEAD (run now if missing, including the plan's declared Security scope `security-secrets`/`security-deps` — `razorback:security-review`; `none declared` skips them). Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, verification ledger, and deferred ledger lines (`none` skips Step 4a). It owns the bounded campaign: one general pass plus one security pass, fixes, local verification (no post-fix external re-review), and terminal `REVIEW CAMPAIGN STATUS`. Then Step 5.
+Reviewer `codex` or `claude`: ensure passing ledger entries for current HEAD for the `affected-change` scope over the whole branch diff and the plan's declared `security-secrets` command (`razorback:security-review`; `none declared` skips it). Do not run the branch gate here: it runs once, in Step 5, after any review fixes, with the rest of the plan's declared Security scope. Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, verification ledger, and deferred ledger lines (`none` skips Step 4a). It owns the bounded campaign: one general pass plus one security pass, fixes, local verification (no post-fix external re-review), and terminal `REVIEW CAMPAIGN STATUS`. Then Step 5.
 
 ## Step 5: Complete
 
-1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong.
+Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned.
+
+1. **Collect rulings:** list every `Ruling:` and `cap ruling` ledger line under "Rulings I made", in order, with cost if wrong. List every `minor (deferred)` line for the report's Next steps; the cleanup deletes the ledger.
 2. **Finish:** list every worktree and branch this run or a subagent created, then run `razorback:finishing-a-development-branch` with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`. Do not run either check here first: each runs once.
-3. **Clean up only after the finish skill reports `Complete`:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
+3. **Clean up only after the finish skill reports `Complete`** (kept local counts)**:** run `"$SKILL_DIR/scripts/sdd-workspace" --cleanup PLAN_FILE` (handling in `references/ledger.md`; never delete by hand; keep workspace on non-`Complete` outcomes).
 
 ## Blockers
 
@@ -114,6 +122,10 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 3. Plan-contradicting data (codebase reality invalidates a load-bearing assumption)
 4. Safety-critical ambiguity (security, data integrity, billing, auth) with no plan answer
 5. Unresolvable test failures (repeated fix attempts do not converge)
+6. Spending money the plan does not authorize
+7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
+
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. When you park a task, settle its edits before the next task or check starts: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. Every later check must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. Full definitions in the taxonomy.
 
