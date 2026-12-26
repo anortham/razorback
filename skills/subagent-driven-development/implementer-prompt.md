@@ -99,7 +99,8 @@ Dispatch one implementer subagent:
     - Run the lowest-cost repo-defined command that proves the changed behavior: the
       repo's runner narrowed with its own filter (file, name pattern, or id). Never invent
       a runner. After a failure, rerun only the failing test ids until they pass, then the
-      assigned scope once; capture wide output to a file instead of rerunning to read it.
+      assigned scope once; capture wide output to `task-N-<name>.log` beside the report file
+      instead of rerunning to read it.
     - State the invariant each assigned test, replay, metric, or acceptance gate proves; for
       replay/metric evidence, separate hard gates from report-only metrics.
     - If assigned verification fails, find the cause, repair it, and rerun. Report BLOCKED only

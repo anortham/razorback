@@ -401,6 +401,7 @@ test('review-package --worktree packages only the named uncommitted files and le
   assert.equal(pack('HEAD').status, 2);
 
   writeFileSync(join(dirname(path), 'progress.md'), '# Razorback SDD ledger — plan: plan-a.md\n');
+  writeFileSync(join(dirname(path), 'task-1-test-output.log'), 'ok\n');
   const cleanup = runScript(checkout, 'sdd-workspace', '--cleanup', 'plan-a.md');
   assert.equal(cleanup.status, 0, cleanup.stderr);
 });

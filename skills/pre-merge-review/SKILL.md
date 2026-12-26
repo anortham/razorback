@@ -90,7 +90,7 @@ Use `$REVIEW_PROMPT_FILE` for one pass, then clean up the prompt file and any la
 
 The reviewer-prompts file captures each pass directly to `$OUT_DIR/reviewer-output-$PASS.json` (`reviewer-output-general.json`, then `reviewer-output-security.json`) and validates it once with `validate-review-output` against `schemas/review-output.schema.json`, writing `$OUT_DIR/reviewer-normalized-$PASS.json`. Read the normalized files; do not validate a pass a second time.
 
-Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, close the campaign `blocked`, and return to the caller's finish step, which runs the gate, commits the report with `Status: Blocked`, and does not push. Do not end the run here. A run of 10-20+ minutes is working, not stuck.
+Do not gate on `jq -e '.findings[]'`; it exits 4 on a valid empty array. Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry. Reviewer unavailability (auth failure, rate limit, empty stdout, 30-min failsafe timeout, or schema violation / malformed output) maps to blocker taxonomy #1 (never #5): record `$OUT_DIR/reviewer-stderr-$PASS.log`, close the campaign `blocked`, and return to the caller's finish step, which runs the gate, commits the report with `Status: Blocked`, and does not push. Do not end the run here. A run of 10-20+ minutes is working, not stuck: when the host limits foreground commands, run each pass as its own background command and wait for it.
 
 Merge both outputs into one list, tagging each finding `general` / `security`. Cost: claude sums `.total_cost_usd` and `.usage` across both passes; codex reports no per-request counts, so note the absence.
 
@@ -112,7 +112,7 @@ Dedupe: both passes flagging the same file, lines, and root issue collapse into 
 
 ## Step 5: Apply fixes
 
-Evidence first either way. With delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files, and then in `parallel-lead-commit` mode: the workers do not stage or commit, and the lead commits each finding's files after it reads the diff. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
+Evidence first either way. Fix small findings (about 20 lines or fewer) yourself, in one pass. For larger ones, with delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files, and then in `parallel-lead-commit` mode: the workers do not stage or commit, and the lead commits each finding's files after it reads the diff. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
 
 ## Step 6: Local confirmation
 

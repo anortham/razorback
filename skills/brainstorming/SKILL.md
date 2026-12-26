@@ -56,7 +56,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 
 **Re-classify on new evidence:** hidden complexity discovered mid-task upgrades the path (stop, say so, step up). A task that turns out simpler than it looked, once you understand it, takes the lighter path (say so, continue).
 
-**Terminal states:** Architectural → `razorback:writing-plans` when the work crosses a plan boundary (handoff, several sessions, or parallel workers); otherwise implement directly from the approved spec and finish as in Bounded. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
+**Terminal states:** Architectural → `razorback:writing-plans` when the work crosses a plan boundary (handoff, several sessions, or parallel workers) or the user chose a pre-merge reviewer, because only a plan run calls the reviewer; otherwise implement directly from the approved spec and finish as in Bounded. Bounded → execution. Spike → recommendation. Triage/downgrade → direct work.
 
 **Anti-patterns:** **Ceremony for clear work** (skip design rounds when the request settles choices) and **Silent consequential choices.** (name hard-to-reverse or shared-contract choices before coding, however small the diff).
 

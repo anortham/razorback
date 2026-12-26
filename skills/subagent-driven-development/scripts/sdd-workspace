@@ -197,7 +197,7 @@ try {
   if (process.argv[4] === 'cleanup') {
     if (!existing) process.exit(0);
     if (!ledgerMatches(dir, planPath, rootPath)) fail('missing or mismatched plan ledger');
-    const artifact = /^(progress\.md|task-[a-zA-Z0-9.]+-(brief|report)\.md|review-[a-f0-9]+\.\.(worktree-)?[a-f0-9]+\.diff)$/;
+    const artifact = /^(progress\.md|task-[a-zA-Z0-9.]+-(brief|report)\.md|task-[a-zA-Z0-9.]+-[a-zA-Z0-9.-]+\.log|review-[a-f0-9]+\.\.(worktree-)?[a-f0-9]+\.diff)$/;
     for (const name of files) {
       if (!artifact.test(name)) fail(`unknown workspace file: ${name}`);
     }

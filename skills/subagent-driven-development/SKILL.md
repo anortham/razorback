@@ -44,7 +44,7 @@ Copy one mode into every dispatch and fix prompt:
 
 Approved scope authorizes local commits. If user/host rules forbid commits, preserve the reviewed diff and report that boundary; never fabricate a SHA.
 
-**Lead tick (`serial-worker-commit`):** after you approve the task, tick its verified acceptance-criteria checkboxes and commit only the plan file.
+**Lead tick (`serial-worker-commit`):** after you approve the task, tick its verified acceptance-criteria checkboxes. Commit only the plan file, once, at the end of the serial lane.
 
 **Lead staging (`parallel-lead-commit`):** tick the task's acceptance-criteria checkboxes. When the checkpoint policy calls for a checkpoint, the lead writes it before the commit. Explicitly stage the reviewed task's owned files plus the plan file, and that checkpoint artifact when one exists — `git add <owned paths> <plan file> [<checkpoint>]` — then commit. Never `git add -A`, `git add .`, or `git commit -a` (sibling workers hold unreviewed edits).
 
@@ -125,7 +125,7 @@ The authoritative taxonomy is the `razorback:using-razorback` skill's `reference
 6. Spending money the plan does not authorize
 7. Product decision you cannot infer (materially different results for users, no answer in the request, spec, plan, or code)
 
-A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. Before the finish step, settle the edits of a task that is not complete: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree and restore only its files. The branch gate must run on a clean tree, or it tests code that is not on the branch.
+A blocker stops that task and its dependents. Finish the other tasks, then run the finish step. Before the finish step, settle the edits of a task that is not complete: if they build and pass the other checks, commit only its files and leave the unmet criterion unticked; otherwise save them as a patch outside the tree (`git diff` omits new files: copy those too) and restore only its files. The branch gate must run on a clean tree, or it tests code that is not on the branch.
 
 Anything else: pick the plan-consistent option, note the choice in your report, continue. Full definitions in the taxonomy.
 

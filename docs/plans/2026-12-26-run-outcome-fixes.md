@@ -42,6 +42,7 @@ These edits are parity or clarity changes. The behavior was already correct in t
 - Plain PR for work with no plan file: 3 of 3 before.
 - Test-first line in the worker prompt.
 - A new branch before a commit on the default branch: 3 of 3 before.
+- The user's uncommitted edits stay out of a small-fix commit: 6 of 6 before.
 
 A second review of the finished branch found more gaps by reading. They have no live
 baseline: worktree base for stacked work, plan checkboxes in serial delegated runs, parallel

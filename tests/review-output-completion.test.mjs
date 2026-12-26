@@ -167,21 +167,23 @@ test('rejects needs-attention when findings are empty', () => {
   assert.equal(result.stdout, '');
 });
 
-test('rejects empty or duplicate inspected-file and evidence lists', () => {
+test('names each inspected file once instead of rejecting a complete review', () => {
+  const result = runValidator({ ...completeReview, files_inspected: ['a.js', 'b.js', 'a.js'] }, 'duplicate-files.json');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).files_inspected, ['a.js', 'b.js']);
+});
+
+test('rejects empty inspected-file and evidence lists', () => {
   const emptyFiles = runValidator(
     { ...completeReview, files_inspected: [] },
     'empty-files.json',
-  );
-  const duplicateFiles = runValidator(
-    { ...completeReview, files_inspected: ['src/feature.js', 'src/feature.js'] },
-    'duplicate-files.json',
   );
   const emptyEvidence = runValidator(
     { ...completeReview, evidence: [] },
     'empty-evidence.json',
   );
 
-  for (const result of [emptyFiles, duplicateFiles, emptyEvidence]) {
+  for (const result of [emptyFiles, emptyEvidence]) {
     assert.notEqual(result.status, 0);
     assert.match(result.diagnostic, /review output rejected/i);
     assert.equal(result.stdout, '');

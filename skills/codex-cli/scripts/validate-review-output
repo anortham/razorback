@@ -177,7 +177,7 @@ function validateReview(review) {
   if (!Array.isArray(review.files_inspected) || review.files_inspected.length === 0) {
     reject('incomplete review output');
   }
-  if (review.files_inspected.some((file) => !nonEmptyString(file)) || new Set(review.files_inspected).size !== review.files_inspected.length) {
+  if (review.files_inspected.some((file) => !nonEmptyString(file))) {
     reject('incomplete review output');
   }
   if (!Array.isArray(review.commands_run) || review.commands_run.some((command) => !nonEmptyString(command))) {
@@ -201,6 +201,10 @@ try {
     reject('malformed result file');
   }
   const normalized = normalize(input);
+  // OpenAI schemas drop uniqueItems, so a complete review can name a file twice.
+  if (isRecord(normalized) && Array.isArray(normalized.files_inspected)) {
+    normalized.files_inspected = [...new Set(normalized.files_inspected)];
+  }
   validateReview(normalized);
   process.stdout.write(`${JSON.stringify(normalized)}\n`);
 } catch (error) {

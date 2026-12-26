@@ -127,6 +127,10 @@ test('source control is reconciled before the gate, so the gate runs once on the
   assert.match(read('skills/subagent-driven-development/SKILL.md'), /\*\*Lead tick \(`serial-worker-commit`\):\*\*/);
 });
 
+test('a chosen reviewer always gets a plan run, because Plain finish has no review step', () => {
+  assert.match(read('skills/brainstorming/SKILL.md'), /or the user chose a pre-merge reviewer, because only a plan run calls the reviewer/);
+});
+
 test('parallel fix workers do not share the index', () => {
   assert.match(read('skills/pre-merge-review/fix-dispatch-prompt.md'), /parallel-lead-commit: do not run `git add` or `git commit`/);
 });
