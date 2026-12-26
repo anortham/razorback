@@ -88,6 +88,7 @@ Dispatch one implementer subagent:
     Worker red/green scope (per change): [worker-red-green command from plan]
     Worker ceiling (once, on the final tree): [worker-ceiling command from plan]
 
+    - If the brief says the lead runs a command, do not run it. Report it as not run.
     - Run the lowest-cost repo-defined command that proves the changed behavior: the
       repo's runner narrowed with its own filter (file, name pattern, or id). Never invent
       a runner. After a failure, rerun only the failing test ids until they pass, then the

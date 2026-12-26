@@ -14,6 +14,13 @@ test('systematic-debugging owns the after-failure loop: ids first, wide command 
   assert.match(skill, /The wide test command ran at most twice/);
 });
 
+test('a filtered pass counts only when the intended test is named', () => {
+  const skill = read('skills/verification-before-completion/SKILL.md');
+
+  assert.match(skill, /After a filtered run, each intended test is named in the output/);
+  assert.match(skill, /a filter that matched no test/);
+});
+
 test('failure points in the execution skills point at the loop instead of the wide command', () => {
   const tdd = read('skills/test-driven-development/SKILL.md');
   assert.match(tdd, /Run only the new test: the project runner narrowed with its own filter/);

@@ -6,7 +6,7 @@
  * (not system.transform) to avoid per-turn token bloat and multi-system-message
  * issues with some models (Qwen, etc).
  *
- * The plugin injects the shared razorback bootstrap verbatim, then appends
+ * The plugin removes the frontmatter and the blocks for other harnesses, then appends
  * OpenCode-specific tool mapping so the execution model stays consistent
  * across harnesses.
  */

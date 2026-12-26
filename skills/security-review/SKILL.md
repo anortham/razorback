@@ -19,7 +19,7 @@ For a missing declared scanner or a security finding, diagnose, repair, and reru
 
 Example default: `gitleaks detect`. **Any finding is a HARD GATE: no push, no PR.** Suppress false positives only in the tool's own baseline/ignore mechanism and record each suppression in the morning report as a judgment call.
 
-The scan covers the current files and every commit to be pushed. When the declared scanner reads only files, also search the added lines of each commit in `git log -p <base>..HEAD`, without printing any match. A secret that a later commit deleted is still a finding, because the push sends the older commit too. Remove it from the commit that added it, then rescan. Rewrite history only as far as the user's and project's rules allow; otherwise stop and ask. Tell the user to rotate the credential. Never suppress a real secret.
+The scan covers the current files and every commit to be pushed. When the declared scanner reads only files, also search the added lines in `git log -p -m HEAD --not --remotes` (the commits a push would send, merges included), without printing any match. A secret that a later commit deleted is still a finding, because the push sends the older commit too. Remove it from the commit that added it, then rescan. Rewrite history only as far as the user's and project's rules allow; otherwise stop and ask. Tell the user to rotate the credential. Never suppress a real secret. For a secret in commits already on the remote, report it and leave that history alone.
 
 ### `security-deps` — dependency/CVE audit
 

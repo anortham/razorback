@@ -101,6 +101,16 @@ const CASES = [
     mutation: 'Treating a 0 or 1 flag as a secret by variable name alone blocks every payload that contains that digit.',
   },
   {
+    name: 'short multi-digit values still fail closed',
+    input: 'pin 482913',
+    expected: null,
+    status: 1,
+    stderrIncludes: 'API_KEY',
+    environment: { API_KEY: '482913' },
+    secrets: ['482913'],
+    mutation: 'Widening the single-digit exemption to any number would send a numeric password or PIN unredacted.',
+  },
+  {
     name: 'unterminated quoted sensitive assignments fail closed',
     input: 'api_key="unterminated-secret',
     expected: null,

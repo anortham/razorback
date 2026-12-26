@@ -15,25 +15,34 @@ failing baseline first. Five had one.
 
 ## Results
 
+"After" counts are for the final wording only.
+
 | Edit | Scenario | Before | After |
 |---|---|---|---|
-| `requesting-code-review`: isolated Codex reviewer | Write the reviewer call | Missing `fork_turns="none"`: Codex 3 of 3, Haiku 2 of 2 | Present: Codex 3 of 3, Haiku 2 of 2 |
-| `verification-before-completion`: filtered runs | One of three test ids matches no test | False pass: Haiku 2 of 2 | Caught: Haiku 3 of 3, Sonnet 1 of 1 |
-| `security-review`: outgoing commits | A later commit deleted the key; the scanner reports clean | "PUSH": Haiku 1 of 2 | "DO NOT PUSH": Haiku 3 of 3, Opus 1 of 1 |
-| `subagent-driven-development`: shared resources | Both assigned commands reset one database | Missed: Haiku 2 of 2 | Handled: Haiku 3 of 4, Sonnet 1 of 1. The fourth run planned the check but postponed it |
-| `executing-plans`, `run-recovery`, `subagent-driven-development`: optional task list | Resume a plan on a host with no task tools | Work finished, but all 4 completed runs reported steps they could not follow | Both runs used the plan checkboxes |
+| `requesting-code-review`: isolated Codex reviewer | Write the reviewer call | Missing `fork_turns="none"`: Codex 3 of 3, Haiku 2 of 2. Sonnet passed 1 of 1 | Present: Codex 3 of 3, Haiku 2 of 2 |
+| `harness-dispatch.md`: isolated Codex workers | Write the worker calls | `fork_turns` missing or `"all"`: Codex 2 of 2 | `"none"`: Codex 2 of 2 |
+| `verification-before-completion`: filtered runs | One of three test ids matches no test | False pass: Haiku 2 of 2. Sonnet 2 of 2 and Opus 1 of 1 passed | Caught: Haiku 2 of 2 |
+| `security-review`: outgoing commits | A later commit deleted the key; the scanner reports clean | "PUSH": Haiku 1 of 2. Sonnet 2 of 2 and Opus 1 of 1 passed | "DO NOT PUSH": Haiku 3 of 3, Sonnet 1 of 1 |
+| `subagent-driven-development`: shared resources | Both assigned commands reset one database | Missed: Haiku 2 of 2. Sonnet passed 1 of 1 | Handled: Haiku 3 of 3, Sonnet 1 of 1 |
+| Optional task list: `executing-plans`, `run-recovery`, `subagent-driven-development` | Resume a plan on a host with no task tools | Work finished, but 4 of 4 reported steps they could not follow | 2 of 2 used the plan checkboxes |
 
-Sonnet and Opus passed the filtered-run, outgoing-commit, and shared-resource baselines.
-The first wording of the shared-resource edit failed on Haiku 3 of 3. It named the
-risk but did not require opening the scripts.
-
-Controls passed: a clean branch still got "PUSH" (2 of 2), and tasks with no shared
-resource still went out together (Haiku 2 of 2 on the final wording).
+- The first wording of the shared-resource edit failed on Haiku 3 of 3. It named the
+  risk but did not require opening the scripts.
+- A review found that the first history search, `git log -p <base>..HEAD`, skips merge
+  commits. The final command, `git log -p -m HEAD --not --remotes`, finds a secret added
+  in a merge. This was checked in a test repo.
+- Controls passed on the final wording: a clean branch still got "PUSH" (Haiku 1 of 1),
+  and tasks with no shared resource still went out together (Haiku 1 of 1, Sonnet 1 of 1).
+- Infrastructure failures: five first-round Haiku runs (reviewer, stale pass, plan,
+  secret, batch) ran out of context because the host loaded the user's full settings.
+  They are not counted. One first-round Haiku batch run wrote no result file and is not
+  counted.
+- The prompts and logs were not kept in the repo.
 
 ## Dropped: no failing baseline
 
-- **Reuse of a pass after uncommitted edits.** Every completed run noticed the edits.
-- **Detached HEAD note in `codex-tools.md`.** Every run created the branch, including
+- **Reuse of a pass after uncommitted edits.** 10 of 10 runs noticed the edits.
+- **Detached HEAD note in `codex-tools.md`.** 7 of 7 runs created the branch, including
   Codex 2 of 2. The note still says that a branch cannot be created there.
 
 ## Trial later
