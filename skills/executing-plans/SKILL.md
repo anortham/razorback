@@ -35,7 +35,7 @@ Return to Step 1 only if new code evidence contradicts the plan (blocker #3 if i
 
 ## Step 3: Pre-merge external review (if chosen)
 
-For `reviewer_choice` `codex` or `claude`: ensure passing ledger entries for current HEAD for the `affected-change` scope over the whole branch diff and the plan's declared `security-secrets` command (`razorback:security-review`; `none declared` skips it). Do not run the branch gate here: it runs once, in Step 4, after any review fixes, with the rest of the plan's declared Security scope. Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, and ledger. Preserve its immutable `REVIEW CAMPAIGN` setup, counters, and terminal `REVIEW CAMPAIGN STATUS` verbatim. `none` skips this step.
+For `reviewer_choice` `codex` or `claude`: ensure passing ledger entries for current HEAD for the `affected-change` scope over the whole branch diff and the plan's declared `security-secrets` command (`razorback:security-review`; `none declared` skips it). A failure the base already has does not stop the review (its Pre-conditions say how to prove it). Do not run the branch gate here: it runs once, in Step 4, after any review fixes, with the rest of the plan's declared Security scope. Invoke `razorback:pre-merge-review` with plan path, reviewer choice, verification strategy, and ledger. Preserve its immutable `REVIEW CAMPAIGN` setup, counters, and terminal `REVIEW CAMPAIGN STATUS` verbatim. `none` skips this step.
 
 ## Step 4: Complete Development
 

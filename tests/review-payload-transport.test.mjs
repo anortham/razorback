@@ -300,6 +300,19 @@ test('review artifacts cannot be placed in a workspace with live Git metadata', 
   assert.match(retry.stderr, /must not contain \.git/i);
 });
 
+test('a large review bundle can be built again for a retry after the documented cleanup', () => {
+  const reviewRoot = mkdtempSync(join(testRoot, 'retry-root-'));
+  const payload = 'Target: t\nFile stat:\ns\nCommit log:\nc\nDiff:\n' + '+line\n'.repeat(30000);
+  const build = () => runBundle(['--review-root', reviewRoot, '--payload-stdin'], { input: payload });
+  assert.equal(build().status, 0);
+  assert.notEqual(build().status, 0);
+  const cleanup = read('skills/pre-merge-review/SKILL.md').match(/rm -f -- "\$REVIEW_ROOT\/(\.razorback-review\/review-input\.md)"/);
+  assert.ok(cleanup, 'the retry step names the leftover artifact');
+  rmSync(join(reviewRoot, cleanup[1]));
+  const again = build();
+  assert.equal(again.status, 0, again.stderr);
+});
+
 test('shared CLI review contract and pre-merge skill own the 128 KiB bundle transport contract', () => {
   const shared = read(sharedReviewDoc);
   assert.match(shared, /prepare-review-bundle/);

@@ -19,7 +19,9 @@ Run Check B (Step 6) first, so uncommitted work is landed or named before the ga
 
 Run the plan's `branch-gate` scope, or cite a passing ledger entry for current HEAD. Running the branch gate includes running the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`); `none declared` skips them.
 
-If it fails, show the failures and stop:
+If it fails only on a failure the base already has (all four rules in Step 1 of `SKILL.md`), show the failure with its base evidence and offer two choices: a draft PR, or keep the branch. Do not offer a merge.
+
+If it fails in any other way, show the failures and stop:
 
 ```
 Branch verification failing (<N> failures). Must fix before completing:

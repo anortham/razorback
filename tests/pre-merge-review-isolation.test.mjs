@@ -298,6 +298,26 @@ test('reviewer failures map to the environment blocker, never to the test-failur
   }
 });
 
+test('a failed review call gets one retry for the whole campaign, and a valid result gets none', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'retry-'));
+  t.after(() => removeTree(dir));
+  const reserve = (...args) => spawnSync(process.execPath,
+    [join(repositoryRoot, 'skills/pre-merge-review/scripts/reserve-pass.mjs'), dir, ...args],
+    { encoding: 'utf8' }).status;
+  const result = pass => join(dir, `reviewer-normalized-${pass}.json`);
+  assert.notEqual(reserve('general', 'abc', '--retry'), 0);
+  assert.equal(reserve('general', 'abc'), 0);
+  writeFileSync(result('general'), '');
+  writeFileSync(join(dir, 'reviewer-stderr-general.log'), '429');
+  assert.notEqual(reserve('general', 'def', '--retry'), 0);
+  assert.equal(reserve('general', 'abc', '--retry'), 0);
+  assert.equal(readFileSync(join(dir, 'first-reviewer-stderr-general.log'), 'utf8'), '429');
+  writeFileSync(result('general'), '{"review_completed":true}');
+  assert.notEqual(reserve('general', 'abc', '--retry'), 0);
+  assert.equal(reserve('security', 'abc'), 0);
+  assert.notEqual(reserve('security', 'abc', '--retry'), 0);
+});
+
 test('a resumed review cannot repeat a pass or switch the tested commit', t => {
   const dir = mkdtempSync(join(tmpdir(), 'pass-'));
   t.after(() => removeTree(dir));

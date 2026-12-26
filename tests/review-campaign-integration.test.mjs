@@ -40,29 +40,33 @@ test('completed required discovery is not invalidated by optional confirmer loss
   assert.match(skill, /lead completes confirmation/i);
 });
 
-test('pre-merge review accounts for exactly two external passes and local confirmation', async () => {
+test('pre-merge review accounts for two external passes, one retry, and local confirmation', async () => {
   const skill = await read('skills/pre-merge-review/SKILL.md');
 
   assert.match(skill, /razorback:managing-review-campaigns/);
   assert.match(skill, /workflow: pre-merge/);
   assert.match(skill, /evidence_target: external-reviewed/);
-  assert.match(skill, /external_invocation_budget: 2/);
+  assert.match(skill, /external_invocation_budget: 3` \(two passes and one retry\)/);
   assert.match(skill, /max_rounds: 2/);
-  assert.match(skill, /external_invocations: 0\/2/);
-  assert.match(skill, /general pass[\s\S]*external_invocations: 1\/2/);
-  assert.match(skill, /security pass[\s\S]*external_invocations: 2\/2/);
+  assert.match(skill, /external_invocations: 0\/3/);
+  assert.match(skill, /general pass[\s\S]*external_invocations: 1\/3/);
+  assert.match(skill, /security pass[\s\S]*external_invocations: 2\/3/);
   assert.match(skill, /local confirmation/i);
   assert.match(skill, /without a post-fix external re-review/i);
 });
 
-test('pre-merge review and reviewer prompts consume malformed output without retrying a pass', async () => {
+test('pre-merge review and reviewer prompts count failed output and allow one retry per campaign', async () => {
   const skill = await read('skills/pre-merge-review/SKILL.md');
-  assert.match(skill, /Malformed, incomplete, or schema-invalid output consumes this pass's invocation and blocks the campaign; do not retry\./);
+  assert.match(skill, /Malformed, incomplete, or schema-invalid output consumes this pass's invocation/);
+  assert.match(skill, /\*\*One retry per campaign\.\*\*/);
+  assert.match(skill, /Do not retry when the wait is longer than 60 minutes, when login fails, or when the pass already gave valid output/);
+  assert.match(await read('skills/managing-review-campaigns/SKILL.md'), /the pre-merge profile predeclares one retry of a failed call/);
 
   for (const reviewer of ['codex', 'claude']) {
     const prompt = await read(`skills/pre-merge-review/reviewer-prompts/${reviewer}.md`);
 
-    assert.match(prompt, /consumed, no retry/i);
+    assert.match(prompt, /one retry per campaign with `RETRY=--retry`/);
+    assert.match(prompt, /"\$REVIEW_REF" \$\{RETRY:-\} \|\| exit 1/);
     assert.doesNotMatch(prompt, /schema-valid partial output exists[\s\S]*use it/i);
     assert.doesNotMatch(prompt, /retry \*\*once\*\*/i);
     assert.doesNotMatch(prompt, /single-retry rule/i);

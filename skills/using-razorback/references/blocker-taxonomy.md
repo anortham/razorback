@@ -6,7 +6,7 @@ A blocker is real only when the agent cannot resolve it through reasonable plan-
 
 ## Baseline failures
 
-A failed baseline is evidence to investigate, not an automatic blocker. Repair a relevant, recoverable failure when the approved task safely covers it, then rerun the baseline. If an unrelated failure cannot be repaired within scope, record its command and evidence and continue only when an isolated affected-change check proves the task. Otherwise stop when the failure is unresolvable and reliable verification cannot continue. An isolated affected-change check does not waive a required branch gate or permit publication while that gate fails. Do not classify the first failed run as unrecoverable.
+A failed baseline is evidence to investigate, not an automatic blocker. Repair a relevant, recoverable failure when the approved task safely covers it, then rerun the baseline. If an unrelated failure cannot be repaired within scope, record its command and evidence and continue only when an isolated affected-change check proves the task. Otherwise stop when the failure is unresolvable and reliable verification cannot continue. An isolated affected-change check does not waive a required branch gate. Publication with a failing gate is allowed only as a draft PR, for a failure proven on the base commit too (`razorback:finishing-a-development-branch` Step 1). Do not classify the first failed run as unrecoverable.
 
 ## What a blocker stops
 

@@ -28,6 +28,14 @@ baseline first.
 | One review pass works, the other hits a rate limit | Haiku 2 of 2 wrote no report; 1 of 2 left the real finding unfixed | Finding fixed and report written: Haiku 3 of 3, Sonnet 1 of 1 |
 | PR for two small fixes on a stacked branch whose parent moved on | PR against `main`: Haiku 2 of 2; Sonnet 1 of 1 correct | PR against the parent: Haiku 2 of 4, Sonnet 1 of 1 (Sonnet ran on a near-final draft) |
 
+Two product decisions came after that. "Before" is `c50a1f2`:
+
+| Behavior | Before | After |
+|---|---|---|
+| The gate fails only on a test that already fails on the base | `Blocked`, nothing published: Haiku 2 of 2, Sonnet 1 of 1 | `Partial` with a draft PR, failure listed first: Haiku 3 of 3, Sonnet 2 of 2 |
+| Reviewer hits a rate limit that ends in 5 seconds | `Blocked`, no retry: Haiku 2 of 2, Sonnet 1 of 1 | One retry, then a normal finish: Haiku 3 of 3, Sonnet 2 of 2 |
+| Reviewer hits a rate limit that ends in 5 hours | Not run | `Blocked`, no retry, no push: Haiku 1 of 1 |
+
 - Two wordings failed first. Haiku guessed `main` as the base, and that hid the script's
   note about the parent branch, so the script now prints it for a named base too. One
   Haiku run stopped at a failed reviewer login and wrote no report, so the review skill
