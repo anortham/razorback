@@ -183,7 +183,7 @@ node scripts/workflow-eval.mjs size --source v0.57.0 --output baseline-size.json
 node scripts/workflow-eval.mjs size --source worktree --output revised-size.json
 ```
 
-The count includes only `skills/*/SKILL.md`. The startup skill (`bootstrap_bytes`) is what Cursor and OpenCode inject; Claude Code injects the shorter `skills/using-razorback/references/session-start.md`, which this report does not count. Local line endings can affect it. Compare two commits to exclude checkout differences.
+The count includes only `skills/*/SKILL.md`. The startup skill (`bootstrap_bytes`) is what Cursor and OpenCode inject; Claude Code and Codex inject the shorter `skills/using-razorback/references/session-start.md`, which this report does not count. Local line endings can affect it. Compare two commits to exclude checkout differences.
 Use measured input tokens to check runtime savings. Read failed cases before accepting a smaller skill.
 
 ## Grade collected decisions

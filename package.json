@@ -7,7 +7,8 @@
     "test": "node scripts/run-tests.mjs",
     "test:workflow-eval": "node --test tests/workflow-eval.test.mjs",
     "test:integration": "node scripts/run-toolkit-integration.mjs",
-    "doctor": "node scripts/toolkit-doctor.mjs"
+    "doctor": "node scripts/toolkit-doctor.mjs",
+    "sync:antigravity": "node scripts/sync-antigravity-skills.mjs"
   },
   "main": "./index.js",
   "exports": "./index.js",

@@ -30,7 +30,8 @@ scripts/bump-version.sh            — Version sync across manifests
 scripts/check-rule-copies.mjs      — Read-only verifier (exits 1 on drift) for instruction-tier host copies and rule invariants
 scripts/package-codex-plugin.sh    — Builds the Codex plugin package
 scripts/run-tests.mjs              — Cross-platform test runner selecting Git Bash on Windows (`npm test`)
-scripts/toolkit-doctor.mjs         — Read-only check of the installed toolkit (`npm run doctor`)
+scripts/toolkit-doctor.mjs         — Read-only check of the installed toolkit (`npm run doctor`); `--home` adds the Codex and Antigravity registration checks
+scripts/sync-antigravity-skills.mjs — Links new skills into Antigravity and removes dead razorback links (`npm run sync:antigravity`)
 scripts/run-toolkit-integration.mjs — Runs razorback against a real Goldfish server in isolation (`npm run test:integration`)
 scripts/workflow-eval.mjs          — Prepares and grades workflow decision scenarios (see docs/workflow-evaluation.md)
 .clinerules/, .cursor/rules/, .kiro/steering/, .windsurf/rules/, .github/copilot-instructions.md — Host copies of the instruction-tier ruleset (synced, test-guarded)
@@ -155,7 +156,7 @@ Razorback now has five version-bearing manifests (`package.json`, `.claude-plugi
 - `<new-version>` bumps all five in one pass
 - `--release [version]` publishes the GitHub release for tag `v<version>` (defaults to the agreed manifest version); `--dry-run` prints the title and notes without publishing, `--notes-file PATH` substitutes hand-written notes
 
-The release step is the last one in the sequence: bump → commit `release: X.Y.Z <summary>` → `git tag -a vX.Y.Z` → `git push --follow-tags` → `--release`. The commit subject becomes the release title and its body becomes the release notes, so write the release commit message as the changelog entry. `--release` verifies the tagged commit's own manifests declare the version, so an older tag can be back-filled safely.
+The release step is the last one in the sequence: `npm run doctor` with `--home "$HOME"` (see the README release steps) → bump → commit `release: X.Y.Z <summary>` → `git tag -a vX.Y.Z` → `git push --follow-tags` → `--release`. The commit subject becomes the release title and its body becomes the release notes, so write the release commit message as the changelog entry. `--release` verifies the tagged commit's own manifests declare the version, so an older tag can be back-filled safely.
 
 The `.version-bump.json` config drives the script. `.memories/` and `docs/plans/` are excluded from the audit because they freeze the version string at time of writing.
 

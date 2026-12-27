@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { inspectSkillLinks } from './sync-antigravity-skills.mjs';
 
 const VALID_HOSTS = new Set(['claude', 'codex']);
 const MAX_SKILL_ENTRIES = 4096;
@@ -20,7 +21,7 @@ function parseArguments(argv) {
       options.json = true;
       continue;
     }
-    if (!['--project-root', '--host', '--install-root'].includes(option)) {
+    if (!['--project-root', '--host', '--install-root', '--home'].includes(option)) {
       argumentError('Unknown option.');
     }
     const value = argv[index + 1];
@@ -32,6 +33,10 @@ function parseArguments(argv) {
     } else if (option === '--host') {
       if (options.host) argumentError('Duplicate --host option.');
       options.host = value;
+    } else if (option === '--home') {
+      if (options.home) argumentError('Duplicate --home option.');
+      if (!path.isAbsolute(value)) argumentError('--home must be an absolute path.');
+      options.home = value;
     } else {
       options.installRoots.push(value);
     }
@@ -334,7 +339,80 @@ function selectedInstallations(inputs, host, projectRootInput) {
   };
 }
 
-function createReport(projectRootInput, host, rootInputs) {
+function readableText(filePath) {
+  try {
+    return fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function tomlBoolean(text, table, key) {
+  let current = '';
+  for (const line of text.split(/\r?\n/)) {
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      current = header[1].trim();
+      continue;
+    }
+    const entry = line.match(/^\s*([\w.-]+)\s*=\s*(true|false)\s*(?:#.*)?$/);
+    if (entry && (current ? `${current}.${entry[1]}` : entry[1]) === `${table}.${key}`) return entry[2] === 'true';
+  }
+  return undefined;
+}
+
+function isRazorbackSkillLink(entryPath) {
+  try {
+    const target = fs.realpathSync(entryPath);
+    return [target, path.dirname(target)].some(folder => fs.existsSync(path.join(folder, 'using-razorback', 'SKILL.md')));
+  } catch {
+    return false;
+  }
+}
+
+function razorbackEntries(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory).map(name => path.join(directory, name)).filter(isRazorbackSkillLink);
+}
+
+function codexHomeChecks(home) {
+  const codexHome = path.join(home, '.codex');
+  if (!fs.existsSync(codexHome)) {
+    const evidence = { reason: 'no .codex folder in this home' };
+    return [{ id: 'codex-registrations', status: 'pass', evidence }, { id: 'codex-skill-descriptions', status: 'pass', evidence }];
+  }
+  const config = readableText(path.join(codexHome, 'config.toml'));
+  const pluginTable = config.match(/^\s*\[(plugins\."razorback@[^"]+")\]/m)?.[1];
+  const plugin = Boolean(pluginTable) && tomlBoolean(config, pluginTable, 'enabled') !== false;
+  const linksByFolder = [path.join(codexHome, 'skills'), path.join(home, '.agents', 'skills')].map(razorbackEntries);
+  const sources = Number(plugin) + linksByFolder.filter(links => links.length > 0).length;
+  const descriptionsShown = tomlBoolean(config, 'features', 'omit_skill_descriptions') === false;
+  return [
+    {
+      id: 'codex-registrations',
+      status: sources > 1 ? 'warning' : 'pass',
+      evidence: { plugin, links: linksByFolder.flat(), ...(sources > 1 ? { fix: 'Codex lists each skill more than once. Keep the plugin or one set of links.' } : {}) },
+    },
+    {
+      id: 'codex-skill-descriptions',
+      status: descriptionsShown ? 'pass' : 'warning',
+      evidence: descriptionsShown ? { shown: true } : { shown: false, fix: 'Codex 0.177 and later hides skill descriptions. Set omit_skill_descriptions = false under [features] in config.toml to show them.' },
+    },
+  ];
+}
+
+function antigravityCheck(home, installs) {
+  const id = 'antigravity-skill-links';
+  const install = installs.find(candidate => candidate.skills.names.length > 0);
+  if (!install) return { id, status: 'unknown', evidence: { reason: 'no selected install lists skills to compare with' } };
+  const targetDir = path.join(home, '.gemini', 'config', 'skills');
+  const { dead, linked, missing } = inspectSkillLinks({ skillsDir: install.layout.resolvedSkills.path, skillNames: install.skills.names, targetDir });
+  if (linked.length + dead.length === 0) return { id, status: 'pass', evidence: { reason: 'no razorback skill links in this home' } };
+  const stale = missing.length + dead.length > 0;
+  return { id, status: stale ? 'warning' : 'pass', evidence: { linked: linked.length, missing, dead, ...(stale ? { fix: 'Run npm run sync:antigravity in the razorback clone.' } : {}) } };
+}
+
+function createReport(projectRootInput, host, rootInputs, home) {
   const selected = selectedInstallations(rootInputs, host, projectRootInput);
   const installs = selected.installs;
   const projectRoot = selected.projectRoot.root ?? selected.projectRoot.input;
@@ -421,6 +499,7 @@ function createReport(projectRootInput, host, rootInputs) {
     { id: 'hook-assets', status: hookStatus, evidence: { installs: installs.map(install => ({ root: install.input, status: install.hooks.status, ...install.hooks.evidence })) } },
     { id: 'capabilities', status: capabilitiesStatus, evidence: { host, installs: installs.map(install => ({ root: install.input, status: install.capabilities.status, ...install.capabilities.evidence })) } },
   ];
+  if (home) checks.push(...codexHomeChecks(home), antigravityCheck(home, installs));
   return { schema_version: 1, status: checks.every(check => check.status === 'pass') ? 'ok' : 'findings', checks };
 }
 
@@ -432,7 +511,7 @@ function printText(report) {
 }
 
 const options = parseArguments(process.argv.slice(2));
-const report = createReport(options.projectRoot, options.host, options.installRoots);
+const report = createReport(options.projectRoot, options.host, options.installRoots, options.home);
 if (options.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 else printText(report);
 if (report.status !== 'ok') process.exitCode = 1;

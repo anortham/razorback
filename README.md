@@ -78,12 +78,13 @@ agy plugin list
 
 Look for **razorback (enabled)**, then start a new session. The import includes skills, the review agent and the session hook. The hook adds no text in Antigravity, which finds the skills on its own. A warning about the unsupported Claude Code `SubagentStart` hook is expected.
 
-For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, replace both occurrences of `.agents/skills` with `~/.gemini/config/skills`. Check for existing skills with the same names first.
+For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, leave out `--target`: the default is `~/.gemini/config/skills`.
 
 ```bash
-mkdir -p .agents/skills
-ln -s ~/razorback/skills/* .agents/skills/
+node ~/razorback/scripts/sync-antigravity-skills.mjs --target .agents/skills
 ```
+
+Run the same command again after each update. It links new skills and removes dead links that point into razorback. It keeps every other entry, including your own skill with the same name. Add `--dry-run` to see the changes first.
 
 ### Project rules
 
@@ -115,7 +116,15 @@ npm run doctor -- --project-root /absolute/path/to/project --host codex \
   --install-root /absolute/path/to/plugin-cache --json
 ```
 
-Choose `claude` or `codex` and pass every installation root to inspect. The command does not infer paths from the machine, scan beyond those roots, contact MCP servers, or change plugin files or host configuration. It reports plugin versions, skill roots and duplicates, required Claude hook assets, and whether known static files match the selected host. JSON uses schema version 1 with per-check `pass`, `warning`, `unknown`, or `fail` status. The command exits 0 when every check passes, 1 when it finds a warning, unknown, or failure, and 2 when its arguments or roots are invalid.
+Add `--home "$HOME"` to check the skill registrations in that home folder too:
+
+- `codex-registrations`: Codex gets a skill twice, from the plugin and from a link
+- `codex-skill-descriptions`: Codex hides the skill descriptions
+- `antigravity-skill-links`: links that are missing or dead, against the first install root that lists skills
+
+These checks read only `.codex/config.toml` and the skill folders. The output names the links, never other config values.
+
+Choose `claude` or `codex` and pass every installation root to inspect. The command does not infer paths from the machine, scan beyond those roots and the `--home` folder, contact MCP servers, or change plugin files or host configuration. It reports plugin versions, skill roots and duplicates, required Claude hook assets, and whether known static files match the selected host. JSON uses schema version 1 with per-check `pass`, `warning`, `unknown`, or `fail` status. The command exits 0 when every check passes, 1 when it finds a warning, unknown, or failure, and 2 when its arguments or roots are invalid.
 
 An `unknown` result means the selected host contract or a link target cannot be established from the supplied files. Static files cannot prove that the live host has loaded an install, that workspace root binding is active, or that MCP tools are connected. A symlink is followed only when its target is inside one of the selected roots. Output includes selected paths and safe version/skill identifiers, never full configuration files or credential values.
 
@@ -170,10 +179,16 @@ codex plugin marketplace upgrade razorback
 codex plugin add razorback@razorback
 ```
 
-**OpenCode and linked Antigravity skills**
+**OpenCode**
 
 ```bash
 git -C ~/razorback pull --ff-only
+```
+
+**Linked Antigravity skills** (use the same `--target` as at installation)
+
+```bash
+git -C ~/razorback pull --ff-only && node ~/razorback/scripts/sync-antigravity-skills.mjs
 ```
 
 **Antigravity plugin** (replaces the imported copy, so preserve local edits first)
@@ -284,6 +299,14 @@ CI runs `--check "${GITHUB_REF_NAME#v}"` on `v*` tag builds. Drift detection alo
 cannot catch manifests that went stale together; comparing against the tag can.
 
 ### Releasing
+
+Run the doctor before you start, and again after step 5 when your own hosts are updated.
+Fix each `warning` and `fail`. `workspace-root-binding` is always `unknown`.
+
+```bash
+npm run doctor -- --project-root "$PWD" --host codex --install-root "$PWD" --home "$HOME"
+npm run sync:antigravity                   # only when antigravity-skill-links has a warning
+```
 
 ```bash
 ./scripts/bump-version.sh 1.2.3            # 1. bump the five manifests
