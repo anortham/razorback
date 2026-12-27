@@ -56,6 +56,7 @@ test('subagent-start injects the evidence rules and the worktree report rule', (
 
   assert.match(additionalContext, /Read the code a change touches before you edit it/);
   assert.match(additionalContext, /When the evidence cannot prove a shape/);
+  assert.match(additionalContext, /Keep each blocking command or wait under 4 minutes/);
   assert.match(additionalContext, /worktree/i);
   assert.match(additionalContext, /path, branch, commit, (and )?dirty state/i);
 });
