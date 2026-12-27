@@ -41,7 +41,7 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 1. Explore context (files, docs, commits).
 2. Ask only clarifying questions that change the result, one at a time.
 3. Present a short design in chat (approach, files touched, testing).
-4. Wait for the user's answer on each consequential choice their request did not settle. If you must ask, ask in the same message whether you may push and open the PR.
+4. Wait for the user's answer on each consequential choice their request did not settle. If you must ask, ask in the same message the one publication question from `razorback:using-razorback` `references/publication-policy.md`.
 5. On the default branch, create a branch first. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`). A part that hits a blocker (`razorback:using-razorback` `references/blocker-taxonomy.md`) is parked: finish the other parts, then report it as not done.
 6. Review your own diff (Mode 1 checks of `razorback:requesting-code-review`: built what was asked, then quality), verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 
@@ -53,6 +53,11 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 4. Run `razorback:architecture-quality` for non-trivial work and capture the approved module/interface shape before presenting the design (or note `No Architecture Impact`).
 5. Draft design sections (architecture, components, data flow, error handling, testing). Do not ask for approval section by section: the written spec is the one design approval. Ask unsettled consequential choices before drafting depends on them.
 6. Proceed to "After the Design".
+
+**New tool idea only:** write these three lines before any code, a spike included. Without data for the first line, get the data first. When the pass mark is not met on the stop date, stop.
+- Largest possible saving: <time or cost, measured from existing logs or data>
+- Pass mark: <the measured result that makes the tool worth keeping>
+- Stop date: <date>
 
 **Re-classify on new evidence:** hidden complexity discovered mid-task upgrades the path (stop, say so, step up). A task that turns out simpler than it looked, once you understand it, takes the lighter path (say so, continue).
 
@@ -76,7 +81,9 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 2. **Spec self-review:** fix placeholders (TBD/TODO), inconsistency, scope creep, and ambiguity inline (or dispatch `spec-document-reviewer-prompt.md` if subagents exist).
 3. **Doubt pass (conditional):** if `razorback:architecture-quality` rated risk medium/high, try to refute the design here: for each key decision, name the strongest way it fails, check that against current source, and fold surviving objections into the spec (lead work, not a user gate). Do not send the design to another provider on your own. Run `razorback:cross-model-convergence` Doubt Pass only when the user or the project instructions asked for a second model; an allowed-provider list permits a call, it does not ask for one.
 4. **User Review Gate:** User reviews written spec — the one approval for design and run. Summarize briefly, then ask:
-   > "Spec written to `<path>`. Please review it and reply **approved** or tell me what to change. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? Name a pre-merge reviewer if you want one (codex or claude; none is the default)."
+   > "Spec written to `<path>`. Please review it and reply **approved** or tell me what to change. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? May I also merge it when the checks are green, and then remove the branch and worktree? Name a pre-merge reviewer if you want one (codex or claude; none is the default)."
+
+   Read `## Publication policy` in the project or global instructions first (`razorback:using-razorback` `references/publication-policy.md`): leave out of the question what it already answers.
 
    When the base branch is not on the remote, add that the PR needs it pushed too, and ask for that in the same question.
 

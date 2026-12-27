@@ -71,8 +71,19 @@ Remove-Item "$env:USERPROFILE\.agents\skills\razorback"
 
 Keep the clone if you have local work or another host uses it.
 
+## Show skill descriptions
+
+Codex 0.177 and later hides skill descriptions by default (feature `omit_skill_descriptions`), so an agent sees only skill names and paths. The razorback session text lists the most important triggers. To show every description, set this in `~/.codex/config.toml` and restart Codex:
+
+```toml
+[features]
+omit_skill_descriptions = false
+```
+
+This adds about 3,000 tokens to each session. Remove a duplicate registration first (see below), or you pay twice.
+
 ## Troubleshooting
 
 - If `codex plugin` is unknown, update the CLI or use the skills-only method.
 - If the CLI lists an enabled plugin but desktop does not show it, check that both use the same Codex home and that your workspace allows plugins.
-- If skills appear twice, check for an older link in `~/.agents/skills` before removing either registration.
+- If skills appear twice, the plugin and a link are both registered. Look for a razorback link in `~/.agents/skills` and `~/.codex/skills`, and keep only the plugin or only the link. The [toolkit doctor](../README.md#toolkit-doctor) with `--home "$HOME"` finds both.

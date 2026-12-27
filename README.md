@@ -78,12 +78,13 @@ agy plugin list
 
 Look for **razorback (enabled)**, then start a new session. The import includes skills, the review agent and the session hook. The hook adds no text in Antigravity, which finds the skills on its own. A warning about the unsupported Claude Code `SubagentStart` hook is expected.
 
-For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, replace both occurrences of `.agents/skills` with `~/.gemini/config/skills`. Check for existing skills with the same names first.
+For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, leave out `--target`: the default is `~/.gemini/config/skills`.
 
 ```bash
-mkdir -p .agents/skills
-ln -s ~/razorback/skills/* .agents/skills/
+node ~/razorback/scripts/sync-antigravity-skills.mjs --target .agents/skills
 ```
+
+Run the same command again after each update. It links new skills and removes dead links that point into razorback. It keeps every other entry, including your own skill with the same name. Add `--dry-run` to see the changes first.
 
 ### Project rules
 
@@ -115,7 +116,15 @@ npm run doctor -- --project-root /absolute/path/to/project --host codex \
   --install-root /absolute/path/to/plugin-cache --json
 ```
 
-Choose `claude` or `codex` and pass every installation root to inspect. The command does not infer paths from the machine, scan beyond those roots, contact MCP servers, or change plugin files or host configuration. It reports plugin versions, skill roots and duplicates, required Claude hook assets, and whether known static files match the selected host. JSON uses schema version 1 with per-check `pass`, `warning`, `unknown`, or `fail` status. The command exits 0 when every check passes, 1 when it finds a warning, unknown, or failure, and 2 when its arguments or roots are invalid.
+Add `--home "$HOME"` to check the skill registrations in that home folder too:
+
+- `codex-registrations`: Codex gets a skill twice, from the plugin and from a link
+- `codex-skill-descriptions`: Codex hides the skill descriptions
+- `antigravity-skill-links`: links that are missing or dead, against the first install root that lists skills
+
+These checks read only `.codex/config.toml` and the skill folders. The output names the links, never other config values.
+
+Choose `claude` or `codex` and pass every installation root to inspect. The command does not infer paths from the machine, scan beyond those roots and the `--home` folder, contact MCP servers, or change plugin files or host configuration. It reports plugin versions, skill roots and duplicates, required Claude hook assets, and whether known static files match the selected host. JSON uses schema version 1 with per-check `pass`, `warning`, `unknown`, or `fail` status. The command exits 0 when every check passes, 1 when it finds a warning, unknown, or failure, and 2 when its arguments or roots are invalid.
 
 An `unknown` result means the selected host contract or a link target cannot be established from the supplied files. Static files cannot prove that the live host has loaded an install, that workspace root binding is active, or that MCP tools are connected. A symlink is followed only when its target is inside one of the selected roots. Output includes selected paths and safe version/skill identifiers, never full configuration files or credential values.
 
@@ -126,6 +135,21 @@ When the doctor finds duplicate skill registrations, it reports the selected pat
 Razorback does not need a separate project-policy file. Use the active project
 instructions (`AGENTS.md`, `CLAUDE.md`, or the harness equivalent)
 plus the approved plan.
+
+To stop the same push and PR question on each branch, add this optional section to
+your `AGENTS.md` or `CLAUDE.md`. Values are `yes`, `ask`, and `no`. Without it,
+razorback asks one question for the whole chain.
+
+```markdown
+## Publication policy
+- push: yes
+- pr: yes
+- merge-when-green: ask
+- cleanup: yes
+- release: ask
+```
+
+The same section in your global instruction file covers every repo that it names. When both files answer an entry, the stricter value wins.
 
 Razorback owns process contracts:
 
@@ -157,10 +181,16 @@ codex plugin marketplace upgrade razorback
 codex plugin add razorback@razorback
 ```
 
-**OpenCode and linked Antigravity skills**
+**OpenCode**
 
 ```bash
 git -C ~/razorback pull --ff-only
+```
+
+**Linked Antigravity skills** (use the same `--target` as at installation)
+
+```bash
+git -C ~/razorback pull --ff-only && node ~/razorback/scripts/sync-antigravity-skills.mjs
 ```
 
 **Antigravity plugin** (replaces the imported copy, so preserve local edits first)
@@ -176,7 +206,7 @@ git -C ~/razorback pull --ff-only && agy plugin import ~/razorback --force
 The core process scales with the task. Clear, ordinary work goes straight to TDD, review, and finish. Unclear or consequential work adds brainstorming, and work that needs a handoff or parallel workers adds a written plan.
 
 **Execution model (primary path depends on harness):**
-- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the push and PR question; a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
+- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the publication question (push, PR, merge when green, cleanup); a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
 - **One coherent task:** the current agent does it directly. No plan file, worker, or task report.
 - **Independent tasks, or tasks that benefit from a separate context (any plugin-tier harness):** `subagent-driven-development` dispatches fresh implementer subagents (in parallel when tasks are independent), and the lead does inline review (spec compliance + code quality) per task.
 - **A written plan with dependent tasks, or no delegation available:** `executing-plans` runs it in the current agent.
@@ -218,7 +248,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | hostile-user-testing | Runs the app and attacks it as a user who wants to break it; each confirmed break stays in the repo as a known-failure test, and nothing is fixed unasked |
 | verification-before-completion | Evidence-before-claims verification |
 | building-feedback-loops | Self-validation: runs the changed behavior for real (browser, CLI, TUI, local fake upstream) and commits the loop when the repo has none |
-| finishing-a-development-branch | Branch gate, then autonomous push + PR with the morning report and its opt-in digest (forge-ladder fallback, never merges), or the interactive 4-option menu plus worktree cleanup |
+| finishing-a-development-branch | Branch gate, then autonomous push + PR with the morning report and its opt-in digest (forge-ladder fallback, merges only with recorded authority), or the interactive 4-option menu plus worktree cleanup; after a merge, `after-merge.mjs` removes merged branches and clean worktrees |
 | dispatching-parallel-agents | Ad-hoc parallel agent dispatch |
 | using-git-worktrees | Isolated workspace setup |
 | writing-skills | Meta-skill for creating/editing skills |
@@ -271,6 +301,14 @@ CI runs `--check "${GITHUB_REF_NAME#v}"` on `v*` tag builds. Drift detection alo
 cannot catch manifests that went stale together; comparing against the tag can.
 
 ### Releasing
+
+Run the doctor before you start, and again after step 5 when your own hosts are updated.
+Fix each `warning` and `fail`. `workspace-root-binding` is always `unknown`.
+
+```bash
+npm run doctor -- --project-root "$PWD" --host codex --install-root "$PWD" --home "$HOME"
+npm run sync:antigravity                   # only when antigravity-skill-links has a warning
+```
 
 ```bash
 ./scripts/bump-version.sh 1.2.3            # 1. bump the five manifests

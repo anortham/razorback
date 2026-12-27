@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { read, root } from './helpers/repo.mjs';
 
 const SKILL_DESCRIPTION_LIMIT = 220;
 const SKILL_LIST_LIMIT = 6000;
-const SESSION_TEXT_LIMIT = 3000;
+const SESSION_TEXT_LIMIT = { 'claude-code': 3600, codex: 4600 };
 
 const description = (file) => read(file).match(/^---\r?\n[\s\S]*?^description: (.+?)\r?$/m)[1];
 const skills = readdirSync(join(root, 'skills'));
@@ -29,7 +29,11 @@ test('every skill description says when to use the skill', () => {
   }
 });
 
-test('the Claude Code session text stays inside the session budget', () => {
-  const { length } = read('skills/using-razorback/references/session-start.md');
-  assert.ok(length <= SESSION_TEXT_LIMIT, `${length} characters, limit ${SESSION_TEXT_LIMIT}`);
+test('the session text of each harness stays inside the session budget', () => {
+  const file = join(root, 'skills/using-razorback/references/session-start.md');
+  const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  for (const [harness, limit] of Object.entries(SESSION_TEXT_LIMIT)) {
+    const { length } = text.replace(/<!-- harness:([a-z-]+) -->\n([\s\S]*?)<!-- \/harness -->\n?/g, (_, id, body) => (id === harness ? body : ''));
+    assert.ok(length <= limit, `${harness}: ${length} characters, limit ${limit}`);
+  }
 });

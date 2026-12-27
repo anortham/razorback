@@ -66,7 +66,7 @@ Extra reviewers never add rounds. They add Round 1 evidence and consume the pred
 | Cross-model convergence | Selected reviewers once | At most one targeted external confirmer | selected reviewers + 1 | 3 |
 | Exceptional regression | None | One targeted confirmer | +1 only when predeclared | 1 |
 
-Callers may choose a stricter profile, never a looser one.
+Callers may choose a stricter profile, never a looser one. Ultracode (Claude Code) makes each round deeper and adds no round: [`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md).
 
 ### Two-call completion & preflight accounting
 

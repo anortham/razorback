@@ -1,7 +1,7 @@
 ---
 id: agent-tier-delegation-gate-policy-feedback
 title: Agent Tier Delegation Gate Policy Feedback
-status: active
+status: archived
 created: 2026-05-01T20:34:47.658Z
 updated: 2026-05-01T20:34:47.658Z
 tags:

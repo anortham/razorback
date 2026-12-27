@@ -38,3 +38,8 @@ test('clear work proceeds directly while consequential choices still get attenti
   assert.doesNotMatch(skill, /the approval gate never does/i);
   assert.doesNotMatch(skill, /Too Simple To Need Approval/i);
 });
+
+test('a new tool idea needs its saving, pass mark, and stop date before code', () => {
+  assert.match(skill, /\*\*New tool idea only:\*\*[^\n]*three lines before any code/);
+  for (const line of ['Largest possible saving', 'Pass mark', 'Stop date']) assert.match(skill, new RegExp(`^- ${line}: `, 'm'), line);
+});

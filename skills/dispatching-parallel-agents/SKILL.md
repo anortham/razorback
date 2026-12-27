@@ -13,6 +13,8 @@ For plan execution use `razorback:subagent-driven-development` instead — it ad
 
 **Do not use when:** failures may be related (one agent investigates them together first), you need whole-system state, you do not yet know what is broken, or agents would touch the same files or resources (run those sequentially).
 
+**With Ultracode on (Claude Code):** dispatch with a Workflow script, as in [`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md).
+
 ## Pattern
 
 1. **Group by domain.** One test file or subsystem per agent; fixing one must not affect another.

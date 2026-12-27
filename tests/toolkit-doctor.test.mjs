@@ -310,3 +310,99 @@ test('doctor text output is readable and the npm command is registered', t => {
   const packageJson = readJson('package.json');
   assert.equal(packageJson.scripts.doctor, 'node scripts/toolkit-doctor.mjs');
 });
+
+function homeFixture(t) {
+  const root = fixture(t);
+  const projectRoot = path.join(root, 'project');
+  const installRoot = path.join(root, 'razorback');
+  const home = path.join(root, 'home');
+  fs.mkdirSync(projectRoot);
+  makeInstall(installRoot, 'codex', { skillNames: ['using-razorback', 'brainstorming', 'prototyping'] });
+  fs.mkdirSync(path.join(home, '.codex', 'skills'), { recursive: true });
+  const check = (id) => {
+    const result = runDoctor(doctorArgs(projectRoot, 'codex', [installRoot], ['--home', home, '--json']));
+    assert.equal(result.status, 1, result.stderr);
+    assert.doesNotMatch(result.stdout, /SECRET_SENTINEL/);
+    return JSON.parse(result.stdout).checks.find((candidate) => candidate.id === id);
+  };
+  const config = (text) => fs.writeFileSync(path.join(home, '.codex', 'config.toml'), `api_key = "SECRET_SENTINEL"\n${text}`);
+  const link = (target, ...at) => {
+    const linkPath = path.join(home, ...at);
+    fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+    fs.symlinkSync(target, linkPath, 'junction');
+    return linkPath;
+  };
+  return { root, home, installRoot, skills: path.join(installRoot, 'skills'), check, config, link };
+}
+
+const PLUGIN = '[plugins."razorback@razorback"]\nenabled = true\n';
+
+test('doctor reports a Codex skill that is registered by the plugin and by a link', t => {
+  const { check, config, link, skills } = homeFixture(t);
+  config(PLUGIN);
+  assert.equal(check('codex-registrations').status, 'pass');
+
+  const folder = link(skills, '.codex', 'skills', 'razorback');
+  const single = link(path.join(skills, 'brainstorming'), '.agents', 'skills', 'brainstorming');
+  const duplicate = check('codex-registrations');
+  assert.equal(duplicate.status, 'warning');
+  assert.equal(duplicate.evidence.plugin, true);
+  assert.deepEqual(duplicate.evidence.links.toSorted(), [folder, single].toSorted());
+
+  config('[plugins."razorback@razorback"]\nenabled = false\n');
+  assert.equal(check('codex-registrations').status, 'warning');
+  fs.unlinkSync(single);
+  assert.equal(check('codex-registrations').status, 'pass');
+});
+
+test('doctor ignores links to skills that do not belong to razorback', t => {
+  const { root, check, config, link } = homeFixture(t);
+  config(PLUGIN);
+  const other = path.join(root, 'other', 'skills', 'brainstorming');
+  fs.mkdirSync(other, { recursive: true });
+  fs.writeFileSync(path.join(other, 'SKILL.md'), '---\nname: brainstorming\n---\n');
+  link(other, '.codex', 'skills', 'brainstorming');
+
+  assert.equal(check('codex-registrations').status, 'pass');
+});
+
+test('doctor reports hidden Codex skill descriptions unless the feature is off', t => {
+  const { check, config } = homeFixture(t);
+  for (const [text, status] of [
+    ['', 'warning'],
+    ['[features]\nomit_skill_descriptions = true\n', 'warning'],
+    ['[features]\nomit_skill_descriptions = false # shown\n', 'pass'],
+    ['[features]\r\nhooks = true\r\nomit_skill_descriptions = false\r\n', 'pass'],
+    ['features.omit_skill_descriptions = false\n', 'pass'],
+    ['[other]\nomit_skill_descriptions = false\n', 'warning'],
+  ]) {
+    config(text);
+    assert.equal(check('codex-skill-descriptions').status, status, text);
+  }
+});
+
+test('doctor reports missing and dead Antigravity skill links', t => {
+  const { check, link, skills } = homeFixture(t);
+  assert.equal(check('antigravity-skill-links').status, 'pass');
+
+  link(path.join(skills, 'using-razorback'), '.gemini', 'config', 'skills', 'using-razorback');
+  link(path.join(skills, 'removed-skill'), '.gemini', 'config', 'skills', 'removed-skill');
+  const stale = check('antigravity-skill-links');
+  assert.equal(stale.status, 'warning');
+  assert.deepEqual(stale.evidence.missing, ['brainstorming', 'prototyping']);
+  assert.deepEqual(stale.evidence.dead, ['removed-skill']);
+});
+
+test('doctor passes the home checks when the hosts are not installed', t => {
+  const { home, check } = homeFixture(t);
+  removeTree(path.join(home, '.codex'));
+  for (const id of ['codex-registrations', 'codex-skill-descriptions', 'antigravity-skill-links']) assert.equal(check(id).status, 'pass', id);
+});
+
+test('doctor refuses a relative home and omits the home checks without one', t => {
+  const root = fixture(t);
+  const installRoot = path.join(root, 'install');
+  makeInstall(installRoot, 'codex');
+  assert.equal(runDoctor(doctorArgs(root, 'codex', [installRoot], ['--home', 'relative'])).status, 2);
+  assert.doesNotMatch(runDoctor(doctorArgs(root, 'codex', [installRoot])).stdout, /codex-registrations/);
+});

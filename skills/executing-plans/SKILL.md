@@ -7,9 +7,9 @@ description: Executes a written plan in the current agent. Use when running a pl
 
 One agent runs the approved plan end to end with no inter-task pauses. Stops come only from the blocker taxonomy and the final PR; decide everything else plan-consistently and log it.
 
-This is the default way to run a plan: the current agent does the work. Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
+This is the default way to run a plan: the current agent does the work. With Ultracode on (Claude Code), Workflow agents may do the parts; you still own the plan, the review, and the gate (`razorback:using-razorback` `references/workflow-tool.md`). Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
 
-**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`), verification strategy.
+**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`), verification strategy.
 
 **Architecture Quality:** the plan's `architecture-quality` output is authoritative. Preserve the approved architecture; do not redesign locally; report a plan mismatch if code contradicts it.
 
@@ -42,7 +42,7 @@ For `reviewer_choice` `codex` or `claude`: ensure passing ledger entries for cur
 Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned. It writes the run report; it pushes only with authority.
 
 1. List every worktree and branch this run created.
-2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then writes the report, pushes and opens the PR when authorized, and stops before merge. Do not run either check here first: each runs once.
+2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then writes the report, pushes and opens the PR when authorized, and stops before merge unless `merge_authority` is authorized. Do not run either check here first: each runs once.
 
 ## Blockers
 
@@ -76,6 +76,7 @@ On a resumed run only (post-compaction note, state mismatch, or user says "resum
 
 ## Remember
 
+- When the plan is met and checked, stop. New cases from your own probes go in the report, not into this change. Exceptions: a regression that your change caused, and a small local bug on the path.
 - Review critically first; meet acceptance criteria within binding parts and verify every task.
 - Never start on main/master without explicit user consent.
 - Never finish while a worktree this run created holds unnamed uncommitted or unmerged work.

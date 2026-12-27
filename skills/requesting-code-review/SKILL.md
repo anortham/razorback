@@ -5,7 +5,7 @@ description: Produces an evidence-backed, read-only code review of local changes
 
 # Requesting Code Review
 
-**Core principle:** During plan execution the lead reviews inline; a reviewer subagent is never dispatched for planned work. Standalone reviewer dispatch exists only for work done outside an approved plan.
+**Core principle:** During plan execution the lead reviews inline; a reviewer subagent is never dispatched for planned work. Standalone reviewer dispatch exists only for work done outside an approved plan. One exception: with Ultracode on (Claude Code), read-only reviewers in a Workflow do the first read of planned work too, and the lead decides ([`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md)).
 
 ## Mode 1: Inline Review (Plan Execution)
 
@@ -102,7 +102,7 @@ fi
 
 ## When to Request Review
 
-- After each task during plan execution: inline by the lead (Mode 1); never a reviewer subagent.
+- After each task during plan execution: inline by the lead (Mode 1); never a reviewer subagent, except in an Ultracode Workflow.
 - After ad-hoc work with no plan: the current agent checks its own diff with the Mode 1 list. Standalone (Mode 2) only when the user asks for it. Planned work goes to `razorback:pre-merge-review`.
 - Optional Mode 2 (ad-hoc only): when stuck, or for a baseline before a refactor.
 
@@ -120,6 +120,6 @@ Plan execution has no standalone dispatch and no per-batch review stops: execute
 
 ## It's working if
 
-- Plan-execution reviews happened inline by the lead; no reviewer subagent was dispatched for planned work.
+- Plan-execution reviews happened inline by the lead; no reviewer subagent was dispatched for planned work, except in an Ultracode Workflow.
 - Every standalone dispatch sent only the redacted payload.
 - Findings were routed through razorback:receiving-code-review, never implemented blind.

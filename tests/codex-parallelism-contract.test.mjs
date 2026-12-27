@@ -187,3 +187,14 @@ test('pre-merge-review carries no model-tier routing vocabulary', () => {
 function section(content, heading) {
   return markdownSection(content, heading, { exact: true, includeHeading: true, endsAt: /^## /, skipFences: true });
 }
+
+test('codex tools reference says that agent_type works with every fork mode', () => {
+  const codexTools = read('skills/using-razorback/references/codex-tools.md');
+
+  assert.doesNotMatch(codexTools, /refuse `agent_type`/);
+  assert.match(codexTools, /`agent_type` works with `fork_turns="none"` and with a full-history fork/);
+});
+
+test('the Codex install guide documents the setting that hides skill descriptions', () => {
+  assert.match(read('.codex/INSTALL.md'), /\[features\]\nomit_skill_descriptions = false/);
+});

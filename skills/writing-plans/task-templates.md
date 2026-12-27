@@ -34,6 +34,10 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **PR authority:** [authorized | missing | declined, with the source; fill in at approval]
 
+**Merge authority:** [authorized | missing | declined, with the source; fill in at approval]
+
+**Cleanup authority:** [authorized | missing | declined, with the source; fill in at approval]
+
 ## Global Constraints
 
 [One line per project-wide requirement, exact values verbatim from the spec]

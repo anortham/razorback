@@ -43,7 +43,7 @@ System and developer instructions keep their host-defined priority. Within them,
 **In Cursor:** Use the `Skill` tool; skills auto-register via the razorback plugin. Skills use Claude Code tool names; substitute Cursor's equivalent.
 <!-- /harness -->
 <!-- harness:codex -->
-**In Codex (CLI or desktop app):** Skills are discovered natively from `~/.agents/skills/`; follow the SKILL.md directly. Skills use Claude Code tool names; substitute your platform's equivalent.
+**In Codex (CLI or desktop app):** There is no `Skill` tool. To load a skill, read its SKILL.md in full at the path in the skill list. Skills use Claude Code tool names; substitute your platform's equivalent. Set `fork_turns="none"` in every `spawn_agent` call.
 - **Codex:** see `references/codex-tools.md`; the live callable tool schemas are the source of truth.
 <!-- /harness -->
 <!-- harness:opencode -->
@@ -59,12 +59,19 @@ System and developer instructions keep their host-defined priority. Within them,
 Asked to run a plan file? Load the matching plan-run skill before the first task, however small the plan: it owns the branch, the commits, and the run report.
 
 - **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing.
+<!-- harness:claude-code -->
+- **Ultracode on:** use the Workflow tool for each substantive task, also where a rule here says one agent or no worker. Ultracode sets how the work is done; razorback still sets the scope, the finish line, the gate, and the authority to publish. See `references/workflow-tool.md`.
+<!-- /harness -->
 - **Single-agent plan run** (dependent tasks or no delegation): `razorback:executing-plans`.
 - **Delegated plan run** (independent or isolation-worthy tasks, when delegation is available and permitted): `razorback:subagent-driven-development` (otherwise `razorback:executing-plans`).
 - **Plan file** (handoff, multi-session, or coordination boundary only): `razorback:writing-plans`.
 - **Ad-hoc parallel work:** `razorback:dispatching-parallel-agents`.
 - **Small, local, reversible fix:** `razorback:fixing-small-issues` (current checkout, affected-scope checks only).
 - **A list of small, independent items:** `razorback:fixing-small-issues` Batch mode (one branch, one gate, one PR; never a plan or worker for item count alone).
+
+When the request is met and checked, stop. New cases from your own probes go in the report, not into this change. Two exceptions: a regression that your change caused, and a small local bug on the path (Evidence Rule 7).
+
+Before long direct work, read `## Publication policy` in the project or global instructions. For what it does not answer, ask one question at the start: push, PR, merge when green, cleanup (`references/publication-policy.md`). When the user says "merge it" or "I merged it", or a notice says that the PR merged, do "After the merge" in `razorback:finishing-a-development-branch`.
 
 Review completed changes (spec compliance + code quality) on every path. Process skills (brainstorming, debugging) run before domain skills; rigid skills (TDD, debugging) are followed strictly once loaded. A bug fix still finds the root cause.
 
