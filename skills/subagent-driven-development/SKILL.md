@@ -69,7 +69,7 @@ For several small, independent same-shape edits (repeated one-line fix, constant
 
 ## Step 3: Lead Inline Review
 
-One pass by the lead. No reviewer subagents. Checklists: `./spec-reviewer-prompt.md`, `./code-quality-reviewer-prompt.md`.
+One pass by the lead. No reviewer subagents, except read-only Workflow reviewers for the first read with Ultracode on. Checklists: `./spec-reviewer-prompt.md`, `./code-quality-reviewer-prompt.md`.
 
 **Spec:** everything requested, nothing extra (logged better approaches keeping binding parts are valid). Read changed files; reports must prove every symbol, signature, config shape, route, CLI flag, or public contract from source.
 

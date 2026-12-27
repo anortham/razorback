@@ -100,7 +100,7 @@ Check: (1) no placeholders (TODO/TBD), (2) spec alignment without creep, (3) cle
    > **"Plan saved to `<path>`. Please review it and reply **approved** or request changes. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? May I also merge it when the checks are green, and then remove the branch and worktree? Name a pre-merge reviewer if you want one (codex or claude; none is the default). For example: 'approved, push and PR, codex review'."**
 
    Read `## Publication policy` in the project instructions first (`razorback:using-razorback` `references/publication-policy.md`): leave out of the question what it already answers. Add "with a visual digest at `<plan>.html`" if requested. Hedges/questions/silence do not unblock. On change requests: revise, re-check, re-ask. This is the last human stop before autonomous local execution.
-3. **Record authority.** Implementation approval does not imply publication authority. Write the push and PR answers and the reviewer choice into the plan header, so a new session keeps them. Record sources from approval reply, spec approval, request, or project instructions:
+3. **Record authority.** Implementation approval does not imply publication authority. Write the push, PR, merge, and cleanup answers and the reviewer choice into the plan header, so a new session keeps them. Record sources from approval reply, spec approval, request, or project instructions:
    - `local_commit_authority: authorized — <implementation request/repo instruction>`
    - `push_authority: authorized | missing | declined — <user/repo instruction>`
    - `pr_authority: authorized | missing | declined — <user/repo instruction>`

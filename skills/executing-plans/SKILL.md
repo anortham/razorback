@@ -9,7 +9,7 @@ One agent runs the approved plan end to end with no inter-task pauses. Stops com
 
 This is the default way to run a plan: the current agent does the work. With Ultracode on (Claude Code), Workflow agents may do the parts; you still own the plan, the review, and the gate (`razorback:using-razorback` `references/workflow-tool.md`). Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
 
-**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`), verification strategy.
+**Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`), verification strategy.
 
 **Architecture Quality:** the plan's `architecture-quality` output is authoritative. Preserve the approved architecture; do not redesign locally; report a plan mismatch if code contradicts it.
 

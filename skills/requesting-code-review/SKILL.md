@@ -102,7 +102,7 @@ fi
 
 ## When to Request Review
 
-- After each task during plan execution: inline by the lead (Mode 1); never a reviewer subagent.
+- After each task during plan execution: inline by the lead (Mode 1); never a reviewer subagent, except in an Ultracode Workflow.
 - After ad-hoc work with no plan: the current agent checks its own diff with the Mode 1 list. Standalone (Mode 2) only when the user asks for it. Planned work goes to `razorback:pre-merge-review`.
 - Optional Mode 2 (ad-hoc only): when stuck, or for a baseline before a refactor.
 
@@ -120,6 +120,6 @@ Plan execution has no standalone dispatch and no per-batch review stops: execute
 
 ## It's working if
 
-- Plan-execution reviews happened inline by the lead; no reviewer subagent was dispatched for planned work.
+- Plan-execution reviews happened inline by the lead; no reviewer subagent was dispatched for planned work, except in an Ultracode Workflow.
 - Every standalone dispatch sent only the redacted payload.
 - Findings were routed through razorback:receiving-code-review, never implemented blind.

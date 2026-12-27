@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Read-only code reviewer for ad-hoc work outside a plan run, or a second look when stuck. Not for plan execution or planned pre-merge review (razorback:pre-merge-review).
+description: Read-only code reviewer for ad-hoc work outside a plan run, or a second look when stuck. Not for plan execution (except in an Ultracode Workflow) or planned pre-merge review (razorback:pre-merge-review).
 model: inherit
 ---
 

@@ -32,6 +32,14 @@ test('one question covers push, PR, merge when green, and cleanup', () => {
   }
 });
 
+test('the plan header carries every publication answer to the run', () => {
+  for (const label of ['Push', 'PR', 'Merge', 'Cleanup']) {
+    assert.match(read('skills/writing-plans/task-templates.md'), new RegExp(`^\\*\\*${label} authority:\\*\\* \\[authorized \\| missing \\| declined`, 'm'), label);
+  }
+  assert.match(read('skills/writing-plans/SKILL.md'), /Write the push, PR, merge, and cleanup answers and the reviewer choice into the plan header/);
+  assert.match(read('skills/executing-plans/SKILL.md'), /authority ledger \(`local_commit_authority`, `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`\)/);
+});
+
 test('a merge needs recorded authority, a Complete run, green checks, and the verified head', () => {
   const finish = read(FINISH);
   assert.match(finish, /Never merge the PR or target branch[^\n]*unless `merge_authority` is authorized/);

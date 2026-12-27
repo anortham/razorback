@@ -25,6 +25,17 @@ test('the Workflow reference maps each delegation and review skill', () => {
   }
 });
 
+test('each rule against reviewer subagents for planned work names the Ultracode exception', () => {
+  for (const [path, rule] of [
+    ['skills/subagent-driven-development/SKILL.md', /^One pass by the lead\. No reviewer subagents.*$/m],
+    ['skills/requesting-code-review/SKILL.md', /^- After each task during plan execution: inline by the lead.*$/m],
+    ['skills/requesting-code-review/SKILL.md', /^- Plan-execution reviews happened inline by the lead.*$/m],
+    ['agents/code-reviewer.md', /^description: .*Not for plan execution.*$/m],
+  ]) {
+    assert.match(read(path).match(rule)?.[0] ?? '', /Ultracode/, `${path}: ${rule}`);
+  }
+});
+
 test('Ultracode does not widen scope, authority, or the number of gates', () => {
   const reference = read(REFERENCE);
   assert.match(reference, /Ultracode sets how the work is done\. Razorback sets what is done\./);
