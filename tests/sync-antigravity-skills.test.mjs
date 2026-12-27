@@ -46,6 +46,18 @@ test('sync removes only dead links that point into razorback', (t) => {
   assert.equal(isLink(join(target, 'foreign')), true);
 });
 
+test('sync repairs a dead link from a removed worktree or a clone with another name', (t) => {
+  const target = fixture(t);
+  symlinkSync(join(target, 'feature-wt/skills/brainstorming'), join(target, 'brainstorming'), 'junction');
+  symlinkSync(join(target, 'feature-wt/skills/other'), join(target, 'using-razorback'), 'junction');
+
+  const output = sync(target);
+
+  assert.match(output, /removed dead link brainstorming/);
+  assert.equal(realpathSync(join(target, 'brainstorming')), realpathSync(join(root, 'skills/brainstorming')));
+  assert.match(output, /kept using-razorback: .*not a razorback link/);
+});
+
 test('sync keeps an entry that is not its own and says so', (t) => {
   const target = fixture(t);
   mkdirSync(join(target, 'brainstorming'));

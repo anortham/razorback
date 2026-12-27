@@ -14,17 +14,20 @@ function linkTarget(linkPath) {
   return path.resolve(path.dirname(linkPath), fs.readlinkSync(linkPath));
 }
 
-// A clone that moved leaves dead links to its old path, so the folder names count too.
-function pointsIntoRazorback(target, skillsDir) {
+// A clone that moved or a removed worktree leaves dead links to its old path, so the names count too.
+function isRazorbackLink({ name, target }, { skillsDir, skillNames }) {
   const parent = path.dirname(target);
-  return parent === path.resolve(skillsDir) || (path.basename(parent) === 'skills' && path.basename(path.dirname(parent)) === 'razorback');
+  if (parent === path.resolve(skillsDir)) return true;
+  if (path.basename(parent) !== 'skills') return false;
+  if (path.basename(path.dirname(parent)) === 'razorback') return true;
+  return !fs.existsSync(target) && path.basename(target) === name && skillNames.includes(name);
 }
 
 /** Compares the razorback skill names with the links in an Antigravity skills folder. */
 export function inspectSkillLinks({ skillsDir, skillNames, targetDir }) {
   const entries = fs.existsSync(targetDir) ? fs.readdirSync(targetDir) : [];
   const links = entries.map((name) => ({ name, target: linkTarget(path.join(targetDir, name)) }))
-    .filter(({ target }) => target && pointsIntoRazorback(target, skillsDir));
+    .filter((link) => link.target && isRazorbackLink(link, { skillsDir, skillNames }));
   const dead = links.filter(({ target }) => !fs.existsSync(target)).map(({ name }) => name);
   const linked = links.map(({ name }) => name).filter((name) => !dead.includes(name));
   const present = new Set(entries.filter((name) => !dead.includes(name)));
