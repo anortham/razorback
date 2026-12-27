@@ -50,6 +50,8 @@ codex plugin list --marketplace razorback
 
 For the skills-only install, run `git -C ~/.codex/razorback pull --ff-only` instead. Restart the app after either update.
 
+After each plugin update, open `/hooks` in Codex and trust the razorback hooks again. Codex does not run a changed hook until you trust it.
+
 ## Uninstalling
 
 If you installed via the Codex plugin path, remove the `razorback` plugin from Codex:

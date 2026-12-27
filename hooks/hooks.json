@@ -8,6 +8,8 @@
             "type": "command",
             "shell": "bash",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start",
+            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\hooks\\run-hook.cmd\" session-start",
+            "timeout": 15,
             "async": false
           }
         ]
@@ -20,6 +22,8 @@
             "type": "command",
             "shell": "bash",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" subagent-start",
+            "commandWindows": "& \"$env:CLAUDE_PLUGIN_ROOT\\hooks\\run-hook.cmd\" subagent-start",
+            "timeout": 15,
             "async": false
           }
         ]
