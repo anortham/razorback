@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterMerge } from '../skills/finishing-a-development-branch/scripts/after-merge.mjs';
@@ -182,7 +182,7 @@ test('ignored files block removal unless they are dependencies or build output',
   assert.equal(existsSync(done.path), false);
 });
 
-test('the current worktree, the main worktree, and a locked worktree stay', (t) => {
+test('the current worktree, a dirty main worktree, and a locked worktree stay', (t) => {
   const repo = fixture(t);
   const current = worktree(repo, 'current');
   const locked = worktree(repo, 'locked');
@@ -193,14 +193,160 @@ test('the current worktree, the main worktree, and a locked worktree stay', (t) 
   commit(repo.main, 'in-main.txt');
   git(repo.main, 'push', '-q', 'origin', 'in-main');
   mergeOnOrigin(repo, 'in-main');
+  write(repo.main, 'notes.txt');
 
   const result = run(current.path, { apply: true });
 
   assert.match(lineFor(result, 'kept branch current'), /the worktree that this command runs in/);
-  assert.match(lineFor(result, 'kept branch in-main'), /the main worktree/);
+  assert.match(lineFor(result, 'kept branch in-main'), /the main worktree .*uncommitted or untracked files/);
   assert.match(lineFor(result, 'kept branch locked'), /locked/);
   assert.deepEqual(branches(repo.main), ['current', 'in-main', 'locked', 'main']);
   assert.equal(git(repo.main, 'rev-parse', 'main'), git(repo.main, 'rev-parse', 'origin/main'));
+});
+
+test('an ignored file in a tracked folder with a build name blocks removal', (t) => {
+  const repo = fixture(t);
+  const done = worktree(repo, 'done');
+  commit(done.path, 'build/make.sh');
+  git(done.path, 'push', '-q', 'origin', 'done');
+  mergeOnOrigin(repo, 'done');
+  write(done.path, 'build/.env', 'SECRET');
+  write(done.path, 'build/node_modules/a/index.js');
+
+  const result = run(repo.main, { apply: true });
+
+  assert.match(lineFor(result, 'kept branch done'), /ignored files that git would delete: build\/\.env$/);
+  assert.equal(readFileSync(join(done.path, 'build/.env'), 'utf8'), 'SECRET');
+});
+
+test('an ignored regular file with a build name blocks removal, and a linked dependency folder does not', (t) => {
+  const repo = fixture(t);
+  commit(repo.main, '.gitignore', 'node_modules\ndist\n.DS_Store\n');
+  git(repo.main, 'push', '-q', 'origin', 'main');
+  const done = worktree(repo, 'done');
+  mergeOnOrigin(repo, 'done');
+  mkdirSync(join(repo.base, 'shared'));
+  symlinkSync(join(repo.base, 'shared'), join(done.path, 'node_modules'), 'junction');
+  write(done.path, '.DS_Store');
+  write(done.path, 'dist', 'notes');
+
+  assert.match(lineFor(run(repo.main), 'kept branch done'), /ignored files that git would delete: dist$/);
+
+  removeTree(join(done.path, 'dist'));
+  assert.match(lineFor(run(repo.main), 'branch done'), /^would delete/);
+});
+
+test('a worktree whose folder is missing stays registered', (t) => {
+  const repo = fixture(t);
+  const done = worktree(repo, 'done');
+  mergeOnOrigin(repo, 'done');
+  renameSync(done.path, join(repo.base, 'moved'));
+
+  const result = run(repo.main, { apply: true });
+
+  assert.match(lineFor(result, 'kept branch done'), /folder .*done is missing; run git worktree repair or git worktree prune/);
+  git(repo.main, 'worktree', 'repair', join(repo.base, 'moved'));
+  assert.equal(git(join(repo.base, 'moved'), 'rev-parse', 'HEAD').trim(), done.tip);
+});
+
+test('a new branch cut from a branch that later merged stays unless its own PR merged', (t) => {
+  const repo = fixture(t);
+  const done = worktree(repo, 'done');
+  const fresh = join(repo.base, 'fresh');
+  git(repo.main, 'worktree', 'add', '-qb', 'temporary', fresh, 'done');
+  git(repo.main, 'branch', '-m', 'temporary', 'fresh');
+  mergeOnOrigin(repo, 'done');
+
+  const result = run(repo.main, { apply: true });
+
+  assert.match(lineFor(result, 'kept branch fresh'), /no commits of its own/);
+  assert.match(lineFor(result, 'deleted branch done'), /in origin\/main/);
+  assert.ok(existsSync(fresh));
+
+  run(repo.main, { apply: true, findMergedPulls: pullsAt({ headRefOid: done.tip }) });
+  assert.deepEqual(branches(repo.main), ['main']);
+});
+
+for (const flag of ['--skip-worktree', '--assume-unchanged']) {
+  test(`a local edit that ${flag} hides from git status blocks removal`, (t) => {
+    const repo = fixture(t);
+    const done = worktree(repo, 'done');
+    mergeOnOrigin(repo, 'done');
+    git(done.path, 'update-index', flag, 'done.txt');
+    write(done.path, 'done.txt', 'LOCAL');
+
+    const result = run(repo.main, { apply: true });
+
+    assert.match(lineFor(result, 'kept branch done'), /git status does not check: done\.txt$/);
+    assert.equal(readFileSync(join(done.path, 'done.txt'), 'utf8'), 'LOCAL');
+  });
+}
+
+function mergedInMain(t) {
+  const repo = fixture(t);
+  git(repo.main, 'checkout', '-qb', 'in-main');
+  commit(repo.main, 'only-here/in-main.txt');
+  git(repo.main, 'push', '-q', 'origin', 'in-main');
+  return repo;
+}
+
+const currentBranch = (dir) => git(dir, 'branch', '--show-current').trim();
+
+test('a clean main worktree on a merged branch goes back to the base', (t) => {
+  const repo = mergedInMain(t);
+  mergeOnOrigin(repo, 'in-main');
+
+  assert.match(lineFor(run(repo.main), 'would switch'), /^would switch the main worktree .* from in-main to main$/);
+  assert.equal(currentBranch(repo.main), 'in-main');
+
+  const result = run(repo.main, { apply: true });
+  assert.equal(result.failed, false, result.lines.join('\n'));
+  assert.match(lineFor(result, 'switched'), /^switched the main worktree .* from in-main to main$/);
+  assert.equal(currentBranch(repo.main), 'main');
+  assert.deepEqual(branches(repo.main), ['main']);
+  assert.ok(existsSync(join(repo.main, 'only-here/in-main.txt')));
+});
+
+test('a main worktree on unmerged work is not switched', (t) => {
+  const repo = mergedInMain(t);
+
+  assert.match(lineFor(run(repo.main, { apply: true }), 'kept branch in-main'), /not merged/);
+  assert.equal(currentBranch(repo.main), 'in-main');
+});
+
+test('a switch does not overwrite an ignored file, and a base in another worktree blocks it', (t) => {
+  const repo = mergedInMain(t);
+  mergeOnOrigin(repo, 'in-main');
+  const clone = join(repo.base, 'merge-in-main');
+  write(clone, '.env', 'tracked');
+  git(clone, 'add', '-f', '.env');
+  git(clone, 'commit', '-qm', 'track .env');
+  git(clone, 'push', '-q', 'origin', 'main');
+  write(repo.main, '.env', 'SECRET');
+
+  const refused = run(repo.main, { apply: true });
+  assert.equal(refused.failed, true);
+  assert.match(lineFor(refused, 'kept branch in-main'), /git did not switch the main worktree/);
+  assert.equal(readFileSync(join(repo.main, '.env'), 'utf8'), 'SECRET');
+  assert.equal(currentBranch(repo.main), 'in-main');
+
+  git(repo.main, 'worktree', 'add', '-q', join(repo.base, 'base'), 'main');
+  assert.match(lineFor(run(repo.main), 'kept branch in-main'), /main is checked out in/);
+});
+
+test('the switch works from a folder that only the merged branch has', (t) => {
+  const repo = mergedInMain(t);
+  mergeOnOrigin(repo, 'in-main', { squash: true });
+  const tip = git(repo.main, 'rev-parse', 'HEAD').trim();
+  const clone = join(repo.base, 'merge-in-main');
+  git(clone, 'rm', '-rq', 'only-here');
+  git(clone, 'commit', '-qm', 'remove folder');
+  git(clone, 'push', '-q', 'origin', 'main');
+
+  const result = run(join(repo.main, 'only-here'), { apply: true, findMergedPulls: pullsAt({ headRefOid: tip }) });
+
+  assert.equal(result.failed, false, result.lines.join('\n'));
+  assert.deepEqual(branches(repo.main), ['main']);
 });
 
 test('long-lived branch names stay', (t) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repositoryEnv, reviewBase } from '../../using-razorback/scripts/review-base.mjs';
@@ -8,15 +8,16 @@ import { repositoryEnv, reviewBase } from '../../using-razorback/scripts/review-
 const USAGE = `Usage: node after-merge.mjs [--apply] [--base BRANCH] [--delete-remote]
 
 Removes clean worktrees and local branches whose work is merged, and fast-forwards the local base.
+A clean main worktree on a merged branch goes back to the base first.
 Without --apply it only fetches the base and prints what it would do.`;
 
 const LONG_LIVED = /^(main|master|develop|development|dev|trunk|staging|production|gh-pages|release[/-].*)$/;
 const DISPOSABLE = new Set([
   'node_modules', 'bower_components', '.venv', 'venv', '__pycache__', 'dist', 'build', 'obj', 'coverage',
   '.next', '.nuxt', '.svelte-kit', '.turbo', '.parcel-cache', '.vite', '.cache', '.gradle', '.tox',
-  '.pytest_cache', '.mypy_cache', '.ruff_cache', '.DS_Store',
+  '.pytest_cache', '.mypy_cache', '.ruff_cache',
 ]);
-const DISPOSABLE_FILE = /\.(pyc|tsbuildinfo)$/;
+const DISPOSABLE_FILE = /(\.(pyc|tsbuildinfo)|(^|\/)\.DS_Store)$/;
 // A Rust target folder can also hold trial data that an agent saved there.
 const DISPOSABLE_IN_TARGET = /^(debug|release|doc|tmp|package|nextest|flycheck\d*|CACHEDIR\.TAG|\.rustc_info\.json|\.rustdoc_fingerprint\.json)$/;
 const LISTED_FILES = 20;
@@ -49,9 +50,19 @@ function listWorktrees(git) {
   });
 }
 
-function preciousIn(worktree, entry) {
+function isDisposable(worktree, entry, trackedPaths) {
+  if (DISPOSABLE_FILE.test(entry)) return true;
   const parts = entry.split('/').filter(Boolean);
-  if (parts.some((part) => DISPOSABLE.has(part)) || DISPOSABLE_FILE.test(entry)) return [];
+  return parts.some((part, index) => {
+    if (!DISPOSABLE.has(part)) return false;
+    const isFolder = index < parts.length - 1 || entry.endsWith('/') || lstatSync(join(worktree, entry)).isSymbolicLink();
+    const folder = `${parts.slice(0, index + 1).join('/')}/`;
+    return isFolder && !trackedPaths.some((path) => path.startsWith(folder));
+  });
+}
+
+function preciousIn(worktree, entry, trackedPaths) {
+  if (isDisposable(worktree, entry, trackedPaths)) return [];
   const name = basename(entry);
   if (name === 'bin' && existsSync(join(worktree, dirname(entry), 'obj'))) return [];
   if (name === 'target' && entry.endsWith('/')) {
@@ -60,30 +71,52 @@ function preciousIn(worktree, entry) {
   return [entry];
 }
 
-function preciousIgnoredFiles(git, path) {
+function trackedFiles(git, path) {
+  const listed = git(['ls-files', '-v', '-z'], path);
+  if (!listed.ok) throw new Error(`Cannot list tracked files in ${path}: ${listed.error}`);
+  return listed.out.split('\0').filter(Boolean).map((entry) => ({ path: entry.slice(2), isUnchecked: /^[Sa-z]/.test(entry) }));
+}
+
+function preciousIgnoredFiles(git, path, trackedPaths) {
   const listed = git(['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'], path);
   if (!listed.ok) throw new Error(`Cannot list ignored files in ${path}: ${listed.error}`);
-  return listed.out.split('\0').filter(Boolean).flatMap((entry) => preciousIn(path, entry));
+  return listed.out.split('\0').filter(Boolean).flatMap((entry) => preciousIn(path, entry, trackedPaths));
+}
+
+function nameFiles(paths) {
+  const more = paths.length > LISTED_FILES ? ` and ${paths.length - LISTED_FILES} more` : '';
+  return paths.slice(0, LISTED_FILES).join(', ') + more;
+}
+
+function mainWorktreeBlocker(git, main, { base, worktrees }) {
+  const at = `it is checked out in the main worktree ${main.path}`;
+  if (!git(['rev-parse', '--verify', '--quiet', `refs/heads/${base}`]).ok) return `${at}, and there is no local ${base}`;
+  const holder = worktrees.find((worktree) => worktree.branch === base);
+  if (holder) return `${at}, and ${base} is checked out in ${holder.path}`;
+  const status = git(['status', '--porcelain', '--untracked-files=normal'], main.path);
+  if (!status.ok) return `git status failed in ${main.path}: ${status.error}`;
+  return status.out ? `${at}, which has uncommitted or untracked files` : '';
 }
 
 function worktreeBlocker(git, worktree, current) {
-  if (worktree.isMain) return `it is checked out in the main worktree ${worktree.path}`;
   if (samePath(worktree.path, current)) return 'it is checked out in the worktree that this command runs in; run the command from the main worktree';
   if (worktree.locked) return `its worktree ${worktree.path} is locked`;
-  if (!existsSync(worktree.path)) return '';
+  if (!existsSync(worktree.path)) return `its worktree folder ${worktree.path} is missing; run git worktree repair or git worktree prune`;
   const status = git(['status', '--porcelain', '--untracked-files=normal'], worktree.path);
   if (!status.ok) return `git status failed in ${worktree.path}: ${status.error}`;
   if (status.out) return `its worktree ${worktree.path} has uncommitted or untracked files`;
-  const precious = preciousIgnoredFiles(git, worktree.path);
-  if (precious.length === 0) return '';
-  const more = precious.length > LISTED_FILES ? ` and ${precious.length - LISTED_FILES} more` : '';
-  return `its worktree ${worktree.path} has ignored files that git would delete: ${precious.slice(0, LISTED_FILES).join(', ')}${more}`;
+  const tracked = trackedFiles(git, worktree.path);
+  const unchecked = tracked.filter((file) => file.isUnchecked && lstatSync(join(worktree.path, file.path), { throwIfNoEntry: false })).map((file) => file.path);
+  if (unchecked.length > 0) return `its worktree ${worktree.path} has files that git status does not check: ${nameFiles(unchecked)}`;
+  const precious = preciousIgnoredFiles(git, worktree.path, tracked.map((file) => file.path));
+  return precious.length > 0 ? `its worktree ${worktree.path} has ignored files that git would delete: ${nameFiles(precious)}` : '';
 }
 
 function hasOwnCommits(git, branch, tip, mainline) {
-  if (!mainline.has(tip)) return true;
   const reflog = git(['reflog', 'show', '--format=%gs', `refs/heads/${branch}`]);
-  return reflog.ok && reflog.out.split('\n').some((entry) => /^(commit|cherry-pick|revert|am)\b/.test(entry));
+  const entries = reflog.out.split('\n');
+  if (!mainline.has(tip)) return !entries.every((entry) => /^branch: /i.test(entry));
+  return reflog.ok && entries.some((entry) => /^(commit|cherry-pick|revert|am)\b/.test(entry));
 }
 
 function mergeProof(git, { branch, tip, base, target, mainline, findMergedPulls, cwd }) {
@@ -135,6 +168,20 @@ export function mergedPullsFromGitHub(branch, cwd) {
   return { pulls: JSON.parse(result.stdout) };
 }
 
+function releaseWorktree(git, worktree, { branch, proof, base, worktrees, current, apply }) {
+  const blocker = worktree.isMain ? mainWorktreeBlocker(git, worktree, { base, worktrees }) : worktreeBlocker(git, worktree, current);
+  if (blocker) return { kept: `merged (${proof}), but ${blocker}` };
+  if (worktree.isMain) {
+    // By default git switch overwrites an ignored file when the base tracks the same path.
+    const switched = apply ? git(['switch', '--quiet', '--no-guess', '--no-overwrite-ignore', base], worktree.path) : { ok: true };
+    if (!switched.ok) return { kept: `git did not switch the main worktree ${worktree.path} to ${base}: ${switched.error}`, failed: true };
+    return { line: `${apply ? 'switched' : 'would switch'} the main worktree ${worktree.path} from ${branch} to ${base}` };
+  }
+  const removed = apply ? git(['worktree', 'remove', worktree.path]) : { ok: true };
+  if (!removed.ok) return { kept: `git did not remove its worktree ${worktree.path}: ${removed.error}`, failed: true };
+  return { line: `${apply ? 'removed' : 'would remove'} worktree ${worktree.path}: clean` };
+}
+
 function cleanBranch(git, { ref, tip, worktrees, current, apply, deleteRemote, ...proofInputs }) {
   const branch = ref.replace('refs/heads/', '');
   const keep = (reason, failed = false) => ({ line: `kept branch ${branch}: ${reason}`, failed });
@@ -146,13 +193,9 @@ function cleanBranch(git, { ref, tip, worktrees, current, apply, deleteRemote, .
   const outcomes = [];
   const worktree = worktrees.find((candidate) => candidate.branch === branch);
   if (worktree) {
-    const blocker = worktreeBlocker(git, worktree, current);
-    if (blocker) return [keep(`merged (${proof}), but ${blocker}`)];
-    if (apply) {
-      const removed = git(['worktree', 'remove', worktree.path]);
-      if (!removed.ok) return [keep(`git did not remove its worktree ${worktree.path}: ${removed.error}`, true)];
-    }
-    outcomes.push({ line: `${apply ? 'removed' : 'would remove'} worktree ${worktree.path}: clean` });
+    const { line, kept, failed } = releaseWorktree(git, worktree, { branch, proof, base: proofInputs.base, worktrees, current, apply });
+    if (kept) return [keep(kept, failed)];
+    outcomes.push({ line });
   }
   if (apply) {
     if (git(['rev-parse', ref]).out !== tip) return [...outcomes, keep('its tip moved during this run', true)];
@@ -167,9 +210,9 @@ function cleanBranch(git, { ref, tip, worktrees, current, apply, deleteRemote, .
 
 /** Cleans up merged branches and worktrees. Returns one proof line per item, and whether an action failed. */
 export function afterMerge({ cwd, base: requestedBase, apply = false, deleteRemote = false, findMergedPulls = mergedPullsFromGitHub }) {
-  const git = runner(cwd);
-  const top = git(['rev-parse', '--show-toplevel']);
+  const top = runner(cwd)(['rev-parse', '--show-toplevel']);
   if (!top.ok) throw new Error(top.error);
+  const git = runner(top.out);
   const base = reviewBase(cwd, requestedBase).branch;
   const hasOrigin = git(['remote', 'get-url', 'origin']).ok;
   if (hasOrigin) {
@@ -178,7 +221,7 @@ export function afterMerge({ cwd, base: requestedBase, apply = false, deleteRemo
   }
   const target = hasOrigin ? `origin/${base}` : base;
   const context = {
-    cwd, base, target, apply, findMergedPulls,
+    cwd: top.out, base, target, apply, findMergedPulls,
     deleteRemote: deleteRemote && hasOrigin,
     current: top.out,
     worktrees: listWorktrees(git),

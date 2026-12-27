@@ -170,7 +170,7 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 
 ## After the merge
 
-Read `references/after-merge.md`. In short: merge if the user asked for it, then run `scripts/after-merge.mjs` from the main worktree: first the dry run, then `--apply` when the user said "merge it" or "I merged it", or `cleanup_authority` is authorized. It removes only clean worktrees and branches with proof of the merge, fast-forwards the local base, and prints one proof line per item.
+Read `references/after-merge.md`. In short: merge if the user asked for it, then run `scripts/after-merge.mjs` from the main worktree: first the dry run, then `--apply` when the user said "merge it" or "I merged it", or `cleanup_authority` is authorized. It switches a clean main worktree on a merged branch back to the base, removes only clean worktrees and branches with proof of the merge, fast-forwards the local base, and prints one proof line per item.
 
 ## Rationalizations
 
