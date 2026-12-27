@@ -50,6 +50,8 @@ const payloadOf = {
   fallback: () => fallback().additionalContext,
 };
 
+const SHORT_ACCESS_TEXT = /Load a razorback skill with the `Skill` tool/;
+
 const ACCESS_TEXT = {
   'claude-code': /\*\*In Claude Code:\*\*/,
   cursor: /\*\*In Cursor:\*\*/,
@@ -107,13 +109,48 @@ test('every branch injects the razorback bootstrap envelope', () => {
   }
 });
 
-test('claude-code branch keeps its own access text and strips other harnesses', () => {
-  const payload = payloadOf['claude-code']();
+test('claude-code branch injects the short session text and nothing else', () => {
+  const text = read('skills/using-razorback/references/session-start.md').trim();
 
-  assert.match(payload, ACCESS_TEXT['claude-code']);
-  for (const id of ['cursor', 'codex', 'opencode', 'antigravity']) {
-    assert.doesNotMatch(payload, ACCESS_TEXT[id], `claude-code payload must not carry ${id} access text`);
-  }
+  assert.match(text, SHORT_ACCESS_TEXT);
+  assert.equal(
+    payloadOf['claude-code'](),
+    `<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n${text}\n</EXTREMELY_IMPORTANT>`,
+  );
+});
+
+test('claude-code branch drops carriage returns from the short session text', () => {
+  inSandbox((sandbox) => {
+    mkdirSync(join(sandbox, 'hooks'), { recursive: true });
+    mkdirSync(join(sandbox, 'skills/using-razorback/references'), { recursive: true });
+    copyFileSync(hook, join(sandbox, 'hooks/session-start'));
+    writeFileSync(join(sandbox, 'skills/using-razorback/references/session-start.md'), 'ONE\r\nTWO\r\n');
+
+    assert.match(nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox)), /\n\nONE\nTWO\n<\/EXTREMELY_IMPORTANT>$/);
+  });
+});
+
+test('claude-code branch falls back to its filtered skill when the short session text is missing or empty', () => {
+  inSandbox((sandbox) => {
+    mkdirSync(join(sandbox, 'hooks'), { recursive: true });
+    mkdirSync(join(sandbox, 'skills/using-razorback/references'), { recursive: true });
+    copyFileSync(hook, join(sandbox, 'hooks/session-start'));
+    writeFileSync(join(sandbox, 'skills/using-razorback/SKILL.md'), read('skills/using-razorback/SKILL.md'));
+
+    const missing = nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
+    writeFileSync(join(sandbox, 'skills/using-razorback/references/session-start.md'), '\n\n');
+    const empty = nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
+
+    writeFileSync(join(sandbox, 'skills/using-razorback/references/session-start.md'), '\r\n\r\n');
+    const blankCrlf = nestedPayload(runSessionStart({ CLAUDE_PLUGIN_ROOT: sandbox }, sandbox));
+
+    assert.equal(empty, missing);
+    assert.equal(blankCrlf, missing);
+    assert.match(missing, ACCESS_TEXT['claude-code']);
+    for (const id of ['cursor', 'codex', 'opencode', 'antigravity']) {
+      assert.doesNotMatch(missing, ACCESS_TEXT[id], `claude-code payload must not carry ${id} access text`);
+    }
+  });
 });
 
 test('cursor branch keeps its own access text and strips other harnesses', () => {
@@ -262,11 +299,11 @@ test('harness filtering treats a marker with an invalid id as ordinary content',
   });
 });
 
-test('session-start emits the filtered Claude Code shape when PATH is empty', () => {
+test('session-start emits the Claude Code shape when PATH is empty', () => {
   const payload = nestedPayload(runIsolated(bashPath, [hook], { CLAUDE_PLUGIN_ROOT: root }));
 
   assert.match(payload, /You have razorback\./);
-  assert.match(payload, ACCESS_TEXT['claude-code']);
+  assert.match(payload, SHORT_ACCESS_TEXT);
   assert.doesNotMatch(payload, ACCESS_TEXT.cursor);
   assert.doesNotMatch(payload, /Error reading using-razorback skill/);
 });
@@ -302,7 +339,7 @@ test('session-start run by bare filename from hooks/ still resolves the plugin r
     runIsolated(bashPath, ['session-start'], { CLAUDE_PLUGIN_ROOT: root }, { cwd: join(root, 'hooks') }),
   );
 
-  assert.match(payload, ACCESS_TEXT['claude-code']);
+  assert.match(payload, SHORT_ACCESS_TEXT);
   assert.doesNotMatch(payload, /Error reading using-razorback skill/);
 });
 
@@ -311,7 +348,7 @@ test('run-hook.cmd run by bare filename from hooks/ still dispatches session-sta
     runIsolated(bashPath, ['run-hook.cmd', 'session-start'], { CLAUDE_PLUGIN_ROOT: root }, { cwd: join(root, 'hooks') }),
   );
 
-  assert.match(payload, ACCESS_TEXT['claude-code']);
+  assert.match(payload, SHORT_ACCESS_TEXT);
 });
 
 test('session-start reached through a backslash path still reads the skill', { skip: process.platform === 'win32' }, () => {
@@ -324,7 +361,7 @@ test('session-start reached through a backslash path still reads the skill', { s
       runIsolated(bashPath, ['hooks\\session-start'], { CLAUDE_PLUGIN_ROOT: root }, { cwd: sandbox }),
     );
 
-    assert.match(payload, ACCESS_TEXT['claude-code']);
+    assert.match(payload, SHORT_ACCESS_TEXT);
     assert.doesNotMatch(payload, /Error reading using-razorback skill/);
   });
 });

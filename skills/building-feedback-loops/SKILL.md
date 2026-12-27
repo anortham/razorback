@@ -1,6 +1,6 @@
 ---
 name: building-feedback-loops
-description: Builds a reusable local check (script, localhost fake, fixtures, UI/CLI driver) that runs real behavior. Use when no local check exists, tests mock the real boundary (HTTP, webhooks, UI, CLI), or before handing verification to a human. Not for claim gates (razorback:verification-before-completion).
+description: Builds a reusable local check (script, localhost fake, UI/CLI driver) that runs real behavior. Use when no local check exists or tests mock the real boundary.
 ---
 
 # Building Feedback Loops

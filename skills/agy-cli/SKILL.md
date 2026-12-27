@@ -1,6 +1,6 @@
 ---
 name: agy-cli
-description: Runs Antigravity (agy, Google Gemini) headless for reviews, second opinions, and delegated tasks with redaction. Use when asked to "ask agy", "agy review", "delegate to agy", or for Antigravity/AGY/Google/Gemini. Not for convergence loops (razorback:cross-model-convergence).
+description: Runs Antigravity (agy, Google Gemini) headless for a review, second opinion, or delegated task. Use when asked for agy, Antigravity, or Gemini.
 ---
 
 # Antigravity CLI

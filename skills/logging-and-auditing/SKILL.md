@@ -1,6 +1,6 @@
 ---
 name: logging-and-auditing
-description: Defines audit-trail events and log-redaction rules, backed by tests. Use when touching logins, permissions, sensitive records (personal, financial, medical), nearby logs, or asked for an audit trail or logging review. Not for secrets/CVE scans (razorback:security-review).
+description: Defines audit-trail events and log-redaction rules. Use when touching logins, permissions, or sensitive records (personal, financial, medical), or asked for an audit trail or logging review.
 ---
 
 # Logging and Auditing

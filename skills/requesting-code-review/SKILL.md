@@ -1,6 +1,6 @@
 ---
 name: requesting-code-review
-description: Produces an evidence-backed read-only code review of local changes, commits, or a subsystem, inline or via standalone reviewer. Use for ad-hoc, baseline, or lead inline plan reviews. Not for planned external review (razorback:pre-merge-review).
+description: Produces an evidence-backed, read-only code review of local changes, commits, or a subsystem. Use when asked for a code review or when checking completed work.
 ---
 
 # Requesting Code Review

@@ -1,6 +1,6 @@
 ---
 name: hostile-user-testing
-description: Attacks a running app adversarially and turns confirmed breaks into reproducible tests. Use for chaos, abuse, or hostile-user passes ("try to break it") or pre-release checks. Not for code security (razorback:security-review) or speed (razorback:diagnosing-performance).
+description: Attacks a running app and turns confirmed breaks into tests. Use for chaos, abuse, or "try to break it" passes, or pre-release checks.
 ---
 
 # Hostile User Testing

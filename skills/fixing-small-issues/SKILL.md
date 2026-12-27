@@ -1,6 +1,6 @@
 ---
 name: fixing-small-issues
-description: Fixes small, local defects on the current checkout (or batches a list on one branch/PR) with affected-scope checks only. Use for minor tweaks (off-by-one, label, CSS, copy, config) before brainstorming, debugging, worktrees, or test suites.
+description: Fixes small, local defects on the current checkout, or a list of them on one branch. Use for minor tweaks (off-by-one, label, CSS, copy, config), before debugging, brainstorming, or a worktree.
 ---
 
 # Fixing Small Issues

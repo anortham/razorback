@@ -198,7 +198,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 
 | Skill | Purpose |
 |-------|---------|
-| using-razorback | Entry point: skill routing, execution model, evidence rules, and the one-line suggestions that never stop the work |
+| using-razorback | Entry point (Claude Code gets a short version at session start): skill routing, execution model, evidence rules, and the one-line suggestions that never stop the work |
 | brainstorming | Requirements exploration, design, approach selection |
 | prototyping | Throwaway-code off-ramp from brainstorming for empirical design questions: logic TUIs or UI variants, captured on a `prototype/<slug>` branch |
 | fixing-small-issues | Quick-fix tier: triage small defects/tweaks by objective criteria, fix in place, affected-scope verification |

@@ -1,6 +1,6 @@
 ---
 name: diagnosing-performance
-description: Finds the measured cause of slowness and proves fixes with before/after numbers. Use when something is slow (endpoint, query, page, job, build, tests) or latency, throughput, memory, or cost regresses, before proposing any optimization, cache, index, or parallelism.
+description: Finds the measured cause of slowness with before/after numbers. Use when something is slow, or latency, throughput, memory, or cost regresses, before proposing any optimization, cache, index, or parallelism.
 ---
 
 # Diagnosing Performance

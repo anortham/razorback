@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-description: Writes an implementation plan file with tasks, file ownership, ordering, and verification. Use before coding when work needs a handoff, spans sessions, or coordinates parallel agents. Not for one coherent task the current agent can finish.
+description: Writes an implementation plan file. Use when work needs a handoff, spans sessions, or coordinates parallel agents, before coding.
 ---
 
 # Writing Plans

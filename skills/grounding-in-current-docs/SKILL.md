@@ -1,6 +1,6 @@
 ---
 name: grounding-in-current-docs
-description: Verifies repo usage and current official docs for external frameworks, libraries, or APIs before coding against them. Use when targeting a newer version, unfamiliar dependency, or possibly changed API behavior (deprecations, renamed options, breaking changes).
+description: Verifies external library and API behavior against current official docs. Use when targeting a newer version, an unfamiliar dependency, or a possibly changed API.
 ---
 
 # Grounding in Current Docs

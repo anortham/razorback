@@ -12,6 +12,7 @@ const checker = path.join(root, 'scripts', 'check-rule-copies.mjs');
 const CANONICAL = 'skills/using-razorback/references/instruction-tier.md';
 const SKILL = 'skills/using-razorback/SKILL.md';
 const SUBAGENT = 'skills/using-razorback/references/subagent-rules.md';
+const SESSION = 'skills/using-razorback/references/session-start.md';
 const COPIES = [
   '.cursor/rules/razorback.mdc',
   '.windsurf/rules/razorback.md',
@@ -29,7 +30,7 @@ function runChecker(targetRoot) {
 function makeFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'razorback-rule-copies-'));
   t.after(() => removeTree(dir));
-  for (const rel of [CANONICAL, SKILL, SUBAGENT, ...COPIES]) {
+  for (const rel of [CANONICAL, SKILL, SUBAGENT, SESSION, ...COPIES]) {
     const dest = path.join(dir, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(root, rel), dest);
@@ -101,4 +102,13 @@ test('checker fails when a rule invariant is missing from subagent-rules.md', (t
   const result = runChecker(dir);
   assert.equal(result.status, 1, 'expected exit 1 for a missing invariant');
   assert.match(result.stderr, /subagent-rules\.md is missing rule invariant/);
+});
+
+test('checker fails when a rule invariant is missing from session-start.md', (t) => {
+  const dir = makeFixture(t);
+  edit(dir, SESSION, (text) => text.replace('rerun only the failing test ids', 'run everything again'));
+
+  const result = runChecker(dir);
+  assert.equal(result.status, 1, 'expected exit 1 for a missing invariant');
+  assert.match(result.stderr, /session-start\.md is missing rule invariant/);
 });

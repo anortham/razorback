@@ -25,6 +25,7 @@ PLUGIN_ROOT="${SCRIPT_DIR}/.."
 # 1 at end of file, hence || true; the loop drops trailing newlines as command
 # substitution did.
 skill_md="${PLUGIN_ROOT}/skills/using-razorback/SKILL.md"
+session_md="${PLUGIN_ROOT}/skills/using-razorback/references/session-start.md"
 using_razorback_content="Error reading using-razorback skill"
 
 read_raw_skill() {
@@ -135,6 +136,26 @@ select_harness_content() {
     fi
 }
 
+# Claude Code gets the short session text: every session pays for it, and the
+# Skill tool loads the full skill on demand. A missing or empty file falls back
+# to the full skill, so the bootstrap is never empty.
+select_session_content() {
+    local session_text=""
+    if [ -r "$session_md" ]; then
+        IFS= read -r -d '' session_text < "$session_md" || true
+        session_text="${session_text//$'\r'/}"
+        while [[ $session_text == *$'\n' ]]; do
+            session_text="${session_text%$'\n'}"
+        done
+    fi
+    if [ -z "$session_text" ]; then
+        select_harness_content claude-code
+        return
+    fi
+    escape_for_json "$session_text"
+    session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
+}
+
 # Output context injection as JSON.
 # Cursor hooks expect additional_context (snake_case).
 # Claude Code hooks expect hookSpecificOutput.additionalContext (nested).
@@ -167,7 +188,7 @@ if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
   emit_json '{\n  "additional_context": "%s"\n}\n' "$session_context"
 elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   # Claude Code sets CLAUDE_PLUGIN_ROOT
-  select_harness_content claude-code
+  select_session_content
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
 elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then
   # Checked after the plugin roots: a host started from an agy session inherits it

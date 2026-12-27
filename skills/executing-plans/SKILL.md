@@ -1,6 +1,6 @@
 ---
 name: executing-plans
-description: Executes a written implementation plan in the current agent through branch verification and finishing. Use when running a plan single-agent (dependent tasks, no delegation, or single-agent chosen). Not for parallelizable plans with subagents (razorback:subagent-driven-development).
+description: Executes a written plan in the current agent. Use when running a plan with dependent tasks or without delegation.
 ---
 
 # Executing Plans

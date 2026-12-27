@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Runs secrets scans, dependency/CVE audits, outbound redaction, and external-model policy checks. Use for branch-gate security scopes, secrets/CVE audits, policy declarations, or checking if a diff can leave the machine (codex/claude/grok/cursor).
+description: Runs secrets scans, dependency/CVE audits, and outbound redaction. Use for a branch's security gate, a secrets or CVE audit, or to declare or check the external-model policy before a diff leaves the machine.
 ---
 
 # Security Review
