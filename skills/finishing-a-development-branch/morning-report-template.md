@@ -10,7 +10,7 @@ The .html digest sibling (razorback:using-razorback references/digest-kit.md) is
 **Plan:** {{plan_path}}
 **Branch:** {{branch_name}}
 **PR:** {{pr_url}} <!-- "opened after this report: gh pr view <branch>" | "not created — open <creation-url>" | "not created (blocked)" | "declined" -->
-**Publication authority:** local commit={{local_commit_authority}}; push={{push_authority}}; PR={{pr_authority}} <!-- each value names its source; push/PR add authorized/missing/declined -->
+**Publication authority:** local commit={{local_commit_authority}}; push={{push_authority}}; PR={{pr_authority}}; merge={{merge_authority}}; cleanup={{cleanup_authority}} <!-- each value names its source; all but local commit add authorized/missing/declined -->
 **Duration:** {{duration}}
 **Phases:** {{phases_complete}}/{{phases_total}} complete
 **Tasks:** {{tasks_complete}}/{{tasks_total}} complete

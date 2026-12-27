@@ -62,7 +62,7 @@ In a linked worktree the base is checked out elsewhere, so options 1 and 4 run f
 | Option | Commands | Then |
 |--------|----------|------|
 | 1. Merge locally | `git checkout <base>` → `git pull` → `git merge <feature>` → if the merge fast-forwarded to the HEAD Step 1 verified, cite that ledger entry; otherwise `<branch-gate command>` once → if green, `git branch -d <feature>`; if red, do not push: repair it, or show the failure and ask before you undo the merge | Step 5 |
-| 2. Push + PR | `git push -u origin <feature>` → `gh pr create --base "$BASE_BRANCH" --title "<title>" --body "<Summary bullets + Test Plan checklist>"`; if `gh` fails, walk the Autonomous Step 6 forge ladder | Keep worktree |
+| 2. Push + PR | `git push -u origin <feature>` → `gh pr create --base "$BASE_BRANCH" --title "<title>" --body "<Summary bullets + Test Plan checklist>"`; if `gh` fails, walk the Autonomous Step 6 forge ladder | Keep worktree until the PR merges, then After the merge in `SKILL.md` |
 | 3. Keep as-is | Report: "Keeping branch <name>. Worktree preserved at <path>." | Keep worktree |
 | 4. Discard | Show branch, commit list, and worktree path. Require the user to type `discard`. Then `git checkout <base>` → `git branch -D <feature>` | Step 5 |
 

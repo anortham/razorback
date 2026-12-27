@@ -42,7 +42,7 @@ For `reviewer_choice` `codex` or `claude`: ensure passing ledger entries for cur
 Run this step on every outcome: tasks blocked, review unavailable, push declined, or push not mentioned. It writes the run report; it pushes only with authority.
 
 1. List every worktree and branch this run created.
-2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then writes the report, pushes and opens the PR when authorized, and stops before merge. Do not run either check here first: each runs once.
+2. Announce "I'm using the finishing-a-development-branch skill to complete this work." and run `razorback:finishing-a-development-branch` in Autonomous Mode with that list and the verification ledger. It runs the branch gate (Step 1) and reconciles source-control state (Step 2a), Check B of `razorback:using-razorback` `references/source-control-hygiene.md`, then writes the report, pushes and opens the PR when authorized, and stops before merge unless `merge_authority` is authorized. Do not run either check here first: each runs once.
 
 ## Blockers
 

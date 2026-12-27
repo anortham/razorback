@@ -55,6 +55,8 @@ A worktree is **yours** if this run created it, or if it sits under a razorback-
 
 Any other worktree belongs to the host or the user. Never remove it. Report its path and state instead.
 
+One exception, after a merge: `after-merge.mjs` (`razorback:finishing-a-development-branch`, After the merge) may remove any linked worktree whose branch is proven merged and that holds no uncommitted, untracked, or valuable ignored file.
+
 ## Anti-rationalization
 
 | Thought | Reality |

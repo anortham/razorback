@@ -1,11 +1,11 @@
 ---
 name: finishing-a-development-branch
-description: Integrates a verified branch (push and PR, merge, keep, or discard). Use when implementation and branch checks pass and integration remains open.
+description: Integrates a verified branch (push and PR, merge, keep, or discard). Use when implementation and branch checks pass and integration remains open, or for cleanup after a merge.
 ---
 
 # Finishing a Development Branch
 
-Two flows behind one gate: the branch gate must pass before any push, merge, or menu (one exception: a draft PR for a failure the base already has, Step 1). Autonomous Mode ends at PR creation; merge is never automatic.
+Two flows behind one gate: the branch gate must pass before any push, merge, or menu (one exception: a draft PR for a failure the base already has, Step 1). Autonomous Mode ends at PR creation, unless the user or the project's publication policy authorized the merge.
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
@@ -15,7 +15,8 @@ Two flows behind one gate: the branch gate must pass before any push, merge, or 
 
 - Final step of `razorback:executing-plans` or `razorback:subagent-driven-development` → **Autonomous Mode**.
 - Invoked directly by the user ("finish this branch") → **Interactive Mode** (read `references/interactive-mode.md`).
-- No plan file, and not invoked directly by the user (Bounded, direct, quick-fix, or Batch mode work) → **Plain finish**: run the Step 2 script first and read its notes (the PR base is not always the default branch), then Step 2a, then Step 1 with the project's full test command as the gate and any security scan the project declares (secrets always, dependencies when the work changed them), then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. The recovery, existing-PR, and missing-base rules in Steps 5 and 6 apply. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that fails only on a failure the base already has (all four rules in Step 1) also makes it a draft PR. Any other gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- No plan file, and not invoked directly by the user (Bounded, direct, quick-fix, or Batch mode work) → **Plain finish**: run the Step 2 script first and read its notes (the PR base is not always the default branch), then Step 2a, then Step 1 with the project's full test command as the gate and any security scan the project declares (secrets always, dependencies when the work changed them), then push and open one plain-body PR (what changed, gate result, scans run or none declared, anything not done) if authorized; if declined, keep the branch local (only the PR declined: push without one) and do not ask; otherwise ask once, after the gate. The recovery, existing-PR, and missing-base rules in Steps 5 and 6 apply, and Step 6a. Work that is not finished, or an open Critical or Important finding, makes it a draft PR with the gaps first. Uncommitted edits that belong to the user stay out of the commit; if they can change a test result, run the gate on the committed files in a temporary worktree. A gate that fails only on a failure the base already has (all four rules in Step 1) also makes it a draft PR. Any other gate that cannot be repaired → keep the branch local and report it in chat. No checkpoint either: the morning report and its metadata commits belong to plan runs.
+- "Merge it", "I merged it", or a notice of a merged PR → **After the merge**.
 - Ambiguous plan run → Autonomous.
 
 ## Autonomous Mode
@@ -24,7 +25,7 @@ No options menu. With recorded authority: commit report, push, open PR with morn
 
 ### Step 0: Resolve publication authority
 
-Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`. Implementation approval grants local commits, not push or PR. `declined` is the user's answer, not a gap (an older plan writes it as `missing — declined at approval`): never ask again. Push declined → the branch stays local, whatever the PR entry says. Only the PR declined → push, no PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
+Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`. Fill a missing entry from the project's `## Publication policy` (`razorback:using-razorback` `references/publication-policy.md`). Implementation approval grants local commits, not push or PR. `declined` is the user's answer, not a gap (an older plan writes it as `missing — declined at approval`): never ask again. Push declined → the branch stays local, whatever the PR entry says. Only the PR declined → push, no PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
 
 An approval pause is unfinished work. Prepare the report and save a checkpoint pointer when Goldfish is available. Stage only those files. Commit them together before asking for publication authority.
 
@@ -76,7 +77,7 @@ git log --oneline "$BASE_SHA".."<branch>"
 | Stranded | Absent from base/this branch, or uncommitted changes in a worktree this run created | Land or name it; if the gate already ran, then after the last landing, rerun Step 1 once |
 | The user's | Outside razorback-managed locations, or branch not created by this run | Report path; change nothing |
 
-Deliberately left stranded work goes in `Next steps` (`Status: Complete`). Unexplained stranded work is a logged judgment call. Autonomous Mode never removes worktrees.
+Deliberately left stranded work goes in `Next steps` (`Status: Complete`). Unexplained stranded work is a logged judgment call. A worktree stays until its PR merges (After the merge).
 
 ### Step 3: Render morning report
 
@@ -143,6 +144,10 @@ When the PR was declined, skip this step. A `Partial` run adds `--draft` (or the
 
 Rungs 1–2 keep the status from Step 3 with no further commit. Rungs 3–4 end `Status: Partial`: when Goldfish is available, save a checkpoint using the Step 4 checkpoint contents (`references/checkpoint-and-recovery.md`) with that `next` unless already captured. Stage the report, checkpoint, and digest when present together, commit, push, emit pointer (with creation URL on rung 3), exit.
 
+### Step 6a: Merge when authorized
+
+Only with `merge_authority: authorized`, and only a `Complete` run whose PR is not a draft. Wait for the PR checks. All green → `gh pr merge <number> --match-head-commit <verified HEAD>` with the project's usual method, then After the merge. A failed check → diagnose and repair it as in Step 1, or leave the PR open and report it. Otherwise skip this step and do not ask.
+
 ### Step 7: Emit terminal pointer
 
 ```
@@ -155,13 +160,17 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 
 ### Autonomous Mode rules
 
-- **Never merge the PR or target branch** (integrating remote changes into the feature branch under Step 5 is not merging the PR).
+- **Never merge the PR or target branch, unless `merge_authority` is authorized (Step 6a)** (integrating remote changes into the feature branch under Step 5 is not merging the PR).
 - **Never show an options menu or fall back to Interactive Mode mid-run.** Step 4a is the only routine prompt after local work and review materials are ready; on failure, emit `Status: Blocked` or `Status: Partial` and exit.
 - **Never merge, push, or offer options with a failing/unverified branch gate; the one exception is the draft PR for a failure the base already has (Step 1). Never force-push without explicit request.**
 - **Always write the report to `.memories/`** on every outcome.
 - **Never report `Complete` with an unmet criterion, an open Critical or Important finding, or a required check that did not run.**
 - **Never report `Complete` with unaccounted source-control state.** Run Check B (`source-control-hygiene.md`); Step 2a lands or names stranded work.
-- **Never remove a worktree in Autonomous Mode**, except the temporary one this skill made for a check. Disposition behind an open PR is the user's call.
+- **Never remove a worktree in Autonomous Mode before its PR merges**, except the temporary one this skill made for a check.
+
+## After the merge
+
+Read `references/after-merge.md`. In short: merge if the user asked for it, then run `scripts/after-merge.mjs` from the main worktree: first the dry run, then `--apply` when the user said "merge it" or "I merged it", or `cleanup_authority` is authorized. It removes only clean worktrees and branches with proof of the merge, fast-forwards the local base, and prints one proof line per item.
 
 ## Rationalizations
 
@@ -170,7 +179,7 @@ Append ` Digest: .memories/autonomous-run-YYYY-MM-DD-<slug>.html` when requested
 | "Tests passed earlier, the gate is a formality" | The gate needs evidence for the current HEAD. Stale evidence is no evidence. |
 | "Fixed one failure, rerun the whole gate to see the rest" | The captured first run lists every failure. Fix them against their ids; rerun the gate once. |
 | "The gate is green and the finding was deferred, so the run is complete" | Deferred is not fixed. The gate did not test it. `Partial`, listed first. |
-| "The PR is open, the run may as well merge it" | Stopping at PR creation is the design. Merge is a separate human (or agent) action after review. |
+| "The PR is open, the run may as well merge it" | A merge needs `merge_authority`. Without it, stop at the PR. |
 | "The push failed — I'll just show the menu" | Mid-run fallback breaks the autonomous contract. Report `Blocked` and exit. |
 | "The other worktree isn't this run's problem" | Unaccounted state makes the report a lie. Land it or name it. |
 | "Removing the worktree now saves the user a step" | The branch is live behind an open PR. Disposition is the user's call. |

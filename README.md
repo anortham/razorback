@@ -127,6 +127,19 @@ Razorback does not need a separate project-policy file. Use the active project
 instructions (`AGENTS.md`, `CLAUDE.md`, or the harness equivalent)
 plus the approved plan.
 
+To stop the same push and PR question on each branch, add this optional section to
+your `AGENTS.md` or `CLAUDE.md`. Values are `yes`, `ask`, and `no`. Without it,
+razorback asks one question for the whole chain.
+
+```markdown
+## Publication policy
+- push: yes
+- pr: yes
+- merge-when-green: ask
+- cleanup: yes
+- release: ask
+```
+
 Razorback owns process contracts:
 
 - skill routing and evidence rules
@@ -176,7 +189,7 @@ git -C ~/razorback pull --ff-only && agy plugin import ~/razorback --force
 The core process scales with the task. Clear, ordinary work goes straight to TDD, review, and finish. Unclear or consequential work adds brainstorming, and work that needs a handoff or parallel workers adds a written plan.
 
 **Execution model (primary path depends on harness):**
-- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the push and PR question; a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
+- **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the publication question (push, PR, merge when green, cleanup); a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
 - **One coherent task:** the current agent does it directly. No plan file, worker, or task report.
 - **Independent tasks, or tasks that benefit from a separate context (any plugin-tier harness):** `subagent-driven-development` dispatches fresh implementer subagents (in parallel when tasks are independent), and the lead does inline review (spec compliance + code quality) per task.
 - **A written plan with dependent tasks, or no delegation available:** `executing-plans` runs it in the current agent.
@@ -218,7 +231,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | hostile-user-testing | Runs the app and attacks it as a user who wants to break it; each confirmed break stays in the repo as a known-failure test, and nothing is fixed unasked |
 | verification-before-completion | Evidence-before-claims verification |
 | building-feedback-loops | Self-validation: runs the changed behavior for real (browser, CLI, TUI, local fake upstream) and commits the loop when the repo has none |
-| finishing-a-development-branch | Branch gate, then autonomous push + PR with the morning report and its opt-in digest (forge-ladder fallback, never merges), or the interactive 4-option menu plus worktree cleanup |
+| finishing-a-development-branch | Branch gate, then autonomous push + PR with the morning report and its opt-in digest (forge-ladder fallback, merges only with recorded authority), or the interactive 4-option menu plus worktree cleanup; after a merge, `after-merge.mjs` removes merged branches and clean worktrees |
 | dispatching-parallel-agents | Ad-hoc parallel agent dispatch |
 | using-git-worktrees | Isolated workspace setup |
 | writing-skills | Meta-skill for creating/editing skills |
