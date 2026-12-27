@@ -50,6 +50,9 @@ System and developer instructions keep their host-defined priority. Within them,
 **In OpenCode:** Use the native `skill` tool; skills auto-register via the razorback plugin. Skills use Claude Code tool names; substitute your platform's equivalent.
 - **OpenCode:** the plugin bootstrap injects the mapping (Task→opencode's Task tool, TodoWrite→todowrite).
 <!-- /harness -->
+<!-- harness:antigravity -->
+**In Antigravity:** Skills are discovered natively; read the SKILL.md of a matching skill in full and follow it directly. Skills use Claude Code tool names; substitute your platform's equivalent.
+<!-- /harness -->
 
 ## Execution Model
 

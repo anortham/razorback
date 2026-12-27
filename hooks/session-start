@@ -119,25 +119,28 @@ filter_harness_blocks() {
 }
 
 build_session_context() {
+    local load_skills="${2:-use the 'Skill' tool}"
     escape_for_json "$1"
-    session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n**Below is the full content of your 'razorback:using-razorback' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
+    session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n**Below is the full content of your 'razorback:using-razorback' skill - your introduction to using skills. For all other skills, ${load_skills}:**\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
 }
 
 # A known platform gets only its own harness blocks; the unknown-platform
 # fallback gets every harness, since we cannot tell which one is reading.
 select_harness_content() {
-    local keep="$1"
+    local keep="$1" load_skills="${2:-}"
     if [ -r "$skill_md" ]; then
         filter_harness_blocks "$keep" "$skill_md"
-        build_session_context "$filtered"
+        build_session_context "$filtered" "$load_skills"
     else
-        build_session_context "$using_razorback_content"
+        build_session_context "$using_razorback_content" "$load_skills"
     fi
 }
 
 # Output context injection as JSON.
 # Cursor hooks expect additional_context (snake_case).
 # Claude Code hooks expect hookSpecificOutput.additionalContext (nested).
+# Antigravity expects one injectSteps entry and rejects the whole output when it
+# holds any other field (agy 1.6.4), so it cannot use the fallback shape.
 # Unknown platforms get additionalContext (top-level, SDK standard).
 # Claude Code reads BOTH additional_context and hookSpecificOutput without
 # deduplication, so we must emit only the field the current platform consumes.
@@ -167,6 +170,11 @@ elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   # Claude Code sets CLAUDE_PLUGIN_ROOT
   select_harness_content claude-code
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
+elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then
+  # Antigravity sets this for hooks of an imported plugin. It comes after the
+  # plugin-root checks because a host started from an agy session inherits it.
+  select_harness_content antigravity "read the SKILL.md file of the skill"
+  emit_json '{\n  "injectSteps": [\n    {\n      "systemMessage": {\n        "systemMessage": "%s"\n      }\n    }\n  ]\n}\n' "$session_context"
 else
   # unknown platform fallback -- SDK standard format
   read_raw_skill
