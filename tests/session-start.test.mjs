@@ -42,13 +42,11 @@ function memo(fn) {
 
 const claudeCode = memo(() => JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: root })));
 const cursor = memo(() => JSON.parse(runSessionStart({ CURSOR_PLUGIN_ROOT: root })));
-const antigravity = memo(() => JSON.parse(runSessionStart({ ANTIGRAVITY_CONVERSATION_ID: 'conversation' })));
 const fallback = memo(() => JSON.parse(runSessionStart()));
 
 const payloadOf = {
   'claude-code': () => claudeCode().hookSpecificOutput.additionalContext,
   cursor: () => cursor().additional_context,
-  antigravity: () => antigravity().injectSteps[0].systemMessage.systemMessage,
   fallback: () => fallback().additionalContext,
 };
 
@@ -77,12 +75,8 @@ test('session-start emits the Cursor snake_case additional_context shape', () =>
   assert.ok(parsed.additional_context.length > 0);
 });
 
-test('session-start emits exactly one Antigravity systemMessage step and no other field', () => {
-  const parsed = antigravity();
-
-  assert.deepEqual(parsed, { injectSteps: [{ systemMessage: { systemMessage: payloadOf.antigravity() } }] });
-  assert.equal(typeof payloadOf.antigravity(), 'string');
-  assert.ok(payloadOf.antigravity().length > 0);
+test('session-start injects nothing in Antigravity', () => {
+  assert.equal(runSessionStart({ ANTIGRAVITY_CONVERSATION_ID: 'conversation' }), '{}\n');
 });
 
 test('session-start falls back to the SDK-standard top-level additionalContext shape', () => {
@@ -131,16 +125,6 @@ test('cursor branch keeps its own access text and strips other harnesses', () =>
   }
 });
 
-test('antigravity branch keeps its own access text, strips other harnesses, and names no Skill tool', () => {
-  const payload = payloadOf.antigravity();
-
-  assert.match(payload, ACCESS_TEXT.antigravity);
-  for (const id of ['claude-code', 'cursor', 'codex', 'opencode']) {
-    assert.doesNotMatch(payload, ACCESS_TEXT[id], `antigravity payload must not carry ${id} access text`);
-  }
-  assert.doesNotMatch(payload, /'Skill' tool|`Skill` tool/);
-});
-
 test('unknown-platform fallback injects every harness unfiltered', () => {
   const payload = payloadOf.fallback();
 
@@ -150,7 +134,7 @@ test('unknown-platform fallback injects every harness unfiltered', () => {
 });
 
 test('filtered branches strip the platform-adaptation bullets of other harnesses', () => {
-  for (const branch of ['claude-code', 'cursor', 'antigravity']) {
+  for (const branch of ['claude-code', 'cursor']) {
     const payload = payloadOf[branch]();
 
     assert.doesNotMatch(payload, /- \*\*Codex:\*\*/, `${branch} must not carry the Codex tool mapping`);
@@ -159,13 +143,13 @@ test('filtered branches strip the platform-adaptation bullets of other harnesses
 });
 
 test('filtered branches consume the harness markers rather than leaking them', () => {
-  for (const branch of ['claude-code', 'cursor', 'antigravity']) {
+  for (const branch of ['claude-code', 'cursor']) {
     assert.doesNotMatch(payloadOf[branch](), /<!-- \/?harness/, `${branch} must not leak marker comments`);
   }
 });
 
 test('filtered branches strip leading YAML frontmatter', () => {
-  for (const branch of ['claude-code', 'cursor', 'antigravity']) {
+  for (const branch of ['claude-code', 'cursor']) {
     const payload = payloadOf[branch]();
 
     assert.doesNotMatch(payload, /^---\nname: using-razorback/m, `${branch} must strip YAML frontmatter`);
@@ -295,13 +279,15 @@ test('session-start emits the Cursor shape when PATH is empty', () => {
   assert.doesNotMatch(parsed.additional_context, ACCESS_TEXT['claude-code']);
 });
 
-test('the command that agy plugin import writes emits the Antigravity shape when PATH is empty', () => {
-  const parsed = JSON.parse(
-    runIsolated(bashPath, ['./hooks/run-hook.cmd', 'session-start'], { PLUGIN_ROOT: root, ANTIGRAVITY_CONVERSATION_ID: 'conversation' }, { cwd: root }),
+test('the command that agy plugin import writes injects nothing when PATH is empty', () => {
+  const stdout = runIsolated(
+    bashPath,
+    ['./hooks/run-hook.cmd', 'session-start'],
+    { PLUGIN_ROOT: root, ANTIGRAVITY_CONVERSATION_ID: 'conversation' },
+    { cwd: root },
   );
 
-  assert.deepEqual(Object.keys(parsed), ['injectSteps']);
-  assert.match(parsed.injectSteps[0].systemMessage.systemMessage, ACCESS_TEXT.antigravity);
+  assert.equal(stdout, '{}\n');
 });
 
 test('run-hook.cmd dispatches session-start when PATH is empty', () => {
