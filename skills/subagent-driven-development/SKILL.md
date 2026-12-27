@@ -1,6 +1,6 @@
 ---
 name: subagent-driven-development
-description: Executes an approved plan via fresh implementer subagents (parallel when independent) with lead inline review and a progress ledger. Use when a plan has independent or isolation-worthy tasks and delegation is available. Not for single-agent plan runs (razorback:executing-plans).
+description: Executes an approved plan with fresh implementer subagents and lead review. Use when a plan has independent tasks and delegation is available.
 ---
 
 # Subagent-Driven Development

@@ -1,6 +1,6 @@
 ---
 name: codex-cli
-description: Runs Codex (OpenAI) headless for reviews, second opinions, and delegated tasks with redaction. Use when asked to "ask codex", "codex review", "delegate to codex", for Codex/OpenAI, or for an unnamed second-model opinion. Not for convergence loops (razorback:cross-model-convergence).
+description: Runs Codex (OpenAI) headless for a review, second opinion, or delegated task. Use when asked for Codex or OpenAI, or for a second opinion with no model named.
 ---
 
 # Codex CLI

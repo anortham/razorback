@@ -1,6 +1,6 @@
 ---
 name: harvesting-debt
-description: Builds a read-only debt ledger of `razorback:` shortcut comments with ceilings and upgrade triggers. Use when asked for "razorback debt", "debt ledger", "what did we defer", "list the shortcuts", or deliberate `razorback:` shortcuts.
+description: Lists `razorback:` shortcut comments as a debt ledger. Use when asked for razorback debt, "what did we defer", or "list the shortcuts".
 ---
 
 # Harvesting Debt

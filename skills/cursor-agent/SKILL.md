@@ -1,6 +1,6 @@
 ---
 name: cursor-agent
-description: Runs Cursor Agent (cursor-agent -p, Composer) headless as a bounded implementation worker for lead-reviewed diffs. Use when explicitly asked to use Cursor Agent, Cursor CLI, or Composer, or to delegate coding to Cursor.
+description: Runs Cursor Agent (Composer) headless as an implementation worker. Use only when asked for Cursor or Composer.
 ---
 
 # Cursor Agent

@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-description: Integrates a verified branch via push/PR with a morning report, or merge, keep, or discard. Use when implementation, branch checks, and any chosen razorback:pre-merge-review pass and branch integration remains open.
+description: Integrates a verified branch (push and PR, merge, keep, or discard). Use when implementation and branch checks pass and integration remains open.
 ---
 
 # Finishing a Development Branch

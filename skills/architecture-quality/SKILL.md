@@ -1,6 +1,6 @@
 ---
 name: architecture-quality
-description: Evaluates module depth, coupling, and interfaces, producing a plan gate verdict, ranked refactor candidates, or an ADR. Use when planning or reviewing non-trivial code changes, refactoring module boundaries, cutting complexity or duplication, or when repeated findings signal coupling.
+description: Evaluates module depth, coupling, and interfaces. Use when planning or reviewing non-trivial code changes, refactoring module boundaries, or cutting complexity or duplication.
 ---
 
 # Architecture Quality

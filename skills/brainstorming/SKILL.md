@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: Turns an unclear or consequential request into a risk-sized design or approved spec. Use when requirements are unclear, changes affect interfaces, stored data, security, or architecture, or asked to brainstorm/design. Not for clear work or small fixes (razorback:fixing-small-issues).
+description: Turns an unclear or consequential request into an approved design. Use when requirements are unclear, a change affects interfaces, stored data, security, or architecture, or asked to brainstorm or design.
 ---
 
 # Brainstorming Ideas Into Designs

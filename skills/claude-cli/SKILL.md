@@ -1,6 +1,6 @@
 ---
 name: claude-cli
-description: Runs a fresh headless Claude (Anthropic, claude -p) for reviews, second opinions, and delegated tasks with redaction. Use when asked to "ask claude", "fresh claude review", "delegate to claude", or for a Claude/Anthropic perspective. Not for convergence loops (razorback:cross-model-convergence).
+description: Runs a fresh headless Claude (Anthropic) for a review, second opinion, or delegated task. Use when asked for Claude or a fresh Claude review.
 ---
 
 # Claude CLI

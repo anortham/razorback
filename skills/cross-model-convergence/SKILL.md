@@ -1,6 +1,6 @@
 ---
 name: cross-model-convergence
-description: Runs a bounded (max 3 rounds) two-model verification or design-challenge loop until both agree. Use when asked to "go back and forth until clean", verify findings with a second model, converge an audit under /loop, or challenge a decision with a second model ("doubt this"). Only on such a request or a project instruction.
+description: Runs a bounded two-model loop until both agree. Use only when the user or project instructions ask to go back and forth until clean, verify findings with a second model, or challenge a decision ("doubt this").
 ---
 
 # Cross-Model Convergence

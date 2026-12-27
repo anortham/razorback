@@ -1,6 +1,6 @@
 ---
 name: grok-cli
-description: Runs Grok (xAI, grok -p) headless for reviews, second opinions, and delegated tasks with redaction. Use when asked to "ask grok", "grok review", "delegate to grok", or for a Grok/xAI perspective. Not for convergence loops (razorback:cross-model-convergence).
+description: Runs Grok (xAI) headless for a review, second opinion, or delegated task. Use when asked for Grok or xAI.
 ---
 
 # Grok CLI

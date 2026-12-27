@@ -1,6 +1,6 @@
 ---
 name: using-razorback
-description: Routes tasks to the right razorback process (direct work, plan, or delegation) and explains skill loading. Use at session start, when sizing process to a task, or choosing between razorback skills.
+description: Sizes process to a task (direct work, plan, or delegation) and holds the evidence rules. Use at session start unless razorback text is already present, or when unsure how much process a task needs.
 ---
 
 <SUBAGENT-STOP>

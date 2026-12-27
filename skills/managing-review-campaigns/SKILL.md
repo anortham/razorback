@@ -1,6 +1,6 @@
 ---
 name: managing-review-campaigns
-description: Caps review rounds and external reviewer calls, tracks finding dispositions, and closes clean, capped, or blocked. Use when a review may repeat after fixes, multiple reviewers participate, or an unattended goal needs a clean review.
+description: Caps review rounds and tracks finding dispositions. Use when a review may repeat after fixes, multiple reviewers participate, or an unattended goal needs a clean review.
 ---
 
 # Managing Review Campaigns

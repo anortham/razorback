@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Standalone read-only code reviewer for work OUTSIDE an approved plan-execution run — ad-hoc features, baseline checks before refactoring, or a second look when stuck. Never dispatch during plan execution (the lead reviews inline) or for planned pre-merge external review (use razorback:pre-merge-review).
+description: Read-only code reviewer for ad-hoc work outside a plan run, or a second look when stuck. Not for plan execution or planned pre-merge review (razorback:pre-merge-review).
 model: inherit
 ---
 

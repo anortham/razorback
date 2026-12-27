@@ -1,6 +1,6 @@
 ---
 name: pre-merge-review
-description: Runs the chosen external reviewer (codex or claude) on a finished branch, confirms findings against source, and fixes them before integration. Use after all plan tasks pass their checks and before razorback:finishing-a-development-branch when an external pre-merge reviewer was selected.
+description: Runs the chosen external reviewer (codex or claude) on a finished branch and fixes confirmed findings. Use when a pre-merge reviewer was selected, before razorback:finishing-a-development-branch.
 ---
 
 # Pre-Merge External Review

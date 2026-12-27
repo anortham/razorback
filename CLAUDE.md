@@ -20,7 +20,7 @@ skills/*/SKILL.md                  — Skill definitions (frontmatter + markdown
 agents/*.md                        — Agent definitions (Claude Code / Cursor)
 hooks/hooks.json                   — Claude Code hook configuration (SessionStart + SubagentStart)
 hooks/hooks-cursor.json            — Cursor hook configuration (sessionStart, camelCase)
-hooks/session-start                — Polyglot bash script injecting using-razorback
+hooks/session-start                — Polyglot bash script injecting the session text
 hooks/subagent-start               — SubagentStart script injecting the subagent ruleset into subagents (Claude Code)
 hooks/run-hook.cmd                 — Cross-platform polyglot wrapper (bash/cmd)
 .opencode/plugins/razorback.js     — OpenCode plugin (config hook + messages.transform)
@@ -53,7 +53,7 @@ docs/specs/                         — Design specifications
 
 | Harness | Tier | Harness-specific files | Bootstrap mechanism |
 |---------|------|------------------------|---------------------|
-| Claude Code | plugin | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `agents/`, `hooks/hooks.json`, `hooks/session-start`, `hooks/subagent-start`, `hooks/run-hook.cmd` | `SessionStart` hook injects `using-razorback` as `hookSpecificOutput.additionalContext`; `SubagentStart` hook injects the subagent ruleset into dispatched subagents |
+| Claude Code | plugin | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `agents/`, `hooks/hooks.json`, `hooks/session-start`, `hooks/subagent-start`, `hooks/run-hook.cmd` | `SessionStart` hook injects the short session text (`skills/using-razorback/references/session-start.md`) as `hookSpecificOutput.additionalContext`; `SubagentStart` hook injects the subagent ruleset into dispatched subagents |
 | Codex CLI / ChatGPT desktop app | plugin | `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `.codex/INSTALL.md`, `skills/using-razorback/references/codex-tools.md` | Preferred: install the Codex plugin from the repo-scoped marketplace entry. Fallback: local clone plus `~/.agents/skills/razorback/` symlink. Native skill discovery loads the installed skills at startup. |
 | OpenCode | plugin | `.opencode/plugins/razorback.js`, `AGENTS.md` symlink, `package.json`, `index.js` | Plugin's `config` hook registers skills path; `experimental.chat.messages.transform` injects bootstrap into first user message |
 | Antigravity (agy CLI / IDE) | plugin | none: `agy plugin import` reads the repo's `skills/`, `agents/`, and `hooks/` | No injected text: native skill discovery lists the skills. `agy plugin import` stages skills, agents, and hooks into `~/.gemini/config` (the converted `SessionStart` hook prints `{}`); alternatively, skills linked into `~/.gemini/config/skills/` or `.agents/skills/` load through native skill discovery |
@@ -70,6 +70,7 @@ The ChatGPT desktop app was rebranded from Codex; both share the Codex plugin pa
 ### Skill Files
 - Each skill lives in `skills/<skill-name>/SKILL.md`
 - YAML frontmatter: `name` and `description` fields are required
+- Every session pays for each `description` and for the session text; `tests/session-context-budget.test.mjs` holds the size limits
 - Body is the skill content — loaded and presented to the AI when invoked
 - Skills reference other skills with `razorback:<skill-name>` syntax
 - Supporting files (prompts, examples) live alongside SKILL.md in the same directory
@@ -91,15 +92,15 @@ The ChatGPT desktop app was rebranded from Codex; both share the Codex plugin pa
 ### Tests
 - `npm test` runs the guard suite in `tests/*.test.mjs` (also run by CI via `.github/workflows/test.yml`, on Linux and on Windows under Git Bash).
 - Shared setup lives in `tests/helpers/`. Use `read`, `section`, and `initRepository` from there; do not define a local copy.
-- A rule phrase that the three rule sources must carry belongs in `INVARIANTS` in `scripts/check-rule-copies.mjs`, not in a second test.
-- `scripts/check-rule-copies.mjs` (exercised by `tests/rule-copies.test.mjs`) is a read-only verifier (exits 1 on drift) that checks the instruction-tier ruleset stays byte-identical across its host copies (`.clinerules/`, `.cursor/rules/`, `.kiro/steering/`, `.windsurf/rules/`, `.github/copilot-instructions.md`) and that load-bearing invariants survive in `using-razorback` SKILL.md and `subagent-rules.md`.
+- A rule phrase that the four rule sources must carry belongs in `INVARIANTS` in `scripts/check-rule-copies.mjs`, not in a second test.
+- `scripts/check-rule-copies.mjs` (exercised by `tests/rule-copies.test.mjs`) is a read-only verifier (exits 1 on drift) that checks the instruction-tier ruleset stays byte-identical across its host copies (`.clinerules/`, `.cursor/rules/`, `.kiro/steering/`, `.windsurf/rules/`, `.github/copilot-instructions.md`) and that load-bearing invariants survive in `using-razorback` SKILL.md, `subagent-rules.md`, and `session-start.md`.
 - The architecture-quality checklist duplication across skills is intentional and test-guarded — do not dedupe it.
 
 ## Evidence Rules Pattern
 
 Razorback names the evidence a step needs, not the tool that gathers it. The evidence rules apply to the lead and every native implementer, reviewer, and fix worker: read the code a change touches, find callers before changing a symbol, and prove API shapes from current source. The agent uses the search, file read, and code navigation tools its host provides. Do not name a code index product or its tool calls in a skill, a prompt, or a rule copy. `tests/workflow-tool-contracts.test.mjs` fails when an active file names the index tool that razorback used in earlier releases.
 
-The rules have three sources: `skills/using-razorback/SKILL.md` (the lead), `skills/using-razorback/references/subagent-rules.md` (dispatched subagents), and `skills/using-razorback/references/instruction-tier.md` (instruction-tier hosts).
+The rules have four sources: `skills/using-razorback/references/session-start.md` (the short text a Claude Code lead gets at session start), `skills/using-razorback/SKILL.md` (the lead), `skills/using-razorback/references/subagent-rules.md` (dispatched subagents), and `skills/using-razorback/references/instruction-tier.md` (instruction-tier hosts).
 
 Restricted external CLI reviewers invoked by `pre-merge-review` run without MCP under an enforced read-only allowlist. The lead supplies a sanitized source-backed evidence bundle, the reviewer reports missing evidence, and the lead verifies every finding against current source.
 
@@ -130,8 +131,8 @@ In **subagent-facing prompt files** (implementer/fix/reviewer prompts), state th
 - **Suggestions:** `using-razorback` carries a short table of triggers (a login, sensitive records, public input, slow tests, a release). A match adds one line to the final report that names the skill. A suggestion never stops, delays, or gates the work.
 
 **Per-harness bootstrap mechanics:**
-- **Claude Code:** `hooks/session-start` reads `skills/using-razorback/SKILL.md`, removes the frontmatter and the blocks for other harnesses, and injects the rest via the SessionStart hook.
-- **Cursor:** same `hooks/session-start` script; platform detection keys on `CURSOR_PLUGIN_ROOT` and emits `additional_context` (snake_case).
+- **Claude Code:** `hooks/session-start` injects `skills/using-razorback/references/session-start.md`, a short restatement of the session rules; the full skill loads on demand. If that file is missing or empty, the hook injects `skills/using-razorback/SKILL.md` without the frontmatter and the blocks for other harnesses. In tests on 2026-12-27 (Claude Code 2.1.358, Opus 5.6) the short text kept the one habit that the full text had added, a branch before the commit: 15 of 15 runs.
+- **Cursor:** same `hooks/session-start` script; platform detection keys on `CURSOR_PLUGIN_ROOT`, injects the filtered full skill, and emits `additional_context` (snake_case).
 - **Antigravity:** no injected bootstrap; native skill discovery lists the skills. `agy plugin import` converts the `SessionStart` hook from `hooks/hooks.json`, and `hooks/session-start` prints `{}` there. In 16 runs on 2026-12-27 (agy 1.6.4, Gemini Neon High) the injected text gave no gain: 16 of 26 checks passed with it, 20 of 26 without it.
 - **Codex CLI / ChatGPT desktop app:** the preferred install path is the Codex plugin defined by `.codex-plugin/plugin.json` and exposed through `.agents/plugins/marketplace.json`; local clone plus `~/.agents/skills/razorback/` symlink remains the development fallback. Native skill discovery loads the installed skills at startup. Users see the raw SKILL.md content; one coherent task runs directly, delegated plan runs use `subagent-driven-development` when the session can spawn workers, and `executing-plans` otherwise. Tool-name mapping lives in `skills/using-razorback/references/codex-tools.md`.
 - **OpenCode:** `.opencode/plugins/razorback.js` registers the skills directory and injects the bootstrap on the first user message (via `experimental.chat.messages.transform`). The plugin removes the frontmatter and the blocks for other harnesses, then adds the OpenCode tool mapping.

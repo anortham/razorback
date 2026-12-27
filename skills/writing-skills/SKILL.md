@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Authors and tests razorback skills test-first using baseline runs and pressure scenarios. Use when creating, editing, or verifying a skill or its frontmatter/description.
+description: Authors and tests razorback skills test-first. Use when creating, editing, or verifying a skill or its description.
 ---
 
 # Writing Skills
@@ -41,7 +41,7 @@ Frontmatter ([spec](https://agentskills.io/specification)): `name` (<=64 chars, 
 
 - Open in third person with the outcome ("Finds…", "Runs…"), never the step sequence (steps let agents skip reading the body).
 - Follow with `"Use when..."` triggers/symptoms/user phrases, and add a sibling boundary if needed (`"Not for X (razorback:Y)."`).
-- Describe the problem, not language-specific symptoms (unless tech-specific—then say so). Third person only (no "you"/"your"); <500 chars.
+- Describe the problem, not language-specific symptoms (unless tech-specific—then say so). Third person only (no "you"/"your"); <=220 chars, because every session pays for every description.
 
 ```yaml
 # ❌ Summarizes steps

@@ -3,11 +3,12 @@
 //
 // Layer 1: every host copy, once its host-specific frontmatter is stripped, must
 // byte-equal the canonical body.
-// Layer 2: SKILL.md is the runtime source of truth, and subagent-rules.md is the
-// dispatched-subagent restatement. Both carry the evidence rules but legitimately
-// differ in framing and length, so neither can be byte-compared. Instead, assert the
-// load-bearing rules survive verbatim in ALL THREE files. Rewording a rule in any one of
-// them trips this, which is the reminder to propagate it to the other two.
+// Layer 2: SKILL.md is the runtime source of truth, subagent-rules.md is the
+// dispatched-subagent restatement, and session-start.md is the short text that Claude
+// Code gets at session start. They carry the evidence rules but legitimately differ in
+// framing and length, so none can be byte-compared. Instead, assert the load-bearing
+// rules survive verbatim in ALL FOUR files. Rewording a rule in any one of them trips
+// this, which is the reminder to propagate it to the others.
 //
 // Usage: node scripts/check-rule-copies.mjs [root]   (root defaults to the repo root)
 import fs from 'node:fs';
@@ -20,6 +21,7 @@ const trim = (text) => text.trim();
 const CANONICAL_PATH = 'skills/using-razorback/references/instruction-tier.md';
 const SKILL_PATH = 'skills/using-razorback/SKILL.md';
 const SUBAGENT_PATH = 'skills/using-razorback/references/subagent-rules.md';
+const SESSION_PATH = 'skills/using-razorback/references/session-start.md';
 
 // Compact copies: same body as the canonical, host-specific frontmatter stripped.
 const COPIES = [
@@ -45,10 +47,11 @@ export const INVARIANTS = [
   'Do not weaken tests or docs to make incomplete work look complete', // honest-check rule
 ];
 
-// The three files that restate the evidence rules. Not byte-comparable to each other:
+// The four files that restate the evidence rules. Not byte-comparable to each other:
 // the canonical is the compact instruction-tier ruleset, SKILL.md is the full runtime skill,
-// and subagent-rules.md is the dispatched-subagent restatement.
-const INVARIANT_SOURCES = [CANONICAL_PATH, SKILL_PATH, SUBAGENT_PATH];
+// subagent-rules.md is the dispatched-subagent restatement, and session-start.md is the
+// short Claude Code session text.
+const INVARIANT_SOURCES = [CANONICAL_PATH, SKILL_PATH, SUBAGENT_PATH, SESSION_PATH];
 
 export function checkRuleCopies(root = path.join(import.meta.dirname, '..')) {
   const read = (relPath) =>
