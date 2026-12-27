@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INVARIANTS as RULE_INVARIANTS } from '../scripts/check-rule-copies.mjs';
@@ -24,8 +24,23 @@ function inSandbox(fn) {
 function runSessionStart(env = {}, pluginRoot = root) {
   return execFileSync('bash', [join(pluginRoot, 'hooks/session-start')], {
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PLUGIN_ROOT: '', CURSOR_PLUGIN_ROOT: '', ANTIGRAVITY_CONVERSATION_ID: '', ...env },
+    env: { ...process.env, PLUGIN_ROOT: '', CLAUDE_PLUGIN_ROOT: '', CURSOR_PLUGIN_ROOT: '', ANTIGRAVITY_CONVERSATION_ID: '', ...env },
   });
+}
+
+function codexEnv(pluginRoot) {
+  return { PLUGIN_ROOT: pluginRoot, CLAUDE_PLUGIN_ROOT: pluginRoot, PLUGIN_DATA: tmpdir(), CLAUDE_PLUGIN_DATA: tmpdir(), CLAUDECODE: '1' };
+}
+
+function sessionTextFor(harness) {
+  const kept = [];
+  let owner = harness;
+  for (const line of read('skills/using-razorback/references/session-start.md').split(/\r?\n/)) {
+    const marker = line.match(/^<!-- (?:harness:([a-z-]+)|\/harness) -->$/);
+    if (marker) owner = marker[1] ?? harness;
+    else if (owner === harness) kept.push(line);
+  }
+  return kept.join('\n').trim();
 }
 
 function memo(fn) {
@@ -41,11 +56,13 @@ function memo(fn) {
 }
 
 const claudeCode = memo(() => JSON.parse(runSessionStart({ CLAUDE_PLUGIN_ROOT: root })));
+const codex = memo(() => JSON.parse(runSessionStart(codexEnv(root))));
 const cursor = memo(() => JSON.parse(runSessionStart({ CURSOR_PLUGIN_ROOT: root })));
 const fallback = memo(() => JSON.parse(runSessionStart()));
 
 const payloadOf = {
   'claude-code': () => claudeCode().hookSpecificOutput.additionalContext,
+  codex: () => codex().hookSpecificOutput.additionalContext,
   cursor: () => cursor().additional_context,
   fallback: () => fallback().additionalContext,
 };
@@ -109,8 +126,68 @@ test('every branch injects the razorback bootstrap envelope', () => {
   }
 });
 
+test('codex branch wins only when both plugin-root vars are set and equal', () => {
+  const claudeText = payloadOf['claude-code']();
+
+  assert.notEqual(payloadOf.codex(), claudeText);
+  assert.equal(nestedPayload(runSessionStart({ PLUGIN_ROOT: '/other', CLAUDE_PLUGIN_ROOT: root })), claudeText);
+  assert.equal(nestedPayload(runSessionStart({ ...codexEnv(root), ANTIGRAVITY_CONVERSATION_ID: 'conversation' })), payloadOf.codex());
+  assert.deepEqual(Object.keys(JSON.parse(runSessionStart({ ...codexEnv(root), CURSOR_PLUGIN_ROOT: root }))), ['additional_context']);
+});
+
+test('codex session text gives the rules that Codex agents did not find in reference files', () => {
+  const text = payloadOf.codex();
+
+  assert.doesNotMatch(text, /with the `Skill` tool|Ultracode/);
+  assert.match(text, /read its `SKILL\.md` in full at the path in the skill list/);
+  assert.match(text, /fork_turns="none"/);
+  assert.match(text, /one empty `write_stdin`/);
+});
+
+test('codex session text lists 10 to 14 triggers that name real skills', () => {
+  const triggers = payloadOf.codex().match(/^- .+ -> `razorback:[a-z-]+`$/gm) ?? [];
+
+  assert.ok(triggers.length >= 10 && triggers.length <= 14, `${triggers.length} triggers`);
+  for (const trigger of triggers) {
+    const skill = trigger.match(/`razorback:([a-z-]+)`$/)[1];
+    assert.ok(existsSync(join(root, 'skills', skill, 'SKILL.md')), skill);
+  }
+});
+
+test('claude-code session text says how Ultracode and razorback combine', () => {
+  const text = payloadOf['claude-code']();
+
+  assert.match(text, /When Ultracode is on, use the Workflow tool/);
+  assert.match(text, /finish line in one sentence/);
+  assert.match(text, /references\/workflow-tool\.md/);
+});
+
+test('every session text carries the stop rule, the cleanup trigger, and the publication policy', () => {
+  for (const harness of ['claude-code', 'codex']) {
+    const text = payloadOf[harness]();
+    assert.match(text, /When the request is met and checked, stop\./, harness);
+    assert.match(text, /"merge it", "I merged it", or a notice of a merged PR/, harness);
+    assert.match(text, /## Publication policy/, harness);
+  }
+});
+
+test('codex branch falls back to its filtered skill when the short session text is missing', () => {
+  inSandbox((sandbox) => {
+    mkdirSync(join(sandbox, 'hooks'), { recursive: true });
+    mkdirSync(join(sandbox, 'skills/using-razorback'), { recursive: true });
+    copyFileSync(hook, join(sandbox, 'hooks/session-start'));
+    writeFileSync(join(sandbox, 'skills/using-razorback/SKILL.md'), read('skills/using-razorback/SKILL.md'));
+
+    const payload = nestedPayload(runSessionStart(codexEnv(sandbox), sandbox));
+
+    assert.match(payload, ACCESS_TEXT.codex);
+    assert.doesNotMatch(payload, ACCESS_TEXT['claude-code']);
+    assert.doesNotMatch(payload, /use the 'Skill' tool/);
+  });
+});
+
 test('claude-code branch injects the short session text and nothing else', () => {
-  const text = read('skills/using-razorback/references/session-start.md').trim();
+  const text = sessionTextFor('claude-code');
 
   assert.match(text, SHORT_ACCESS_TEXT);
   assert.equal(
@@ -180,7 +257,7 @@ test('filtered branches strip the platform-adaptation bullets of other harnesses
 });
 
 test('filtered branches consume the harness markers rather than leaking them', () => {
-  for (const branch of ['claude-code', 'cursor']) {
+  for (const branch of ['claude-code', 'codex', 'cursor']) {
     assert.doesNotMatch(payloadOf[branch](), /<!-- \/?harness/, `${branch} must not leak marker comments`);
   }
 });
@@ -306,6 +383,10 @@ test('session-start emits the Claude Code shape when PATH is empty', () => {
   assert.match(payload, SHORT_ACCESS_TEXT);
   assert.doesNotMatch(payload, ACCESS_TEXT.cursor);
   assert.doesNotMatch(payload, /Error reading using-razorback skill/);
+});
+
+test('session-start emits the Codex text when PATH is empty', () => {
+  assert.equal(nestedPayload(runIsolated(bashPath, [wrapper, 'session-start'], codexEnv(root))), payloadOf.codex());
 });
 
 test('session-start emits the Cursor shape when PATH is empty', () => {

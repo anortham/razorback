@@ -7,7 +7,7 @@ description: Executes a written plan in the current agent. Use when running a pl
 
 One agent runs the approved plan end to end with no inter-task pauses. Stops come only from the blocker taxonomy and the final PR; decide everything else plan-consistently and log it.
 
-This is the default way to run a plan: the current agent does the work. Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
+This is the default way to run a plan: the current agent does the work. With Ultracode on (Claude Code), Workflow agents may do the parts; you still own the plan, the review, and the gate (`razorback:using-razorback` `references/workflow-tool.md`). Use `razorback:subagent-driven-development` when the plan has independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted.
 
 **Inputs from `writing-plans`:** plan path, `reviewer_choice` (`none`/`codex`/`claude`), authority ledger (`local_commit_authority`, `push_authority`, `pr_authority`), verification strategy.
 
@@ -76,6 +76,7 @@ On a resumed run only (post-compaction note, state mismatch, or user says "resum
 
 ## Remember
 
+- When the plan is met and checked, stop. New cases from your own probes go in the report, not into this change. Exceptions: a regression that your change caused, and a small local bug on the path.
 - Review critically first; meet acceptance criteria within binding parts and verify every task.
 - Never start on main/master without explicit user consent.
 - Never finish while a worktree this run created holds unnamed uncommitted or unmerged work.

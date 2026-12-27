@@ -12,6 +12,7 @@ Read `references/harness-dispatch.md` before first dispatch for harness dispatch
 ## When to Use
 
 - One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. No worker.
+- Ultracode on (Claude Code) → a Workflow script does the dispatch, also for one substantive task; this skill's ownership, review, and gate rules still apply: [`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md).
 - Plan without delegation or single-agent selected → `razorback:executing-plans`.
 - Plan with independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → this skill (2+ independent → parallel batch; dependent needing isolation → serialized lane).
 

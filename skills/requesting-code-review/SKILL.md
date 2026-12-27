@@ -5,7 +5,7 @@ description: Produces an evidence-backed, read-only code review of local changes
 
 # Requesting Code Review
 
-**Core principle:** During plan execution the lead reviews inline; a reviewer subagent is never dispatched for planned work. Standalone reviewer dispatch exists only for work done outside an approved plan.
+**Core principle:** During plan execution the lead reviews inline; a reviewer subagent is never dispatched for planned work. Standalone reviewer dispatch exists only for work done outside an approved plan. One exception: with Ultracode on (Claude Code), read-only reviewers in a Workflow do the first read of planned work too, and the lead decides ([`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md)).
 
 ## Mode 1: Inline Review (Plan Execution)
 

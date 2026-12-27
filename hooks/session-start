@@ -17,15 +17,16 @@ case "$0" in
   */*|*\\*) SCRIPT_DIR="${0%[/\\]*}" ;;
   *) SCRIPT_DIR="." ;;
 esac
-PLUGIN_ROOT="${SCRIPT_DIR}/.."
+# The name PLUGIN_ROOT belongs to the host environment, which the detection below reads.
+RAZORBACK_ROOT="${SCRIPT_DIR}/.."
 
 # Read using-razorback content lazily with the read builtin (no external command,
 # for the same PATH-independence reason, and no subshell). Only invoked for the
 # unknown-platform fallback or when filter_harness_blocks fails open. read returns
 # 1 at end of file, hence || true; the loop drops trailing newlines as command
 # substitution did.
-skill_md="${PLUGIN_ROOT}/skills/using-razorback/SKILL.md"
-session_md="${PLUGIN_ROOT}/skills/using-razorback/references/session-start.md"
+skill_md="${RAZORBACK_ROOT}/skills/using-razorback/SKILL.md"
+session_md="${RAZORBACK_ROOT}/skills/using-razorback/references/session-start.md"
 using_razorback_content="Error reading using-razorback skill"
 
 read_raw_skill() {
@@ -52,12 +53,12 @@ escape_for_json() {
 }
 
 # Drop leading YAML frontmatter and harness blocks that belong to other
-# harnesses. SKILL.md marks each harness-specific paragraph with
-# <!-- harness:<id> --> ... <!-- /harness -->.
+# harnesses. SKILL.md and session-start.md mark each harness-specific paragraph
+# with <!-- harness:<id> --> ... <!-- /harness -->.
 # The loop reads the skill file line by line with the read builtin and collects
-# kept lines in an array (O(L)) before joining once into filtered. Fails open:
-# an unmarked file keeps its body verbatim, and an empty result yields the full
-# unfiltered content, so a filter bug can never inject an empty payload.
+# kept lines in an array (O(L)) before joining once into filtered. An unmarked
+# file keeps its body verbatim. Each caller replaces an empty result with fuller
+# text, so a filter bug can never inject an empty payload.
 filter_harness_blocks() {
     local keep="$1" file="$2" line id skip=0 first_line=1 in_frontmatter=0 after_frontmatter=0
     local -a kept=()
@@ -113,15 +114,13 @@ filter_harness_blocks() {
     while [[ $filtered == *$'\n' ]]; do
         filtered="${filtered%$'\n'}"
     done
-    if [ -z "$filtered" ]; then
-        read_raw_skill
-        filtered="$using_razorback_content"
-    fi
 }
+
+load_rule="use the 'Skill' tool"
 
 build_session_context() {
     escape_for_json "$1"
-    session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n**Below is the full content of your 'razorback:using-razorback' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
+    session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n**Below is the full content of your 'razorback:using-razorback' skill - your introduction to using skills. For all other skills, ${load_rule}:**\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
 }
 
 # A known platform gets only its own harness blocks; the unknown-platform
@@ -130,35 +129,36 @@ select_harness_content() {
     local keep="$1"
     if [ -r "$skill_md" ]; then
         filter_harness_blocks "$keep" "$skill_md"
+        if [ -z "$filtered" ]; then
+            read_raw_skill
+            filtered="$using_razorback_content"
+        fi
         build_session_context "$filtered"
     else
         build_session_context "$using_razorback_content"
     fi
 }
 
-# Claude Code gets the short session text: every session pays for it, and the
-# Skill tool loads the full skill on demand. A missing or empty file falls back
-# to the full skill, so the bootstrap is never empty.
+# Claude Code and Codex get the short session text: every session pays for it, and
+# the full skill loads on demand. A missing or empty file falls back to the full
+# skill, so the bootstrap is never empty.
 select_session_content() {
-    local session_text=""
+    local keep="$1"
+    filtered=""
     if [ -r "$session_md" ]; then
-        IFS= read -r -d '' session_text < "$session_md" || true
-        session_text="${session_text//$'\r'/}"
-        while [[ $session_text == *$'\n' ]]; do
-            session_text="${session_text%$'\n'}"
-        done
+        filter_harness_blocks "$keep" "$session_md"
     fi
-    if [ -z "$session_text" ]; then
-        select_harness_content claude-code
+    if [ -z "$filtered" ]; then
+        select_harness_content "$keep"
         return
     fi
-    escape_for_json "$session_text"
+    escape_for_json "$filtered"
     session_context="<EXTREMELY_IMPORTANT>\nYou have razorback.\n\n${json_escaped}\n</EXTREMELY_IMPORTANT>"
 }
 
 # Output context injection as JSON.
 # Cursor hooks expect additional_context (snake_case).
-# Claude Code hooks expect hookSpecificOutput.additionalContext (nested).
+# Claude Code and Codex hooks expect hookSpecificOutput.additionalContext (nested).
 # Antigravity gets an empty object: it finds the skills natively, and a test of
 # the injected text showed no gain. It rejects the fallback shape with an error.
 # Unknown platforms get additionalContext (top-level, SDK standard).
@@ -187,8 +187,15 @@ if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
   select_harness_content cursor
   emit_json '{\n  "additional_context": "%s"\n}\n' "$session_context"
 elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
-  # Claude Code sets CLAUDE_PLUGIN_ROOT
-  select_session_content
+  if [ "${PLUGIN_ROOT:-}" = "$CLAUDE_PLUGIN_ROOT" ]; then
+    # Codex sets both names to the same path. Claude Code sets no PLUGIN_ROOT, and
+    # Antigravity sets no CLAUDE_PLUGIN_ROOT. CLAUDECODE proves nothing: a Codex
+    # started from Claude Code inherits it.
+    load_rule="read its SKILL.md in full at the path in the skill list"
+    select_session_content codex
+  else
+    select_session_content claude-code
+  fi
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
 elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then
   # Checked after the plugin roots: a host started from an agy session inherits it

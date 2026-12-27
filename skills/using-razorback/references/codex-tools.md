@@ -17,7 +17,7 @@ Razorback skills use Claude Code tool names. Map them to Codex equivalents:
 | Wait for worker activity | `wait_agent(timeout_ms=...)`; wakeups may be a message, timeout, or completion, so inspect the returned status or completion payload before treating the worker as done |
 | Cancel / list agents | `interrupt_agent(target=<agent-id>)` / `list_agents(...)` |
 | `TodoWrite` / `TaskCreate` / `TaskUpdate` | Use an available durable plan, checklist, or execution ledger; do not invent a planning tool absent from the live session |
-| `Skill` tool | Skills load natively; follow their instructions |
+| `Skill` tool | Read the skill's `SKILL.md` in full at the path in the skill list, then follow it |
 | `Read`, `Write`, `Edit` / `Bash` | Native file tools / native shell tools |
 
 Codex's collaboration surface varies across versions and hosts. **Trust the live callable tool schemas in your session over this table.** Map by capability (dispatch / follow-up / wait / cancel / list), pass only parameters exposed in the live schema, and do not infer missing tools or arguments.
@@ -40,7 +40,7 @@ spawn_agent(task_name="task-N-<slug>", message=<filled prompt>, fork_turns="none
 
 Model choice is left to the lead agent; razorback requires no model table or per-task override.
 
-- **Context isolation:** pass `spawn_agent {fork_turns: "none"}` for a clean child context (default `"all"` copies the full transcript). On Codex 0.145+, `~/.codex/agents/` role files attach to isolated forks via `agent_type`; full-history forks accept `model` and `reasoning_effort` overrides but refuse `agent_type`.
+- **Context isolation:** pass `spawn_agent {fork_turns: "none"}` for a clean child context, and put the needed facts and file paths in the message. The default `"all"` copies the full transcript: about 116k uncached tokens on the first call, against 5k. Use a small number only when recent turns matter. `agent_type` works with `fork_turns="none"` and with a full-history fork, so a role is no reason to copy the conversation.
 - **Resumes and lifecycle:** on V2, resume with `followup_task(target=<agent-id>, message=...)` (delivers the message, triggers a turn, and reloads evicted children). V2 has no `close_agent`—finished children are evicted automatically when slots are needed. Only V1 sessions have `close_agent` (close implementers after review passes).
 - **Model overrides:** every `spawn_agent` call that sets `model` MUST also set `reasoning_effort` explicitly; setting `model` alone silently resets reasoning effort to that model's default. Optional machine backstop in `~/.codex/config.toml`:
   ```toml
