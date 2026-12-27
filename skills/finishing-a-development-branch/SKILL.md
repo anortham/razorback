@@ -5,7 +5,7 @@ description: Integrates a verified branch (push and PR, merge, keep, or discard)
 
 # Finishing a Development Branch
 
-Two flows behind one gate: the branch gate must pass before any push, merge, or menu (one exception: a draft PR for a failure the base already has, Step 1). Autonomous Mode ends at PR creation, unless the user or the project's publication policy authorized the merge.
+Two flows behind one gate: the branch gate must pass before any push, merge, or menu (one exception: a draft PR for a failure the base already has, Step 1). Autonomous Mode ends at PR creation, unless the user or the publication policy authorized the merge.
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
@@ -25,7 +25,7 @@ No options menu. With recorded authority: commit report, push, open PR with morn
 
 ### Step 0: Resolve publication authority
 
-Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`. Fill a missing entry from the project's `## Publication policy` (`razorback:using-razorback` `references/publication-policy.md`). Implementation approval grants local commits, not push or PR. `declined` is the user's answer, not a gap (an older plan writes it as `missing — declined at approval`): never ask again. Push declined → the branch stays local, whatever the PR entry says. Only the PR declined → push, no PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
+Read the handoff's authority ledger and preserve cited sources: `local_commit_authority` (authorized by scope unless prohibited), `push_authority`, `pr_authority`, `merge_authority`, `cleanup_authority`. Fill a missing entry from `## Publication policy` in the project or global instructions (`razorback:using-razorback` `references/publication-policy.md`). Implementation approval grants local commits, not push or PR. `declined` is the user's answer, not a gap (an older plan writes it as `missing — declined at approval`): never ask again. Push declined → the branch stays local, whatever the PR entry says. Only the PR declined → push, no PR. Record missing push/PR entries without prompting here; Step 4a owns the single request after Steps 1–4 prepare local materials. If commits are prohibited, stop at the approval/blocker boundary once local diff and review materials are ready.
 
 An approval pause is unfinished work. Prepare the report and save a checkpoint pointer when Goldfish is available. Stage only those files. Commit them together before asking for publication authority.
 

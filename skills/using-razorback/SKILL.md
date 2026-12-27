@@ -71,7 +71,7 @@ Asked to run a plan file? Load the matching plan-run skill before the first task
 
 When the request is met and checked, stop. New cases from your own probes go in the report, not into this change. Two exceptions: a regression that your change caused, and a small local bug on the path (Evidence Rule 7).
 
-Before long direct work, read `## Publication policy` in the project instructions. For what it does not answer, ask one question at the start: push, PR, merge when green, cleanup (`references/publication-policy.md`). When the user says "merge it" or "I merged it", or a notice says that the PR merged, do "After the merge" in `razorback:finishing-a-development-branch`.
+Before long direct work, read `## Publication policy` in the project or global instructions. For what it does not answer, ask one question at the start: push, PR, merge when green, cleanup (`references/publication-policy.md`). When the user says "merge it" or "I merged it", or a notice says that the PR merged, do "After the merge" in `razorback:finishing-a-development-branch`.
 
 Review completed changes (spec compliance + code quality) on every path. Process skills (brainstorming, debugging) run before domain skills; rigid skills (TDD, debugging) are followed strictly once loaded. A bug fix still finds the root cause.
 

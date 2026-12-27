@@ -149,6 +149,8 @@ razorback asks one question for the whole chain.
 - release: ask
 ```
 
+The same section in your global instruction file covers every repo that it names. When both files answer an entry, the stricter value wins.
+
 Razorback owns process contracts:
 
 - skill routing and evidence rules

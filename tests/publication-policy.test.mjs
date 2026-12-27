@@ -11,14 +11,23 @@ const AFTER_MERGE = 'skills/finishing-a-development-branch/references/after-merg
 test('the policy reference defines each entry and never infers permission', () => {
   const policy = read(POLICY);
   for (const entry of ['push', 'pr', 'merge-when-green', 'cleanup', 'release']) assert.match(policy, new RegExp(`^- ${entry}: `, 'm'), entry);
-  assert.match(policy, /A missing entry means `ask`/);
+  assert.match(policy, /An entry that neither file answers means `ask`/);
   assert.match(policy, /Never infer permission/);
-  assert.match(policy, /Read it from the base branch/);
+  assert.match(policy, /Read the project's section from the base branch/);
 });
 
 test('every skill that asks for publication authority reads the policy first', () => {
   for (const path of [FINISH, 'skills/writing-plans/SKILL.md', 'skills/brainstorming/SKILL.md', 'skills/using-razorback/SKILL.md']) {
     assert.match(read(path), /references\/publication-policy\.md/, path);
+  }
+});
+
+test('a policy in the user global instructions counts, and a stricter project entry wins', () => {
+  const policy = read(POLICY);
+  assert.match(policy, /The user can keep the same section in their global instruction file/);
+  assert.match(policy, /the stricter value wins/);
+  for (const path of [FINISH, 'skills/writing-plans/SKILL.md', 'skills/brainstorming/SKILL.md', 'skills/using-razorback/SKILL.md', 'skills/using-razorback/references/session-start.md']) {
+    assert.match(read(path), /`## Publication policy` in the project or global instructions/, path);
   }
 });
 

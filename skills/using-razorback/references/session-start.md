@@ -38,7 +38,7 @@ There is no `Skill` tool. To load a skill, read its `SKILL.md` in full at the pa
 - When two readings of a request give different results, ask the one question that separates them.
 - Get agreement before a change that is hard to reverse, or that changes a public contract, stored data, security, or others' work, unless it is already decided.
 - A list of small, clear items is one batch: one branch, one gate, one PR. Write a plan file only for a handoff, a multi-session effort, or coordination.
-- Before long direct work, find `## Publication policy` in the project instructions. If absent, ask one question: push, PR, merge when green, cleanup?
+- Before long direct work, find `## Publication policy` in the project or global instructions. If absent, ask once: push, PR, merge when green, cleanup?
 - Before you run a plan file, load `razorback:subagent-driven-development` (independent tasks, delegation permitted) or `razorback:executing-plans`.
 - Review the completed change against the request, then for code quality.
 - When the request is met and checked, stop. New cases from your own probes go in the report, not into this change. Still fix what your change broke.

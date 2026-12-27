@@ -17,9 +17,11 @@ A project can record standing permission in its AGENTS.md or CLAUDE.md, so the u
 | `ask` | Ask the user. |
 | `no` | Declined. Do not do it and do not ask. |
 
-- A missing entry means `ask`. A missing section means `ask` for every entry.
+- The user can keep the same section in their global instruction file. It applies to the repos that it names, or to all repos when it names none.
+- When the project and the global file both answer an entry, the stricter value wins: `no`, then `ask`, then `yes`. When only one answers it, use that answer.
+- An entry that neither file answers means `ask`.
 - Never infer permission: `push: yes` does not include the PR, and `merge-when-green: yes` does not include a release.
-- Read it from the base branch (`git show <base>:AGENTS.md`), so a branch cannot give itself permission.
+- Read the project's section from the base branch (`git show <base>:AGENTS.md`), so a branch cannot give itself permission.
 - The user's words in this session win over the policy. A stricter instruction from the user wins too.
 - `cleanup` means the local branch and its worktree. Deletion of a remote branch needs its own yes.
 - `release` covers version bumps, tags, and publishing. Ask for it at release time.

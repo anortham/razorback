@@ -83,7 +83,7 @@ New projects, subsystems, or changes restructuring components/shared interfaces.
 4. **User Review Gate:** User reviews written spec — the one approval for design and run. Summarize briefly, then ask:
    > "Spec written to `<path>`. Please review it and reply **approved** or tell me what to change. In the same reply, say yes or no: may I push the branch and open the PR when the run is done? May I also merge it when the checks are green, and then remove the branch and worktree? Name a pre-merge reviewer if you want one (codex or claude; none is the default)."
 
-   Read `## Publication policy` in the project instructions first (`razorback:using-razorback` `references/publication-policy.md`): leave out of the question what it already answers.
+   Read `## Publication policy` in the project or global instructions first (`razorback:using-razorback` `references/publication-policy.md`): leave out of the question what it already answers.
 
    When the base branch is not on the remote, add that the PR needs it pushed too, and ask for that in the same question.
 
