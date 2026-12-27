@@ -138,6 +138,23 @@ test('a new branch with no commits of its own is not taken for merged work', (t)
   assert.ok(existsSync(join(repo.base, 'just-started')));
 });
 
+test('the fast-forward keeps an ignored local file that the new base starts to track', (t) => {
+  const repo = fixture(t);
+  const clone = join(repo.base, 'other');
+  git(repo.base, 'clone', '-q', repo.origin, clone);
+  for (const [key, value] of Object.entries(config)) git(clone, 'config', key, value);
+  write(clone, '.env', 'FROM BASE');
+  git(clone, 'add', '-f', '.env');
+  git(clone, 'commit', '-qm', 'track .env');
+  git(clone, 'push', '-q', 'origin', 'main');
+  write(repo.main, '.env', 'LOCAL');
+
+  const result = run(repo.main, { apply: true });
+
+  assert.match(lineFor(result, 'fast-forward'), /^did not fast-forward main/);
+  assert.equal(readFileSync(join(repo.main, '.env'), 'utf8'), 'LOCAL');
+});
+
 test('a branch that the base fast-forwarded to is merged work', (t) => {
   const repo = fixture(t);
   worktree(repo, 'done');

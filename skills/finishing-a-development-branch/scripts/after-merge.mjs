@@ -142,7 +142,7 @@ function fastForward(git, { base, target, worktrees, apply }) {
   }
   if (!apply) return { line: `would fast-forward ${base} ${range}` };
   const moved = checkout
-    ? git(['merge', '--quiet', '--ff-only', target], checkout.path)
+    ? git(['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', target], checkout.path)
     : git(['update-ref', '-m', `after-merge: fast-forward to ${target}`, `refs/heads/${base}`, remote, local]);
   return moved.ok ? { line: `fast-forwarded ${base} ${range}` } : { line: `did not fast-forward ${base}: ${moved.error}`, failed: true };
 }
