@@ -24,7 +24,7 @@ function inSandbox(fn) {
 function runSessionStart(env = {}, pluginRoot = root) {
   return execFileSync('bash', [join(pluginRoot, 'hooks/session-start')], {
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PLUGIN_ROOT: '', CURSOR_PLUGIN_ROOT: '', ...env },
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: '', CURSOR_PLUGIN_ROOT: '', ANTIGRAVITY_CONVERSATION_ID: '', ...env },
   });
 }
 
@@ -55,6 +55,7 @@ const ACCESS_TEXT = {
   cursor: /\*\*In Cursor:\*\*/,
   codex: /\*\*In Codex \(CLI or desktop app\):\*\*/,
   opencode: /\*\*In OpenCode:\*\*/,
+  antigravity: /\*\*In Antigravity:\*\*/,
 };
 
 test('session-start emits the Claude Code SessionStart hookSpecificOutput shape', () => {
@@ -74,6 +75,10 @@ test('session-start emits the Cursor snake_case additional_context shape', () =>
   assert.ok(parsed.additional_context.length > 0);
 });
 
+test('session-start injects nothing in Antigravity', () => {
+  assert.equal(runSessionStart({ ANTIGRAVITY_CONVERSATION_ID: 'conversation' }), '{}\n');
+});
+
 test('session-start falls back to the SDK-standard top-level additionalContext shape', () => {
   const parsed = fallback();
 
@@ -88,6 +93,13 @@ test('cursor branch wins when both plugin-root vars are set', () => {
   assert.deepEqual(Object.keys(parsed), ['additional_context']);
 });
 
+test('plugin-root vars win over the conversation id that a host started from Antigravity inherits', () => {
+  const ANTIGRAVITY_CONVERSATION_ID = 'conversation';
+
+  assert.deepEqual(Object.keys(JSON.parse(runSessionStart({ ANTIGRAVITY_CONVERSATION_ID, CLAUDE_PLUGIN_ROOT: root }))), ['hookSpecificOutput']);
+  assert.deepEqual(Object.keys(JSON.parse(runSessionStart({ ANTIGRAVITY_CONVERSATION_ID, CURSOR_PLUGIN_ROOT: root }))), ['additional_context']);
+});
+
 test('every branch injects the razorback bootstrap envelope', () => {
   for (const [branch, payload] of Object.entries(payloadOf)) {
     assert.match(payload(), /You have razorback\./, `${branch} must announce razorback`);
@@ -99,7 +111,7 @@ test('claude-code branch keeps its own access text and strips other harnesses', 
   const payload = payloadOf['claude-code']();
 
   assert.match(payload, ACCESS_TEXT['claude-code']);
-  for (const id of ['cursor', 'codex', 'opencode']) {
+  for (const id of ['cursor', 'codex', 'opencode', 'antigravity']) {
     assert.doesNotMatch(payload, ACCESS_TEXT[id], `claude-code payload must not carry ${id} access text`);
   }
 });
@@ -108,7 +120,7 @@ test('cursor branch keeps its own access text and strips other harnesses', () =>
   const payload = payloadOf.cursor();
 
   assert.match(payload, ACCESS_TEXT.cursor);
-  for (const id of ['claude-code', 'codex', 'opencode']) {
+  for (const id of ['claude-code', 'codex', 'opencode', 'antigravity']) {
     assert.doesNotMatch(payload, ACCESS_TEXT[id], `cursor payload must not carry ${id} access text`);
   }
 });
@@ -265,6 +277,17 @@ test('session-start emits the Cursor shape when PATH is empty', () => {
   assert.deepEqual(Object.keys(parsed), ['additional_context']);
   assert.match(parsed.additional_context, ACCESS_TEXT.cursor);
   assert.doesNotMatch(parsed.additional_context, ACCESS_TEXT['claude-code']);
+});
+
+test('the command that agy plugin import writes injects nothing when PATH is empty', () => {
+  const stdout = runIsolated(
+    bashPath,
+    ['./hooks/run-hook.cmd', 'session-start'],
+    { PLUGIN_ROOT: root, ANTIGRAVITY_CONVERSATION_ID: 'conversation' },
+    { cwd: root },
+  );
+
+  assert.equal(stdout, '{}\n');
 });
 
 test('run-hook.cmd dispatches session-start when PATH is empty', () => {

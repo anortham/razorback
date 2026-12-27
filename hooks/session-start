@@ -138,6 +138,8 @@ select_harness_content() {
 # Output context injection as JSON.
 # Cursor hooks expect additional_context (snake_case).
 # Claude Code hooks expect hookSpecificOutput.additionalContext (nested).
+# Antigravity gets an empty object: it finds the skills natively, and a test of
+# the injected text showed no gain. It rejects the fallback shape with an error.
 # Unknown platforms get additionalContext (top-level, SDK standard).
 # Claude Code reads BOTH additional_context and hookSpecificOutput without
 # deduplication, so we must emit only the field the current platform consumes.
@@ -167,6 +169,9 @@ elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   # Claude Code sets CLAUDE_PLUGIN_ROOT
   select_harness_content claude-code
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
+elif [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]; then
+  # Checked after the plugin roots: a host started from an agy session inherits it
+  emit_json '{}\n'
 else
   # unknown platform fallback -- SDK standard format
   read_raw_skill

@@ -76,7 +76,7 @@ agy plugin import ~/razorback
 agy plugin list
 ```
 
-Look for **razorback (enabled)**, then start a new session. The import includes skills, the review agent and the session hook. A warning about the unsupported Claude Code `SubagentStart` hook is expected.
+Look for **razorback (enabled)**, then start a new session. The import includes skills, the review agent and the session hook. The hook adds no text in Antigravity, which finds the skills on its own. A warning about the unsupported Claude Code `SubagentStart` hook is expected.
 
 For skills only on macOS or Linux, skip the import. After cloning, run these commands from the project root for one workspace. For all workspaces, replace both occurrences of `.agents/skills` with `~/.gemini/config/skills`. Check for existing skills with the same names first.
 
