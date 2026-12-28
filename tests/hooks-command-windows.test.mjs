@@ -5,11 +5,11 @@ import { hookPayload } from './helpers/hook-harness.mjs';
 import { readJson, root } from './helpers/repo.mjs';
 
 const events = [
-  ['SessionStart', 'session-start'],
-  ['SubagentStart', 'subagent-start'],
+  ['SessionStart', 'session-start', /fork_turns="none"/],
+  ['SubagentStart', 'subagent-start', /You are a dispatched subagent/],
 ];
 
-for (const [event, script] of events) {
+for (const [event, script, expectedContext] of events) {
   const entry = () => readJson('hooks/hooks.json').hooks[event][0].hooks[0];
 
   test(`${event} has a PowerShell command and a 15 second timeout`, () => {
@@ -17,17 +17,23 @@ for (const [event, script] of events) {
     assert.equal(entry().timeout, 15);
   });
 
-  test(`${event} commandWindows prints hook JSON in pwsh`, { skip: process.platform !== 'win32' }, () => {
+  test(`${event} commandWindows prints hook JSON in PowerShell`, { skip: process.platform !== 'win32' }, () => {
     const { commandWindows } = entry();
     assert.ok(commandWindows, `${event} has no commandWindows`);
 
-    // Codex sets both roots to the plugin directory.
-    const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', commandWindows], {
+    const args = ['-NoProfile', '-NonInteractive', '-Command', commandWindows];
+    const options = {
+      timeout: entry().timeout * 1000,
       encoding: 'utf8',
       env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, PLUGIN_ROOT: root },
-    });
+    };
+    let result = spawnSync('pwsh', args, options);
+    if (result.error?.code === 'ENOENT') result = spawnSync('powershell.exe', args, options);
 
-    assert.equal(result.status, 0, `${result.error ?? ''}${result.stderr}`);
-    assert.match(hookPayload(event, result.stdout), /Read the code a change touches/);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    const context = hookPayload(event, result.stdout);
+    assert.match(context, /Read the code a change touches/);
+    assert.match(context, expectedContext);
   });
 }
