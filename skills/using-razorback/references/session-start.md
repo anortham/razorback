@@ -1,11 +1,11 @@
-Do clear, ordinary work directly: understand, do, verify. User and project instructions override skills. When you are unsure how much process a task needs, load `razorback:using-razorback`.
+Do ordinary work directly. User and project instructions override skills. Unsure about process? Load `razorback:using-razorback`.
 
 <!-- harness:claude-code -->
 Load a razorback skill with the `Skill` tool when the task matches its description or the user names it.
 
 ## Ultracode
 
-When Ultracode is on, use the Workflow tool to delegate. Ultracode sets how the work is done; the request sets what is done. "Exhaustive" means deeper checks, not new cases. Write the finish line in one sentence before the first workflow. Subagent and reviewer rules, one full gate at the branch end, review-round caps, and push, merge, and release authority still apply. Read `references/workflow-tool.md` in `razorback:using-razorback`.
+When Ultracode is on, use the Workflow tool to delegate. Keep the requested scope even for exhaustive checks. Write the finish line in one sentence before the first workflow. Keep agent rules, one branch gate, review caps and publication limits. Read `references/workflow-tool.md` in `razorback:using-razorback`.
 <!-- /harness -->
 <!-- harness:codex -->
 ## Skills in Codex
@@ -13,7 +13,7 @@ When Ultracode is on, use the Workflow tool to delegate. Ultracode sets how the 
 There is no `Skill` tool. To load a skill, read its `SKILL.md` in full at the path in the skill list. The list can hide descriptions, so use these triggers:
 
 - Bug, error, or failing test -> `razorback:systematic-debugging`
-- New behavior or a bug fix in code -> `razorback:test-driven-development`
+- New behavior, fixes, refactors, tests or mocks -> `razorback:test-driven-development`
 - Small fix, or a list of them -> `razorback:fixing-small-issues`
 - Unclear or consequential request -> `razorback:brainstorming`
 - Work for a handoff or several sessions -> `razorback:writing-plans`
@@ -48,6 +48,7 @@ There is no `Skill` tool. To load a skill, read its `SKILL.md` in full at the pa
 
 - Read the code a change touches before you edit it. Find a symbol's callers before changing it. A search that finds no caller is not proof that none exists.
 - Do not infer or invent API shapes. Confirm them from current source. When the evidence is missing, say so and choose the safest plan-consistent path.
+- Keep accepted tests read-only during implementation. For consequential rules use `razorback:test-driven-development` before coding.
 - Run focused tests while editing, and the full suite once at the branch gate. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task.
 - To avoid repeat runs, capture a wide run's output to a file and read it. After each repair, rerun only the failing test ids until they pass, then the wide command once. On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results.
 - No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior. Do not weaken tests or docs to make incomplete work look complete. Report what is not done.

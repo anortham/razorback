@@ -1,13 +1,13 @@
 ---
 name: test-driven-development
-description: Writes a failing test before production code. Use when implementing a feature or bugfix, or changing tests or mocks.
+description: Tests observable behavior first and assigns independent acceptance for risky changes. Use when implementing a feature or bugfix, refactoring, or changing tests or mocks.
 ---
 
 # Test-Driven Development (TDD)
 
 Write the test first. Watch it fail. Write minimal code to pass.
 
-**Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.
+**Core principle:** A failure shows what the test can catch. Check the expected outcome against the requirement.
 **Interface rule:** The interface is the test surface.
 
 ## When to Use
@@ -20,24 +20,36 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Refactoring with no behavior change:** the tests that already cover the behavior are the proof. Run them green before and after. If none cover it, first write a test that passes on the current code. Do not invent a failing test.
 
+## Choose the tests before implementation
+
+Read [writing-good-tests.md](writing-good-tests.md) when writing or changing tests or mocks. List the observable rules that change and find which tests already protect each. Extend the cheapest effective test. Add a case only for a distinct risk. Consider boundaries, denials, failures and effects that must **not** happen. Keep related outcomes of one action together.
+
+| Change | Who writes acceptance tests? |
+|---|---|
+| Routine feature or fix | The implementer. Keep the loop local. |
+| Changed public contract or complex business rule | The lead assigns a fresh test author before implementation when delegation is available and permitted. |
+| Permissions, billing or data integrity | Same handoff, plus an executed fault check for each changed high-risk rule, even for a one-line fix. |
+
+For either consequential row, follow [independent acceptance](independent-acceptance.md), including its solo fallback. An acceptance test checks an agreed outcome through a caller's interface. It can be a fast service test. Reuse a suitable existing failure.
+
 ## The Iron Law
 
 ```
-NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST WHEN AUTOMATION IS SUITABLE
+NO BEHAVIOR CHANGE WITHOUT A FAILING TEST FIRST WHEN AUTOMATION IS SUITABLE
 ```
 
-Wrote code before the test? Delete it. Not as "reference", not "adapted" while writing tests. Implement fresh from tests.
+If you implemented changed behavior first, discard your premature implementation and restart from the test. Preserve unrelated work.
 
 ## Red-Green-Refactor
 
-**Understand before testing.** Inspect the function, its callers, and nearby tests with native search and file reads. Skip only if you just wrote the code.
+**Understand before testing.** Inspect the function, its callers, and nearby tests with native search and file reads. An independent author starts from the contract and the pre-change caller instead of the proposed solution.
 
 ### RED — one minimal failing test
 
 ```typescript
-test('retries failed operations 3 times', async () => {
+test('returns the result when the third attempt succeeds', async () => {
   let attempts = 0;
-  const operation = () => {
+  const operation = async () => {
     attempts++;
     if (attempts < 3) throw new Error('fail');
     return 'success';
@@ -51,7 +63,7 @@ One behavior, clear name, real code (mocks only when unavoidable). `test('retry 
 
 ### Verify RED — MANDATORY
 
-Run only the new test: the project runner narrowed with its own filter (file, name pattern, or id); never invent a runner. Confirm the test fails (not errors), with the expected message, because the feature is missing (not a typo). Passes → you are testing existing behavior; fix the test. Errors → fix, re-run that test until it fails correctly.
+Run only the new test: the project runner narrowed with its own filter (file, name pattern, or id). Confirm the expected assertion fails because the behavior is missing. If it passes, check whether the behavior already exists. Fix setup errors before counting a failure. Send any dispute about a protected case to the lead.
 
 ### GREEN — minimal code
 
@@ -78,7 +90,7 @@ Remove duplication, improve names, extract helpers. Keep the test surface on the
 
 | Quality | Good | Bad |
 |---------|------|-----|
-| **Minimal** | One thing. "and" in name? Split it. | `test('validates email and domain and whitespace')` |
+| **Minimal** | One scenario, including its effects | A test per getter or assertion |
 | **Clear** | Name describes behavior | `test('test1')` |
 | **Shows intent** | Demonstrates desired API | Obscures what code should do |
 
@@ -99,21 +111,22 @@ Remove duplication, improve names, extract helpers. Keep the test surface on the
 | "Run the whole scope after every edit to be safe" | The edit's test is the inner loop. The scope runs once when it passes; the full suite once at the branch gate. |
 | "This task touched the UI, so run the browser suite now" | A slow suite (browser, end-to-end, real database) runs once at the branch gate against all tasks. Per task, run the focused tests for the change. |
 | "Existing code has no tests" | A missing test is not an exception. Add a test for the behavior. |
+| "I own this one coherent task" | Even a single permission change warrants a separate acceptance author when permitted. |
 
 ## Red Flags - STOP and Start Over
 
-Code before test; test after implementation; test passes immediately; can't explain why the test failed; tests added "later"; any excuse from the table above. **All of these mean: Delete code. Start over with TDD.**
+For changed behavior, stop if you wrote code first, can't explain the failure, or added tests later. Restart the affected change test-first. Preserve other people's work. Green characterization tests for unchanged behavior are intentional.
 
 ## Verification Checklist
 
-- [ ] Every new function/method has a test
-- [ ] Watched each test fail for the expected reason (feature missing, not typo)
+- [ ] Each changed behavior has a test at the cheapest layer that can catch its bug
+- [ ] Saw the expected failure for changed behavior and preserved the acceptance examples
 - [ ] Wrote minimal code to pass each test
 - [ ] Required verification scopes pass; output pristine
 - [ ] Tests use real code (mocks only if unavoidable)
-- [ ] Edge cases and errors covered
+- [ ] Relevant edge cases and errors covered, with executed fault evidence for high-risk rules
 
-Can't check all boxes? You skipped TDD. Start over.
+Apply the checklist to changed behavior. Record any allowed exception and report missing evidence.
 
 ## When Stuck
 
@@ -127,8 +140,6 @@ Can't check all boxes? You skipped TDD. Start over.
 
 **Bug found?** Root-cause it with razorback:systematic-debugging, then write the failing reproduction test and follow the cycle when automation can cover the behavior. If no suitable automated test surface exists, use the no-test-surface exception and record its required evidence.
 
-**Writing or changing any test?** Read [writing-good-tests.md](writing-good-tests.md): name the production change that would fail the test; derive expected values by hand, never with the code under test; assert behavior, never the mock; finish with the mutation check.
-
 ## Final Rule
 
-Production code requires a test that existed and failed first when automation is suitable. Other exceptions must be explicit in the user request or approved plan and logged. The no-test-surface exception requires its stated evidence and yields to stricter project instructions. Missing exception language is not a mid-run permission stop; follow TDD or classify the issue under the blocker taxonomy.
+Changed behavior requires a test that failed first when automation is suitable. Preserve green coverage for unchanged behavior. Log any exception under the rules above.

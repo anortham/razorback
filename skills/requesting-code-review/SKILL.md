@@ -16,7 +16,7 @@ After each implementer reports DONE in `razorback:subagent-driven-development` (
 **Code quality:**
 - Read the key modified symbols.
 - Search for their callers to verify dependents still work.
-- Tests verify behavior, not that code runs.
+- Tests check distinct outcomes. Check protected paths and any approved corrections. For permissions, billing or data integrity, verify a named test caught a planted bug for each changed rule and passed on clean code.
 - Reject the report if it relies on symbol names, function signatures, config shapes, route names, CLI flags, or public contracts without API-shape evidence from current source.
 - Compare the diff against the approved architecture, not just the symptom. When repeated findings show the same structural issue, route it through `razorback:architecture-quality` Candidate Mode instead of looping patches.
 

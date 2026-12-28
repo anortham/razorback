@@ -7,7 +7,9 @@ The lead applies this checklist directly during inline review, after spec compli
 Read the modified symbols and search for their callers.
 
 **Test quality:**
-- Run the mutation check: mentally mutate the production code; a test should fail for each realistic mutation.
+- Which distinct bug does each new example catch? Check for repeated cases across layers and expensive setup.
+- Check protected tests, fixtures and helpers against the handoff. Verify any correction against the contract.
+- For changed permissions, billing and data integrity, require an actual fault, a focused assertion failure and a clean pass per rule. For routine changes, name a realistic mistake and the test that catches it.
 - Look at each changed or deleted test, threshold, and skip marker: was a check weakened to get a pass? That is a Critical finding.
 
 <!-- Canonical security checklist: skills/security-review/SKILL.md — update all copies together. -->

@@ -79,9 +79,14 @@ Dispatch one implementer subagent:
 
     ## Your Job
 
-    Implement the task to its acceptance criteria, test-first: write the failing test, see it fail
-    for the expected reason, then write the code (razorback:test-driven-development; skip only for
-    an exception the brief states). Then verify with the assigned worker scope, apply the commit mode, self-review, report.
+    Acceptance handoff: [protected paths, test names and red evidence, or none]
+    Use razorback:test-driven-development. Run supplied acceptance tests first. Preserve them,
+    their fixtures and setup. Send disputes to the lead with the contract evidence. Write a
+    failing test for any uncovered change in an owned file. Extend existing coverage where
+    possible. Verify the expected failure before coding. Keep unchanged refactors green.
+    For changed permissions, billing or data integrity, report the assigned fault check
+    (fault, focused command, failed assertion and clean pass), or name the lead as owner.
+    Verify with the assigned worker scope, apply the commit mode, self-review, report.
 
     No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior.
     Do not weaken a test, threshold, or acceptance criterion to make the task look complete. If
@@ -108,7 +113,7 @@ Dispatch one implementer subagent:
       gate itself only when the plan says so. Never commit failing verification.
     - Do not own affected-change, branch-gate, or expensive-specialist scopes; a broad command
       run for diagnostics is diagnostic output, not acceptance evidence.
-    - In parallel-lead-commit other workers edit the same tree. If a failure is in a file you do
+    - In parallel-lead-commit other workers may edit the same tree. If a failure is in a file you do
       not own, do not fix it: wait, rerun once, then report it as a sibling failure.
     - Report invariant, scope label, command, commit SHA, result, and timestamp.
 
@@ -143,7 +148,7 @@ Dispatch one implementer subagent:
     ## Report Format
 
     - What you implemented; files changed
-    - The new test's failing run before the code: command and failure message
+    - Red evidence (test name, command and failure message), or green refactor evidence or stated exception
     - Verification invariant, scope label, command, commit SHA if any, result, timestamp;
       hard-gate vs report-only metrics when relevant
     - **API-shape evidence** — the search or file read that confirmed each

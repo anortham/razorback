@@ -19,6 +19,10 @@ SendMessage (to: "<implementer-agent-id-or-name>"):
     ## File ownership
 
     [Exact files this task may modify during the fix]
+    [Protected acceptance paths, fixtures and helpers from the lead, or none]
+    Preserve accepted tests and setup. Send disputes to the lead with contract evidence.
+    Use razorback:test-driven-development for changed behavior. Restore the fault evidence
+    for any permission, billing or data-integrity rule the fix affects.
 
     Report file: [path under the plan's workspace, .razorback/sdd/<plan-key>/]
 

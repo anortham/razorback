@@ -29,6 +29,9 @@ Fresh implementer dispatch (delegation available):
 
     ## Scope boundary (critical)
 
+    [Protected acceptance tests, fixtures and helpers, or none]
+    Preserve these checks. Refer any disputed expectation to the lead with contract evidence.
+    Use razorback:test-driven-development for changes, including high-risk fault checks.
     Fix ONLY this finding. Do not refactor, expand scope, or improve nearby code.
     If the fix reveals an unrelated issue, note it in your report and stop.
 
@@ -49,7 +52,7 @@ Fresh implementer dispatch (delegation available):
 
     ## Your job
 
-    1. Add or update the test that would have caught it, and see it fail for the
+    1. Use the covering test or add a case for an uncovered risk, and see it fail for the
        reason in the finding (real-bug findings; skip when a test is not
        meaningful for a real-improvement). Do not weaken an existing test.
     2. Apply the minimum change that resolves the finding. Iterate on that

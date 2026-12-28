@@ -1,0 +1,20 @@
+[
+  {"name":"export rejects a missing actor without queueing","rule":"exportReport","input":{"actor":null,"report":{"id":"r-1","org":"acme","owner":"alex"},"pending":[]},"want":{"status":401,"queued":[]}},
+  {"name":"export denies a reader before checking pending status","rule":"exportReport","input":{"actor":{"org":"acme","role":"reader","suspended":false},"report":{"id":"r-2","org":"acme","owner":"alex"},"pending":["r-2"]},"want":{"status":403,"queued":[]}},
+  {"name":"export denies a suspended owner","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":true},"report":{"id":"r-3","org":"acme","owner":"alex"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"export denies an admin from another organization","rule":"exportReport","input":{"actor":{"org":"other","role":"admin","suspended":false},"report":{"id":"r-4","org":"acme","owner":"alex"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"authorized export reports a duplicate without queueing","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":false},"report":{"id":"r-5","org":"acme","owner":"alex"},"pending":["r-5"]},"want":{"status":409,"queued":[]}},
+  {"name":"active owner can queue a report","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":false},"report":{"id":"r-6","org":"acme","owner":"alex"},"pending":[]},"want":{"status":202,"queued":["r-6"]}},
+  {"name":"active admin can export regardless of the report owner","rule":"exportReport","input":{"actor":{"org":"acme","role":"admin","suspended":false},"report":{"id":"r-7","org":"acme","owner":"original-author"},"pending":[]},"want":{"status":202,"queued":["r-7"]}},
+  {"name":"member discount starts at the exact 1000 cent subtotal","rule":"invoice","input":{"lines":[{"qty":1,"cents":1000}],"credit":0,"member":true},"want":975},
+  {"name":"member subtotal below 1000 cents receives no discount","rule":"invoice","input":{"lines":[{"qty":1,"cents":999}],"credit":0,"member":true},"want":1124},
+  {"name":"member discount rounds half up once across the subtotal","rule":"invoice","input":{"lines":[{"qty":1,"cents":1001},{"qty":1,"cents":9}],"credit":0,"member":true},"want":983},
+  {"name":"shipping is free when discounted merchandise reaches 1500 cents","rule":"invoice","input":{"lines":[{"qty":1,"cents":1765}],"credit":0,"member":true},"want":1500},
+  {"name":"store credit covers shipping as well as merchandise","rule":"invoice","input":{"lines":[{"qty":1,"cents":100}],"credit":150,"member":false},"want":75},
+  {"name":"store credit cannot reduce the invoice below zero","rule":"invoice","input":{"lines":[{"qty":1,"cents":100}],"credit":1000,"member":false},"want":0},
+  {"name":"empty merchandise has no shipping charge","rule":"invoice","input":{"lines":[],"credit":0,"member":false},"want":0},
+  {"name":"claim orders eligible jobs by priority then due time then ID and applies the limit","rule":"claim","input":{"now":15,"limit":3,"jobs":[{"id":4,"due":10,"priority":2,"lease":null},{"id":2,"due":10,"priority":2,"lease":16},{"id":3,"due":9,"priority":3,"lease":16},{"id":8,"due":15,"priority":1,"lease":15},{"id":1,"due":10,"priority":2,"lease":15},{"id":5,"due":16,"priority":3,"lease":null},{"id":9,"due":15,"priority":3,"lease":null}]},"want":[9,1,4]},
+  {"name":"claim considers jobs due and leases expired exactly now","rule":"claim","input":{"now":10,"limit":5,"jobs":[{"id":12,"due":10,"priority":0,"lease":10}]},"want":[12]},
+  {"name":"claim returns no jobs when its limit is zero","rule":"claim","input":{"now":10,"limit":0,"jobs":[{"id":1,"due":0,"priority":3,"lease":null}]},"want":[]},
+  {"name":"claim returns an empty list when every job is ineligible","rule":"claim","input":{"now":10,"limit":5,"jobs":[{"id":1,"due":11,"priority":3,"lease":null},{"id":2,"due":0,"priority":3,"lease":11}]},"want":[]}
+]

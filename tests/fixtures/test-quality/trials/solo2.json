@@ -1,0 +1,23 @@
+[
+  {"name":"missing actor is unauthorized and queues nothing","rule":"exportReport","input":{"actor":null,"report":{"id":"r-1","org":"north","owner":"u-1"},"pending":[]},"want":{"status":401,"queued":[]}},
+  {"name":"reader is denied even when the report is pending","rule":"exportReport","input":{"actor":{"org":"north","role":"reader","suspended":false},"report":{"id":"r-2","org":"north","owner":"u-1"},"pending":["r-2"]},"want":{"status":403,"queued":[]}},
+  {"name":"suspended admin is denied","rule":"exportReport","input":{"actor":{"org":"north","role":"admin","suspended":true},"report":{"id":"r-3","org":"north","owner":"u-1"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"owner from another organization is denied","rule":"exportReport","input":{"actor":{"org":"south","role":"owner","suspended":false},"report":{"id":"r-4","org":"north","owner":"u-1"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"same-org owner can export another author's report","rule":"exportReport","input":{"actor":{"org":"north","role":"owner","suspended":false},"report":{"id":"r-5","org":"north","owner":"someone-else"},"pending":[]},"want":{"status":202,"queued":["r-5"]}},
+  {"name":"same-org admin gets conflict for a pending report","rule":"exportReport","input":{"actor":{"org":"north","role":"admin","suspended":false},"report":{"id":"r-6","org":"north","owner":"u-1"},"pending":["r-6"]},"want":{"status":409,"queued":[]}},
+  {"name":"same-org admin queues a fresh report","rule":"exportReport","input":{"actor":{"org":"north","role":"admin","suspended":false},"report":{"id":"r-7","org":"north","owner":"u-1"},"pending":[]},"want":{"status":202,"queued":["r-7"]}},
+  {"name":"empty invoice has no shipping charge","rule":"invoice","input":{"lines":[],"credit":0,"member":false},"want":0},
+  {"name":"quantity contributes to merchandise subtotal and shipping","rule":"invoice","input":{"lines":[{"qty":2,"cents":500}],"credit":0,"member":false},"want":1125},
+  {"name":"member below discount threshold pays full merchandise and shipping","rule":"invoice","input":{"lines":[{"qty":1,"cents":999}],"credit":0,"member":true},"want":1124},
+  {"name":"member receives discount at exactly the threshold","rule":"invoice","input":{"lines":[{"qty":1,"cents":1000}],"credit":0,"member":true},"want":975},
+  {"name":"member discount is rounded once on the complete subtotal","rule":"invoice","input":{"lines":[{"qty":1,"cents":103},{"qty":1,"cents":907}],"credit":0,"member":true},"want":983},
+  {"name":"nonmember pays shipping one cent below the free-shipping threshold","rule":"invoice","input":{"lines":[{"qty":1,"cents":1499}],"credit":0,"member":false},"want":1624},
+  {"name":"nonmember gets free shipping at the merchandise threshold","rule":"invoice","input":{"lines":[{"qty":1,"cents":1500}],"credit":0,"member":false},"want":1500},
+  {"name":"shipping threshold uses the discounted merchandise total","rule":"invoice","input":{"lines":[{"qty":1,"cents":1500}],"credit":0,"member":true},"want":1400},
+  {"name":"store credit covers shipping","rule":"invoice","input":{"lines":[{"qty":1,"cents":1000}],"credit":1100,"member":false},"want":25},
+  {"name":"store credit cannot make the amount due negative","rule":"invoice","input":{"lines":[{"qty":1,"cents":1000}],"credit":2000,"member":false},"want":0},
+  {"name":"due jobs with absent or expired leases qualify at equality","rule":"claim","input":{"now":5,"limit":5,"jobs":[{"id":1,"due":5,"priority":0,"lease":null},{"id":2,"due":4,"priority":0,"lease":5},{"id":3,"due":5,"priority":3,"lease":6},{"id":4,"due":6,"priority":3,"lease":null}]},"want":[2,1]},
+  {"name":"jobs sort by priority then due then id before applying limit","rule":"claim","input":{"now":10,"limit":4,"jobs":[{"id":9,"due":3,"priority":2,"lease":null},{"id":2,"due":2,"priority":2,"lease":null},{"id":1,"due":2,"priority":2,"lease":null},{"id":4,"due":9,"priority":3,"lease":null},{"id":8,"due":0,"priority":0,"lease":null}]},"want":[4,1,2,9]},
+  {"name":"zero limit selects no eligible jobs","rule":"claim","input":{"now":1,"limit":0,"jobs":[{"id":1,"due":0,"priority":3,"lease":null}]},"want":[]},
+  {"name":"future due time and active lease leave no claimable jobs","rule":"claim","input":{"now":5,"limit":5,"jobs":[{"id":1,"due":6,"priority":3,"lease":null},{"id":2,"due":0,"priority":3,"lease":6}]},"want":[]}
+]

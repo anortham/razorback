@@ -118,7 +118,7 @@ Dedupe: both passes flagging the same file, lines, and root issue collapse into 
 
 ## Step 5: Apply fixes
 
-Evidence first either way. Fix small findings (about 20 lines or fewer) yourself, in one pass. For larger ones, with delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files, and then in `parallel-lead-commit` mode: the workers do not stage or commit, and the lead commits each finding's files after it reads the diff. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
+For changed behavior, apply the acceptance handoff in `razorback:test-driven-development` before assigning fixes. Carry protected paths into the brief and check them again after the fix. Fix small findings (about 20 lines or fewer) yourself, in one pass. For larger ones, with delegation: one fresh implementer per finding, or one per file when findings cluster, using [`fix-dispatch-prompt.md`](fix-dispatch-prompt.md); parallel only across disjoint files, and then in `parallel-lead-commit` mode: the workers do not stage or commit, and the lead commits each finding's files after it reads the diff. Without delegation: fix inline, one finding (or one file batch) at a time, using the same template as a checklist. Fresh workers carry no implementation-phase bias.
 
 ## Step 6: Local confirmation
 

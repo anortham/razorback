@@ -42,7 +42,7 @@ Change to existing repo code with one or two consequential choices (new flag, sm
 2. Ask only clarifying questions that change the result, one at a time.
 3. Present a short design in chat (approach, files touched, testing).
 4. Wait for the user's answer on each consequential choice their request did not settle. If you must ask, ask in the same message the one publication question from `razorback:using-razorback` `references/publication-policy.md`.
-5. On the default branch, create a branch first. Implement: the current agent does the work directly (TDD applies). No plan file, worker, or task report. Delegate only an independent/isolation-worthy part (`razorback:dispatching-parallel-agents`). A part that hits a blocker (`razorback:using-razorback` `references/blocker-taxonomy.md`) is parked: finish the other parts, then report it as not done.
+5. On the default branch, create a branch first. For routine work, the current agent does the work directly (TDD applies). No plan file, worker, or task report. For consequential behavior, arrange independent acceptance first under `razorback:test-driven-development`. The lead can still implement the change. Delegate other independent parts via `razorback:dispatching-parallel-agents`. A part that hits a blocker (`razorback:using-razorback` `references/blocker-taxonomy.md`) is parked: finish the other parts, then report it as not done.
 6. Review your own diff (Mode 1 checks of `razorback:requesting-code-review`: built what was asked, then quality), verify, commit, report; use `razorback:finishing-a-development-branch` (Plain finish: no morning report) when ready to integrate.
 
 ### **Architectural**
