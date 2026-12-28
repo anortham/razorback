@@ -184,7 +184,7 @@
             </div>
             <div>
               <dt>Razorback</dt>
-              <dd>Starts every task with a failing test, watches it fail, and then writes the minimal code that makes it pass.</dd>
+              <dd>Starts every task with a failing test, watches it fail, and then writes the minimal code that makes it pass. For permissions, billing, and data integrity, it also proves that a test catches a real or planted bug.</dd>
             </div>
           </dl>
         </li>
@@ -238,7 +238,7 @@
             <ul>
               <li>the agent located the target in the current code;</li>
               <li>at most two source files and about 20 changed lines, tests excluded;</li>
-              <li>no change to a public API, schema, persisted data, config contract, security behavior, or dependency;</li>
+              <li>no change to a public API, schema, persisted data, config contract, security behavior, permission, billing rule, or dependency;</li>
               <li>no new modules or components;</li>
               <li>one <code>git revert</code> undoes it.</li>
             </ul>

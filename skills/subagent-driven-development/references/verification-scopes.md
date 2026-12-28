@@ -23,4 +23,4 @@ Verification ledger, maintained by the lead:
 |-------|-----------|---------|--------|--------|------|
 ```
 
-A passing entry for the same HEAD and scope is reusable instead of rerunning an expensive command. A new HEAD makes the affected scopes stale. A failing wide run is worked from its captured output: failing ids first, then the wide command once (razorback:systematic-debugging Phase 4).
+A passing entry for the same HEAD and scope is reusable instead of rerunning an expensive command, if no tested file changed since the run. HEAD does not show uncommitted edits: note `dirty` beside the commit when the tree had any, and rerun the scope after a later edit. A new HEAD makes the affected scopes stale. A failing wide run is worked from its captured output: failing ids first, then the wide command once (razorback:systematic-debugging Phase 4).

@@ -30,7 +30,7 @@ After: start the service on localhost with its Slack base URL pointed at a 20-li
 
 1. At the start, name the loop: the command that runs the behavior and the output that proves it.
 2. If it is missing, build the smallest one. Use an existing seam (env var, config, base URL). A seam you must add stays small and goes in the report.
-3. Take fixtures from a real source: provider docs, a recorded payload, an installed package that ships examples, the repo's own types. A payload shape from memory is a guess (razorback:grounding-in-current-docs). When no source is reachable, mark the fixture unverified in the report.
+3. Take fixtures from a real source: provider docs, a recorded payload, an installed package that ships examples, the repo's own types. Before you save a recorded payload in the repo, replace names, emails, account IDs, tokens and message text with made-up values of the same shape. A secrets scanner does not find personal data. A payload shape from memory is a guess (razorback:grounding-in-current-docs). When no source is reachable, mark the fixture unverified in the report.
 4. Run the loop after the change, and read the output or look at the screenshot.
 5. Keep it with the change, where the repo keeps such files (`scripts/`, `testdata/`), not in a scratchpad; it ships in the change's commit. A browser check made through MCP calls leaves no file: when it will repeat, save it as a browser test or a run skill. A fast, deterministic loop becomes a test.
 6. Report what the loop showed and what it cannot reach (the real Slack workspace, production data).

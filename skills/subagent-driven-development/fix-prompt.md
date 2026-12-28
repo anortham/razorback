@@ -21,8 +21,8 @@ SendMessage (to: "<implementer-agent-id-or-name>"):
     [Exact files this task may modify during the fix]
     [Protected acceptance paths, fixtures and helpers from the lead, or none]
     Preserve accepted tests and setup. Send disputes to the lead with contract evidence.
-    Use razorback:test-driven-development for changed behavior. Restore the fault evidence
-    for any permission, billing or data-integrity rule the fix affects.
+    Use razorback:test-driven-development for changed behavior. Renew the fault
+    check for any permission, billing or data-integrity rule the fix affects.
 
     Report file: [path under the plan's workspace, .razorback/sdd/<plan-key>/]
 
@@ -64,6 +64,7 @@ SendMessage (to: "<implementer-agent-id-or-name>"):
     - What you changed
     - **Covering tests per finding** — the test(s), the exact command, and the output. The
       lead gates re-review on this; a report without it comes back unreviewed.
+    - Fault check for each changed permission, billing or data-integrity rule: fault (or the bug fix's red run), command, failed assertion, clean pass; or `not run, owner: lead`
     - Verification invariant, scope label, command, commit SHA if any, result, timestamp
     - **API-shape evidence** for every shape relied on
     - Judgment calls made

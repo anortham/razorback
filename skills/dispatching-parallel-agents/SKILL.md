@@ -17,7 +17,7 @@ For plan execution use `razorback:subagent-driven-development` instead — it ad
 
 ## Pattern
 
-1. **Group by domain.** First handle any independent acceptance handoff per `razorback:test-driven-development` within each domain. Give workers protected paths and keep them outside edit ownership. One test file or subsystem per agent; fixing one must not affect another.
+1. **Group by domain.** If `razorback:test-driven-development` calls for a separate test author in a domain, do that handoff first, and keep the protected paths outside the worker's edit ownership. One test file or subsystem per agent; fixing one must not affect another.
 2. **Write one self-contained prompt per agent** — paste the error messages and test names. Each prompt includes:
    - Scope: one file or subsystem
    - Goal: make these tests pass

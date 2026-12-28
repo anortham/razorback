@@ -13,14 +13,14 @@ A false "passing" is worse than a true "failing". Evidence before claims, always
 NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 ```
 
-If you have neither run the verification command in this message nor cited a ledger entry for current HEAD and required scope, you cannot claim it passes.
+If you have neither run the verification command in this message nor cited a ledger entry for current HEAD and required scope, with no edit to the tested files since that run, you cannot claim it passes.
 
 ## The gate
 
 Before any status claim or expression of satisfaction:
 
 1. IDENTIFY the verification scope that proves the claim.
-2. RUN the project-defined command for that scope, or cite a verification-ledger entry covering current HEAD and required scope.
+2. RUN the project-defined command for that scope, or cite a verification-ledger entry covering current HEAD and required scope. An uncommitted edit made after that run makes the entry stale.
 3. READ the full output: exit code, failure count.
 4. VERIFY the output confirms the claim. If not, state the actual status with evidence.
 5. Only then make the claim, with the evidence.
@@ -37,7 +37,7 @@ Run the required scope once after recovery. Cite the repair with the result.
 
 | Claim | Requires | Not Sufficient | How to verify |
 |-------|----------|----------------|---------------|
-| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures. After a filtered run, each intended test is named in the output | Stale run, wrong scope, "should pass", an unexplained retry, a filter that matched no test | Filtered run: find the test's own name, not only its file or a pass count (`node --test` reports 1 pass when no name matches). If the runner hides passing names, use its verbose option. Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
+| Tests pass | Test output or ledger entry for current HEAD and required scope: 0 failures. After a filtered run, each intended test is named in the output as passed | Stale run, wrong scope, "should pass", an unexplained retry, a filter that matched no test, a skipped, pending, todo, cancelled or expected-failure test (the exit code can still be 0) | Filtered run: find the test's own name with its pass mark, not only its file or a pass count (`node --test` reports 1 pass when no name matches). If the runner hides passing names, use its verbose option. Short output: read it. Long output: capture it to a file on the first run, then search it or read a bounded slice. Never rerun to re-read |
 | Linter clean | Linter output: 0 errors | Partial check | Read the output |
 | Build succeeds | Build exit 0 | Linter passing, logs look good | Long logs: capture to file, then search or read a bounded slice |
 | Bug fixed | Original symptom passes at worker scope | Code changed, assumed fixed | Run the original repro once after the fix; a regression test that reproduces the symptom is that repro |

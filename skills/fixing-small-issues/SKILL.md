@@ -17,7 +17,7 @@ NO INFRASTRUCTURE BEFORE INVESTIGATION
 
 No worktree, setup, or baseline/full-suite run until the target is located and the tier is chosen.
 
-**Not for:** new features/components; changed public contracts, complex business rules, billing, data integrity, schemas, dependencies, or security behavior (use `razorback:test-driven-development` for acceptance ownership); anything exceeding the criteria. When unsure, run Step 1.
+**Not for:** new features/components; changed public contracts, permissions, billing, data integrity, schemas, dependencies, or security behavior (`razorback:test-driven-development` defines the high-risk rules and their fault check); anything exceeding the criteria. When unsure, run Step 1.
 
 ## Step 1: Investigate (no infrastructure)
 
@@ -34,7 +34,7 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 | Target located | Confirmed with evidence from current source, not guessed |
 | Files | ≤ 2 source files (tests excluded) |
 | Lines | ~20 changed lines (tests excluded) |
-| Contracts | No public API, schema, persisted-data, config-contract, security-behavior, or dependency changes |
+| Contracts | No public API, schema, persisted-data, config-contract, security-behavior, permission, billing, data-integrity, or dependency changes |
 | Structure | No new modules or components (new test file is fine) |
 | Reversibility | A single `git revert` cleanly undoes it |
 
@@ -76,7 +76,7 @@ A list of small, independent items is one batch — not N PRs and not a plan. An
 
 Checked continuously while fixing:
 - Exceeds a size limit (**3rd source file** or extra lines) without meeting the mechanical exception in Step 2
-- Root cause in **shared or public code** (API, schema, shared state, security boundary) — check callers
+- Root cause in **shared or public code** (API, schema, shared state, security boundary, billing) — check callers
 - A **second fix attempt fails**
 - Needs a **dependency change or new module**
 

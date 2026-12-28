@@ -58,7 +58,7 @@ System and developer instructions keep their host-defined priority. Within them,
 
 Asked to run a plan file? Load the matching plan-run skill before the first task, however small the plan: it owns the branch, the commits, and the run report.
 
-- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing. For public contracts, complex rules, permissions, billing or data integrity, first use `razorback:test-driven-development` to assign independent acceptance tests when permitted. The lead can still implement directly.
+- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing. For permissions, billing or data integrity, load `razorback:test-driven-development` before coding for the extra checks. The same agent normally writes the tests and the code.
 <!-- harness:claude-code -->
 - **Ultracode on:** use the Workflow tool for each substantive task, also where a rule here says one agent or no worker. Ultracode sets how the work is done; razorback still sets the scope, the finish line, the gate, and the authority to publish. See `references/workflow-tool.md`.
 <!-- /harness -->

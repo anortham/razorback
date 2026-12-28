@@ -35,7 +35,7 @@ Run Steps 2 and 2a first: commit or land what belongs to this run, so the gate r
 
 Run the plan's `branch-gate` scope (or reuse a passing ledger entry for current HEAD) plus required `expensive-specialist` scopes and the plan's declared Security scope commands (`security-secrets`, `security-deps` — `razorback:security-review`; `none declared` skips them and the report says so).
 
-On failure: keep branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against failing test ids via the runner's filter (`razorback:systematic-debugging` Phase 4); rerun the failed scope once when every id passes, not after each repair. Follow `razorback:security-review` for security failures. Record attempts and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
+On failure: keep branch local; diagnose, repair, and rerun the failed scope while a safe, plan-consistent recovery path remains. Capture the failing run to a file once; repair against failing test ids via the runner's filter (`razorback:systematic-debugging` Phase 4); rerun the failed scope once when every id passes, not after each repair. Then rerun any scope that passed earlier if the repair changed code it covers; keep the other results. Follow `razorback:security-review` for security failures. Record attempts and refresh the ledger for the resulting HEAD. Do not classify the first failed run as blocker taxonomy #5.
 
 **A failure the base already has.** The run may still publish, as a draft PR only, when all of these hold:
 
@@ -112,7 +112,7 @@ git add .memories/autonomous-run-YYYY-MM-DD-<slug>.md   # plus .html sibling if 
 git commit -m "docs: autonomous run report for <plan name>"
 ```
 
-Metadata-only commit (`.memories/` only), so Step 1 evidence carries over. A commit that only ticks checkboxes in the plan file keeps it too: tick a criterion that only the gate can prove here, after the gate proved it, and check with `git diff` that no other text changed. Any other edit outside `.memories/` invalidates evidence and requires rerunning the branch gate before push. Later report mutations update any digest sibling in the same commit.
+Metadata-only commit (`.memories/` only), so Step 1 test evidence carries over. The secrets scan does not: Step 5 repeats it before the push. A commit that only ticks checkboxes in the plan file keeps it too: tick a criterion that only the gate can prove here, after the gate proved it, and check with `git diff` that no other text changed. Any other edit outside `.memories/` invalidates evidence and requires rerunning the branch gate before push. Later report mutations update any digest sibling in the same commit.
 
 ### Step 4a: Request missing publication authority once
 
@@ -126,6 +126,8 @@ On resume, verify live authority and name the next action first. Check that the 
 Read `references/checkpoint-and-recovery.md` when resuming: recall/live-state checks, authority metadata updates, conditional checkpoint update, and source-control state check before push.
 
 ### Step 5: Push branch
+
+Before every push, run the plan's declared `security-secrets` command again if a commit was added since its last pass, including a report or checkpoint commit. `none declared` skips it. A finding blocks the push (`razorback:security-review`).
 
 ```bash
 git push -u origin <branch>

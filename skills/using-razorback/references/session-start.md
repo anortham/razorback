@@ -48,7 +48,7 @@ There is no `Skill` tool. To load a skill, read its `SKILL.md` in full at the pa
 
 - Read the code a change touches before you edit it. Find a symbol's callers before changing it. A search that finds no caller is not proof that none exists.
 - Do not infer or invent API shapes. Confirm them from current source. When the evidence is missing, say so and choose the safest plan-consistent path.
-- Keep accepted tests read-only during implementation. For consequential rules use `razorback:test-driven-development` before coding.
+- Keep accepted tests read-only during implementation. For permissions, billing or data integrity, load `razorback:test-driven-development` before coding.
 - Run focused tests while editing, and the full suite once at the branch gate. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task.
 - To avoid repeat runs, capture a wide run's output to a file and read it. After each repair, rerun only the failing test ids until they pass, then the wide command once. On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results.
 - No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior. Do not weaken tests or docs to make incomplete work look complete. Report what is not done.

@@ -72,7 +72,7 @@ Copy these blocks into the plan in this order: header, Verification Strategy, Pa
 
 **Assigned verification failure:** Workers repair and rerun, and report BLOCKED when attempts do not converge. They never change the gate unless this plan explicitly says to.
 
-**Verification ledger:** Record invariant, command, scope label, commit SHA, result, and timestamp (plus hard-gate and report-only metrics). Reuse a passing entry for the same HEAD and scope instead of rerunning.
+**Verification ledger:** Record invariant, command, scope label, commit SHA, result, and timestamp (plus hard-gate and report-only metrics). Reuse a passing entry for the same HEAD and scope instead of rerunning, if no tested file changed since the run.
 ```
 
 ## Parallel Execution Contract
