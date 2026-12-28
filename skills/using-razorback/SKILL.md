@@ -58,7 +58,7 @@ System and developer instructions keep their host-defined priority. Within them,
 
 Asked to run a plan file? Load the matching plan-run skill before the first task, however small the plan: it owns the branch, the commits, and the run report.
 
-- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing.
+- **Default:** the current agent does one coherent task directly. No plan file, no worker, no task report. Create a branch before you commit on the default branch, unless the user or the repo works there. Run focused tests before reviewing. For public contracts, complex rules, permissions, billing or data integrity, first use `razorback:test-driven-development` to assign independent acceptance tests when permitted. The lead can still implement directly.
 <!-- harness:claude-code -->
 - **Ultracode on:** use the Workflow tool for each substantive task, also where a rule here says one agent or no worker. Ultracode sets how the work is done; razorback still sets the scope, the finish line, the gate, and the authority to publish. See `references/workflow-tool.md`.
 <!-- /harness -->
@@ -97,5 +97,5 @@ Applies to the lead and every native implementer, reviewer, and fix worker; use 
 3. Do not infer or invent API shapes. Confirm symbol names, function signatures, config shapes, route names, CLI flags, or public contracts from current source before relying on them.
 4. When the evidence cannot prove a shape, say what evidence is missing and choose the safest plan-consistent path. Do not fill gaps from memory or plausible guesses.
 5. Run focused tests while editing. Run the full suite once at the branch gate. A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task. To avoid repeat runs, capture a wide run's output to a file and read it. On an unchanged tree, rerun only after naming the changed condition or hypothesis. Limit the run to what tests it. Keep both results. After each repair, rerun only the failing test ids (project runner plus its own filter) until they pass, then the wide command once.
-6. No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior. Do not weaken tests or docs to make incomplete work look complete; the same holds for a threshold or an acceptance criterion. Report what is not done.
+6. Keep accepted tests read-only during implementation. Raise disputed expectations with contract evidence before any change. No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior. Do not weaken tests or docs to make incomplete work look complete; the same holds for a threshold or an acceptance criterion. Report what is not done.
 7. A real bug you find on the path: fix it when it is small and local, in its own commit. Otherwise name it in the report with `file:line`.

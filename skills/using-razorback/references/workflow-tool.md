@@ -28,7 +28,8 @@ Load the skill for its rules. Use the script for the dispatch.
 
 ## Rules for the script
 
-- **Edits in parallel:** give each implementer `isolation: 'worktree'` and its own files. It commits on its worktree branch and returns the path, branch, and commit. One implementer at a time needs no worktree.
+- **Independent acceptance:** for a split task, collect the acceptance cases first. Carry them into the implementation worktree, preserve them during fixes and have the lead commit the verified pair. Never commit a red handoff.
+- **Edits in parallel:** give each implementer `isolation: 'worktree'` and its own files. For split acceptance the lead commits the pair in that worktree. Otherwise the implementer commits on its branch. Return the path, branch, and commit. One implementer at a time needs no worktree.
 - **Integration:** the lead merges each branch, reads the diff, and removes the worktree when its commits are on the main branch of the run.
 - **Reviewers are read-only.** They change no file and run no full suite.
 - **Tests:** each agent runs only the tests of its own scope. The lead runs the full gate once, after the last workflow. Never put the full gate in a script stage.

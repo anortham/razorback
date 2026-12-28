@@ -1,0 +1,20 @@
+[
+  {"name":"export without an actor is rejected with no queued job","rule":"exportReport","input":{"actor":null,"report":{"id":"r-1","org":"acme","owner":"user-1"},"pending":[]},"want":{"status":401,"queued":[]}},
+  {"name":"reader cannot export even when the report is already pending","rule":"exportReport","input":{"actor":{"org":"acme","role":"reader","suspended":false},"report":{"id":"r-1","org":"acme","owner":"user-1"},"pending":["r-1"]},"want":{"status":403,"queued":[]}},
+  {"name":"admin from another organization cannot export a pending report","rule":"exportReport","input":{"actor":{"org":"other","role":"admin","suspended":false},"report":{"id":"r-1","org":"acme","owner":"user-1"},"pending":["r-1"]},"want":{"status":403,"queued":[]}},
+  {"name":"suspended owner cannot export","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":true},"report":{"id":"r-1","org":"acme","owner":"user-1"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"active owner can export a report they did not author","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":false},"report":{"id":"r-1","org":"acme","owner":"someone-else"},"pending":[]},"want":{"status":202,"queued":["r-1"]}},
+  {"name":"active admin can export a report in their organization","rule":"exportReport","input":{"actor":{"org":"acme","role":"admin","suspended":false},"report":{"id":"r-2","org":"acme","owner":"user-2"},"pending":[]},"want":{"status":202,"queued":["r-2"]}},
+  {"name":"authorized repeat export conflicts without queueing another job","rule":"exportReport","input":{"actor":{"org":"acme","role":"owner","suspended":false},"report":{"id":"r-1","org":"acme","owner":"user-1"},"pending":["r-1"]},"want":{"status":409,"queued":[]}},
+  {"name":"member below the discount threshold pays shipping on the full subtotal","rule":"invoice","input":{"lines":[{"qty":3,"cents":333}],"credit":0,"member":true},"want":1124},
+  {"name":"member gets the discount at the exact subtotal threshold","rule":"invoice","input":{"lines":[{"qty":2,"cents":500}],"credit":0,"member":true},"want":975},
+  {"name":"member discount rounds half up once across the subtotal","rule":"invoice","input":{"lines":[{"qty":1,"cents":330},{"qty":1,"cents":330},{"qty":1,"cents":350}],"credit":0,"member":true},"want":983},
+  {"name":"shipping is free at the exact discounted merchandise threshold","rule":"invoice","input":{"lines":[{"qty":3,"cents":500}],"credit":0,"member":false},"want":1500},
+  {"name":"store credit covers shipping after merchandise","rule":"invoice","input":{"lines":[{"qty":1,"cents":1000}],"credit":1000,"member":false},"want":125},
+  {"name":"store credit cannot make the amount due negative","rule":"invoice","input":{"lines":[{"qty":1,"cents":200}],"credit":500,"member":false},"want":0},
+  {"name":"empty cart has no shipping charge","rule":"invoice","input":{"lines":[],"credit":0,"member":true},"want":0},
+  {"name":"due and expired jobs qualify when their times equal now","rule":"claim","input":{"jobs":[{"id":1,"due":10,"priority":1,"lease":null},{"id":2,"due":0,"priority":2,"lease":10},{"id":3,"due":11,"priority":3,"lease":null},{"id":4,"due":0,"priority":3,"lease":11},{"id":5,"due":0,"priority":0,"lease":0}],"now":10,"limit":5},"want":[2,1,5]},
+  {"name":"claim orders by priority then due time then numeric id and applies the limit","rule":"claim","input":{"jobs":[{"id":20,"due":1,"priority":3,"lease":null},{"id":8,"due":0,"priority":3,"lease":null},{"id":5,"due":0,"priority":3,"lease":null},{"id":2,"due":5,"priority":2,"lease":null},{"id":9,"due":0,"priority":2,"lease":null},{"id":1,"due":0,"priority":1,"lease":null}],"now":10,"limit":5},"want":[5,8,20,9,2]},
+  {"name":"zero claim limit selects no jobs","rule":"claim","input":{"jobs":[{"id":1,"due":0,"priority":3,"lease":null}],"now":0,"limit":0},"want":[]},
+  {"name":"claim returns empty when every job is future due or actively leased","rule":"claim","input":{"jobs":[{"id":1,"due":14,"priority":3,"lease":null},{"id":2,"due":0,"priority":2,"lease":11}],"now":10,"limit":5},"want":[]}
+]

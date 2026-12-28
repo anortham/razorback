@@ -17,7 +17,7 @@ NO INFRASTRUCTURE BEFORE INVESTIGATION
 
 No worktree, setup, or baseline/full-suite run until the target is located and the tier is chosen.
 
-**Not for:** new features/components; public APIs, schemas, dependencies, or security behavior; anything exceeding the criteria. When unsure, run Step 1.
+**Not for:** new features/components; changed public contracts, complex business rules, billing, data integrity, schemas, dependencies, or security behavior (use `razorback:test-driven-development` for acceptance ownership); anything exceeding the criteria. When unsure, run Step 1.
 
 ## Step 1: Investigate (no infrastructure)
 
@@ -48,6 +48,7 @@ Quick-fix applies only when ALL criteria hold (project instructions may tune num
 
 - Edit on current checkout (protected branch → plain feature branch, never a worktree). Run `git status` first; commit only your own files and hunks, never the user's uncommitted edits.
 - TDD applies when suitable automation can test the behavior: write a failing regression test first, watch it fail for the expected reason, then make the minimal fix (`razorback:test-driven-development` only if test shape is unclear). A missing test is not an exception. Only when there is no suitable automated test surface (unsuitable, not merely absent from the current test suite) may you use a manual check — record why automation is unsuitable and an observable before-and-after result. Stricter project instructions can prohibit this exception, and it does not waive tests for other behavior in the change.
+- Extend the cheapest existing check for the changed outcome. Keep accepted cases and fixtures intact. Add a case only for a distinct risk.
 - One fix at a time; no unrequested refactors or improvements. A real bug you see in the code you read for this fix is different: fix it in its own commit when it passes Step 2, otherwise name it in the summary with `file:line`.
 - If the fix cuts a real corner with a known ceiling, mark it `# razorback: <ceiling>, <upgrade trigger>` (`//` in C-family). `razorback:harvesting-debt` collects markers later.
 

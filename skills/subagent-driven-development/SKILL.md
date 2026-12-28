@@ -11,7 +11,7 @@ Read `references/harness-dispatch.md` before first dispatch for harness dispatch
 
 ## When to Use
 
-- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. No worker.
+- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. An independent acceptance author can supply tests without taking over implementation.
 - Ultracode on (Claude Code) → a Workflow script does the dispatch, also for one substantive task; this skill's ownership, review, and gate rules still apply: [`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md).
 - Plan without delegation or single-agent selected → `razorback:executing-plans`.
 - Plan with independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → this skill (2+ independent → parallel batch; dependent needing isolation → serialized lane).
@@ -29,6 +29,8 @@ Set `SKILL_DIR=<this skill's absolute directory>` at the start of every shell co
 
 ## Step 2: Dispatch Implementer Subagent
 
+Before dispatch, classify the change with `razorback:test-driven-development`. For public contracts, complex rules, permissions, billing and data integrity, follow its [independent acceptance handoff](../test-driven-development/independent-acceptance.md). Send the author only the contract and pre-change evidence, never the implementation brief. Record the red evidence and protected paths in the ledger. Exclude them from implementer and fix ownership. Include both sets of paths in the lead's review and commit. This ordering applies within a task, not across independent tasks.
+
 Template: `./implementer-prompt.md`. Record `BASE=$(git rev-parse HEAD)` first (build review packages/fix diffs from `BASE`, never `HEAD~1`). Save every returned agent ID.
 
 **The brief file is the single source of requirements.** Task text and exact values live only in `task-N-brief.md`, never in the spawn prompt ("read this first — it is your requirements, with the exact values to use verbatim").
@@ -41,7 +43,7 @@ Fill every template section: scene-setting, prior interfaces and lead rulings (n
 
 Copy one mode into every dispatch and fix prompt:
 - `serial-worker-commit`: single-threaded lane; after verification passes, worker stages only owned files and commits (with checkpoint artifact only when warranted).
-- `parallel-lead-commit`: safe batch of 2+; worker edits owned files, writes report, runs no `git add`/`git commit`; lead stages and commits after inline review.
+- `parallel-lead-commit`: safe batch of 2+ or a task split between test author and implementer, even when serialized; worker edits owned files, writes report, runs no `git add`/`git commit`; lead stages and commits after inline review.
 
 Approved scope authorizes local commits. If user/host rules forbid commits, preserve the reviewed diff and report that boundary; never fabricate a SHA.
 
@@ -81,7 +83,7 @@ One pass by the lead. No reviewer subagents, except read-only Workflow reviewers
 - Did this avoid speculative extensibility?
 - Did it fix the structural cause, not only the symptom?
 
-**Quality:** meaningful assertions; no duplication, tight coupling, unclear names, or missing error paths. Read key symbols and search callers of changed APIs. Reviewers will not re-run tests the implementer already ran on the same code — if evidence is missing/illegible, re-read the report or bounce it back. Concrete plans get a quality-focused pass; ambiguous/safety-sensitive tasks get the full pass.
+**Quality:** compare protected files with the recorded contents after implementation and every fix. Check the actual named tests ran and inspect the fault evidence for each high-risk rule. Require meaningful assertions; no duplication, tight coupling, unclear names, or missing error paths. Read key symbols and search callers of changed APIs. Reviewers will not re-run tests the implementer already ran on the same code — if evidence is missing/illegible, re-read the report or bounce it back. Concrete plans get a quality-focused pass; ambiguous/safety-sensitive tasks get the full pass.
 
 **Severity:** Critical/Important enter Step 4; Minor → `minor (deferred)` ledger line for Step 4a.
 
@@ -156,7 +158,7 @@ On a resumed run only (post-compaction note, state mismatch, or user says "resum
 **Never:**
 - Start implementation on main/master without explicit user consent
 - Ignore subagent questions (answer before they proceed)
-- Make a subagent read the plan file or paste exact task text into the spawn prompt (use `task-N-brief.md`)
+- Make a subagent read the plan file or paste exact task text into the spawn prompt (use `task-N-brief.md` for implementation, only the agreed behavior and caller evidence for independent authors)
 - Pause for user input between tasks: only the blocker taxonomy stops an approved plan
 
 ## Integration

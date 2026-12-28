@@ -45,6 +45,7 @@ export const INVARIANTS = [
   'A slow suite (browser, end-to-end, real database, or anything longer than a few minutes) is a branch-gate scope: it runs once against the whole batch of tasks, never after each task', // slow-tier rule
   'No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior', // real-behavior rule
   'Do not weaken tests or docs to make incomplete work look complete', // honest-check rule
+  'Keep accepted tests read-only during implementation',
 ];
 
 // The four files that restate the evidence rules. Not byte-comparable to each other:

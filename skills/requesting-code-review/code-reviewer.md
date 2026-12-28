@@ -70,7 +70,8 @@ pass, review it in passes yourself and say so in your report.
 **Testing:**
 - Tests actually test logic (not mocks)?
 - Any test, threshold, or check weakened, skipped, or deleted to get a pass?
-- Edge cases covered?
+- Does each case protect a distinct outcome, including boundaries and failure effects? Check for duplicated work across layers.
+- Are accepted tests and helpers intact? For changed permissions, billing or data integrity, check evidence of a planted fault, named failure and clean pass per rule. Flag missing evidence. Stay read-only.
 - Integration tests where needed?
 - Required verification scopes reported passing for this HEAD? Cite the given evidence; a missing scope is a finding, not a reason to rerun it.
 - Run the mutation check from `test-driven-development/writing-good-tests.md`: mentally mutate the production code; a test should fail for each realistic mutation.

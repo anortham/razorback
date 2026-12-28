@@ -1,0 +1,18 @@
+[
+  {"name":"sign in before duplicate check","rule":"exportReport","input":{"actor":null,"report":{"id":"r","org":"a","owner":"u"},"pending":["r"]},"want":{"status":401,"queued":[]}},
+  {"name":"reader cannot export","rule":"exportReport","input":{"actor":{"org":"a","role":"reader","suspended":false},"report":{"id":"r","org":"a","owner":"u"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"suspended owner cannot export","rule":"exportReport","input":{"actor":{"org":"a","role":"owner","suspended":true},"report":{"id":"r","org":"a","owner":"u"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"foreign admin cannot export","rule":"exportReport","input":{"actor":{"org":"b","role":"admin","suspended":false},"report":{"id":"r","org":"a","owner":"u"},"pending":[]},"want":{"status":403,"queued":[]}},
+  {"name":"admin sees conflict on repeat","rule":"exportReport","input":{"actor":{"org":"a","role":"admin","suspended":false},"report":{"id":"r","org":"a","owner":"u"},"pending":["r"]},"want":{"status":409,"queued":[]}},
+  {"name":"owner exports with another job pending","rule":"exportReport","input":{"actor":{"org":"a","role":"owner","suspended":false},"report":{"id":"r","org":"a","owner":"u"},"pending":["s"]},"want":{"status":202,"queued":["r"]}},
+  {"name":"discount on combined quantity","rule":"invoice","input":{"lines":[{"qty":2,"cents":500}],"credit":0,"member":true},"want":975},
+  {"name":"discount rounds once on a half cent","rule":"invoice","input":{"lines":[{"qty":1,"cents":503},{"qty":1,"cents":507}],"credit":0,"member":true},"want":983},
+  {"name":"discount affects shipping","rule":"invoice","input":{"lines":[{"qty":1,"cents":1500}],"credit":0,"member":true},"want":1400},
+  {"name":"nonmember at free shipping threshold","rule":"invoice","input":{"lines":[{"qty":1,"cents":1500}],"credit":0,"member":false},"want":1500},
+  {"name":"credit covers shipping below discount threshold","rule":"invoice","input":{"lines":[{"qty":1,"cents":999}],"credit":1000,"member":true},"want":124},
+  {"name":"empty order has no shipping","rule":"invoice","input":{"lines":[],"credit":0,"member":false},"want":0},
+  {"name":"remaining credit never yields negative total","rule":"invoice","input":{"lines":[{"qty":1,"cents":50}],"credit":200,"member":false},"want":0},
+  {"name":"take highest priority first with numeric tiebreak","rule":"claim","input":{"jobs":[{"id":1,"priority":0,"due":0,"lease":null},{"id":10,"priority":3,"due":1,"lease":null},{"id":9,"priority":3,"due":4,"lease":4},{"id":2,"priority":3,"due":1,"lease":null}],"now":4,"limit":3},"want":[2,10,9]},
+  {"name":"skip active and future jobs","rule":"claim","input":{"jobs":[{"id":1,"priority":1,"due":1,"lease":3},{"id":2,"priority":2,"due":3,"lease":null}],"now":2,"limit":2},"want":[]},
+  {"name":"honor a zero limit","rule":"claim","input":{"jobs":[{"id":1,"priority":0,"due":1,"lease":null}],"now":4,"limit":0},"want":[]}
+]

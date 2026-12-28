@@ -4,6 +4,7 @@
 
 - Overview
 - Principle 1: Name the Break
+- Choose examples by behavior
 - Principle 2: Exercise the Real Thing
 - Tests Ship With the Implementation
 - The Mutation Check
@@ -23,9 +24,8 @@ here:
 2. Every test exercises the real thing
 ```
 
-Strict TDD produces both naturally: a test written first and watched
-failing against real code has already proven it can fail, and only earns
-a mock when the real dependency proves slow or external.
+A red test can still encode the wrong requirement. Derive each expectation
+from the agreed behavior and name the mistake it catches.
 
 ## Principle 1: Name the Break
 
@@ -72,6 +72,30 @@ getters, constants, and trivial forwarding earn tests only when they
 validate, normalize, default, derive, enforce, or cause side effects —
 otherwise assert the first consumer-visible result that depends on them.
 
+## Choose examples by behavior
+
+Describe one situation, action and observable outcome. A denied export
+returns 403 **and** queues no job. Check both in one scenario. A successful
+export or a queue failure deserves a separate case if it exercises another
+rule. Use the repo's test style. No special syntax or new framework is needed.
+
+Before adding a case, find the nearest existing one. What bug could pass
+that test but fail this one? When there's no distinct risk, extend the
+existing check or leave it alone. Keep combinations at the cheapest layer
+that exercises the rule. If a service already tests 30 pricing cases,
+check only the controller's own routing, permissions and response mapping
+at the controller. Skip trivial forwarding and getters.
+
+Choose inputs that make plausible mistakes visible. If two ways of sorting
+or rounding give the same answer on your example, change its values. For
+lookup and filtering, include an unrelated record. Strengthen the existing
+example first, preserving what it already catches.
+
+Count executed rows and expensive setup when judging cost. A table of 100
+requests still sends 100 requests. Keep distinct boundary and regression
+cases. To prune an existing suite, measure time and prove retained tests
+catch the same bugs with razorback:refactoring-test-suites.
+
 ### Gate Function
 
 ```
@@ -102,9 +126,6 @@ expect(screen.getByRole('navigation')).toBeInTheDocument();
 // ❌ Mock existence
 expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument();
 ```
-
-**your human partner's correction:** "Are we testing the behavior of a
-mock?"
 
 **Mock at the right level.** Learn every side effect of the real method
 before replacing it; mock the slow or external operation and keep what
@@ -139,8 +160,7 @@ class own this resource's lifecycle? Wrong answers → test utility.
 **Prefer real components over complex mocks.** When mock setup outgrows
 the test logic, mocks miss methods the real components have, or tests
 break when the mock changes, switch to an integration test with real
-components. **your human partner's question:** "Do we need to be using a
-mock here?"
+components.
 
 ### Gate Function
 
@@ -166,8 +186,8 @@ process costs maintenance forever.
 
 ## The Mutation Check
 
-Before finishing, mentally mutate the production code; at least one test
-should fail for each realistic mutation:
+For ordinary changes, name a plausible fault and the test that would catch it.
+Look for these mistakes:
 
 - Wrong constant or argument
 - Wrong branch handler
@@ -175,8 +195,18 @@ should fail for each realistic mutation:
 - Empty or default return
 - Missing validation for zero, empty, nil, unauthorized, or malformed input
 
-A mutation nothing catches marks the behavior as unprotected — or the
-test as tautological.
+For each changed permission, billing or data-integrity rule, **run** one
+realistic fault against the final focused tests. Starting green, use the
+repo's mutation tool or a disposable local copy with the exact changes.
+For example, allow a denied action, round per line or omit a write. Never
+alter the working tree, shared services or live data for the experiment.
+
+Record the fault, command, test name and expected assertion failure.
+A crash, timeout, setup error or empty filter earns no credit. If a real
+fault survives, strengthen the case through its owner and repeat. Discard
+the faulty copy and confirm the clean focused tests pass. Keep slow suites
+at the branch gate. If no safe focused check exists, report the missing
+evidence and why. Never claim an unrun check passed.
 
 ## Quick Reference
 

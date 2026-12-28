@@ -209,7 +209,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 
 **Execution model (primary path depends on harness):**
 - **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the publication question (push, PR, merge when green, cleanup); a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
-- **One coherent task:** the current agent does it directly. No plan file, worker, or task report.
+- **One coherent task:** the current agent implements it directly. Consequential changes can use a separate test author without a plan file.
 - **Independent tasks, or tasks that benefit from a separate context (any plugin-tier harness):** `subagent-driven-development` dispatches fresh implementer subagents (in parallel when tasks are independent), and the lead does inline review (spec compliance + code quality) per task.
 - **A written plan with dependent tasks, or no delegation available:** `executing-plans` runs it in the current agent.
 - **Ad-hoc parallel work (delegation available):** `dispatching-parallel-agents` for independent tasks outside plans.
@@ -219,6 +219,14 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 - Plans define language-agnostic verification scopes: worker red/green, worker ceiling, affected-change, branch gate, and expensive specialist gates.
 - Concrete commands come from the target repo, not from razorback.
 - The lead owns decomposition, integration review, escalation, and final branch verification.
+
+### What earns a test?
+
+Start with a behavior someone relies on. If an export is denied, one scenario can check both the response and the empty job queue. Keep business rule combinations in fast service tests. At the controller, exercise only what can break there, such as permission checks or error mapping. Before adding a test, ask which bug the closest existing case would miss.
+
+For public contract changes, complex business rules, permissions, billing or data integrity, a fresh agent writes [acceptance tests](skills/test-driven-development/independent-acceptance.md) before implementation when permitted. The lead protects the agreed examples and checks any disputed expectation against the contract. When working solo, record the examples first. For permissions, billing and data integrity, prove the tests catch a realistic fault in a disposable copy.
+
+For slow CI, [measure the suite](skills/refactoring-test-suites/SKILL.md) before pruning. Count actual case executions and setup time. A hundred database calls still cost a hundred calls when written as one parameterized test. See the [test quality evaluation](docs/test-quality-evaluation.md) for results and replay instructions.
 
 **Visual digest (opt-in):**
 - Long documents can ship a single-file HTML view beside the markdown, same basename — no build step, no external assets, light and dark.
@@ -238,7 +246,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 | architecture-quality | Architecture and interface quality checks for planning, review, and test surface decisions; `design-principles.md` maps SOLID, KISS, YAGNI, and DRY to the checklist questions |
 | writing-plans | Implementation plans that bind outcomes and contracts, not steps, with source-verified file paths |
 | executing-plans | Default plan runner: the current agent runs a written plan |
-| test-driven-development | Red-green-refactor grounded in current source and test patterns; `writing-good-tests.md` is the test-design reference (name the break, exercise the real thing, mutation check) |
+| test-driven-development | Test observable outcomes first, protect independent acceptance cases and verify that high-risk tests catch a planted bug |
 | systematic-debugging | Evidence-first root cause investigation before proposing fixes |
 | diagnosing-performance | Measure-first diagnosis when the output is right but late; `bottleneck-catalog.md` names the recurring causes by layer and `measurement-playbook.md` carries the per-stack tools |
 | refactoring-test-suites | Cuts a slow, bloated suite's time and test count while it keeps every bug the suite catches: speed fixes first, duplicates merged across layers, a planted bug for each deleted test, and the repo rules that grow the suite |

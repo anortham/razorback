@@ -29,7 +29,7 @@ A plan binds outcomes and contracts, not steps. Executors read current source an
 - **Binding:** Goal and each task's acceptance criteria, Interfaces, Contract inputs, file ownership, Global Constraints, and approved architecture.
 - **Not binding:** Approach (starting point; executors may take a better path keeping binding parts and external behavior unchanged, logging the choice).
 
-Put every invariant in a binding field, not only Approach. Do not prewrite the implementation: include code only for exact contracts, schemas, migrations, or strings. Executors work test-first (`razorback:test-driven-development`).
+Put every invariant in a binding field, not only Approach. Do not prewrite the implementation: include code only for exact contracts, schemas, migrations, or strings. Executors work test-first (`razorback:test-driven-development`). For independent acceptance, assign protected paths to the test author first, exclude them from implementation and use `parallel-lead-commit` for the combined change. Name the focused fault check for each changed permission, billing or data-integrity rule.
 
 ## Before Writing
 
