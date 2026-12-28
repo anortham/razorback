@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { hookPayload } from './helpers/hook-harness.mjs';
+import { readJson, root } from './helpers/repo.mjs';
+
+const events = [
+  ['SessionStart', 'session-start'],
+  ['SubagentStart', 'subagent-start'],
+];
+
+for (const [event, script] of events) {
+  const entry = () => readJson('hooks/hooks.json').hooks[event][0].hooks[0];
+
+  test(`${event} has a PowerShell command and a 15 second timeout`, () => {
+    assert.equal(entry().commandWindows, `& "$env:CLAUDE_PLUGIN_ROOT\\hooks\\run-hook.cmd" ${script}`);
+    assert.equal(entry().timeout, 15);
+  });
+
+  test(`${event} commandWindows prints hook JSON in pwsh`, { skip: process.platform !== 'win32' }, () => {
+    const { commandWindows } = entry();
+    assert.ok(commandWindows, `${event} has no commandWindows`);
+
+    // Codex sets both roots to the plugin directory.
+    const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', commandWindows], {
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, PLUGIN_ROOT: root },
+    });
+
+    assert.equal(result.status, 0, `${result.error ?? ''}${result.stderr}`);
+    assert.match(hookPayload(event, result.stdout), /Read the code a change touches/);
+  });
+}

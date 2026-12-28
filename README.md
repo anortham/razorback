@@ -324,6 +324,10 @@ declare that version, the working tree is clean, and no release exists for the t
 yet. Older tags can be back-filled by naming the version — the Latest badge stays
 with the newest tag.
 
+After step 5, update your own hosts. In Codex, open `/hooks` and trust the razorback hooks
+again after each update. An update changes the plugin content, so the earlier approval no
+longer applies and Codex does not run the hooks.
+
 Notes are generated from the tagged commit's body (trailers stripped) plus one
 bullet per commit back to the previous tag. `release.excludeSubjects` in
 `.version-bump.json` drops noise subjects from the bullet list.

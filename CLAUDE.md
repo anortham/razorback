@@ -85,6 +85,7 @@ The ChatGPT desktop app was rebranded from Codex; both share the Codex plugin pa
 
 ### Hooks
 - `hooks.json` defines Claude Code hook triggers (SessionStart + SubagentStart); `hooks-cursor.json` defines Cursor's (camelCase schema).
+- Each `hooks.json` entry also has `commandWindows`, a PowerShell command line for Codex on Windows.
 - Hook scripts are extensionless bash files for cross-platform compatibility.
 - `run-hook.cmd` is a polyglot that works as both a cmd.exe batch file and bash script. On Windows without Git Bash, it emits a stderr warning and exits 0 (plugin still loads, bootstrap disabled).
 - `hooks/session-start` detects the harness from env vars, in this order: `CURSOR_PLUGIN_ROOT` (Cursor), `PLUGIN_ROOT` equal to `CLAUDE_PLUGIN_ROOT` (Codex), `CLAUDE_PLUGIN_ROOT` (Claude Code), `ANTIGRAVITY_CONVERSATION_ID` (Antigravity). It emits the JSON shape that harness expects (`{}` for Antigravity, which gets no text); unknown platforms fall back to the SDK-standard top-level `additionalContext`.
