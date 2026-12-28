@@ -209,7 +209,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 
 **Execution model (primary path depends on harness):**
 - **Autonomous by default:** once a plan is approved, or the request already authorized the work, execution runs to completion gated only by real blockers. One approval covers the design, the plan, the reviewer choice, and the publication question (push, PR, merge when green, cleanup); a plan that stays inside an approved spec starts without a second approval. A blocker is real only when the agent cannot resolve it through reasonable plan-consistent judgment. A blocker stops its task, not the whole run. A run with an unmet criterion or an open serious finding ends `Partial` with a draft PR, never `Complete`. An optional pre-merge external review (codex / claude) runs before the branch finish, and the branch gate runs once, after the review fixes. See [autonomous-execution design](docs/plans/2026-04-18-autonomous-execution-design.md) for the rationale.
-- **One coherent task:** the current agent implements it directly. Consequential changes can use a separate test author without a plan file.
+- **One coherent task:** the current agent implements it directly. The same agent normally writes the tests, also for high-risk changes.
 - **Independent tasks, or tasks that benefit from a separate context (any plugin-tier harness):** `subagent-driven-development` dispatches fresh implementer subagents (in parallel when tasks are independent), and the lead does inline review (spec compliance + code quality) per task.
 - **A written plan with dependent tasks, or no delegation available:** `executing-plans` runs it in the current agent.
 - **Ad-hoc parallel work (delegation available):** `dispatching-parallel-agents` for independent tasks outside plans.
@@ -224,7 +224,7 @@ The core process scales with the task. Clear, ordinary work goes straight to TDD
 
 Start with a behavior someone relies on. If an export is denied, one scenario can check both the response and the empty job queue. Keep business rule combinations in fast service tests. At the controller, exercise only what can break there, such as permission checks or error mapping. Before adding a test, ask which bug the closest existing case would miss.
 
-For public contract changes, complex business rules, permissions, billing or data integrity, a fresh agent writes [acceptance tests](skills/test-driven-development/independent-acceptance.md) before implementation when permitted. The lead protects the agreed examples and checks any disputed expectation against the contract. When working solo, record the examples first. For permissions, billing and data integrity, prove the tests catch a realistic fault in a disposable copy.
+For permissions, billing and data integrity, prove that a test catches a realistic fault. The failing run of a bug fix counts. Otherwise plant a bug in a disposable copy. A [separate test author](skills/test-driven-development/independent-acceptance.md) is for a requirement that stays open to more than one reading, for high-risk work that is already delegated, or for when you ask. In a small pilot, a separate author did not catch more planted bugs than one agent with the same guidance.
 
 For slow CI, [measure the suite](skills/refactoring-test-suites/SKILL.md) before pruning. Count actual case executions and setup time. A hundred database calls still cost a hundred calls when written as one parameterized test. See the [test quality evaluation](docs/test-quality-evaluation.md) for results and replay instructions.
 
@@ -246,7 +246,7 @@ For slow CI, [measure the suite](skills/refactoring-test-suites/SKILL.md) before
 | architecture-quality | Architecture and interface quality checks for planning, review, and test surface decisions; `design-principles.md` maps SOLID, KISS, YAGNI, and DRY to the checklist questions |
 | writing-plans | Implementation plans that bind outcomes and contracts, not steps, with source-verified file paths |
 | executing-plans | Default plan runner: the current agent runs a written plan |
-| test-driven-development | Test observable outcomes first, protect independent acceptance cases and verify that high-risk tests catch a planted bug |
+| test-driven-development | Test observable outcomes first and verify that high-risk tests catch a real or planted bug |
 | systematic-debugging | Evidence-first root cause investigation before proposing fixes |
 | diagnosing-performance | Measure-first diagnosis when the output is right but late; `bottleneck-catalog.md` names the recurring causes by layer and `measurement-playbook.md` carries the per-stack tools |
 | refactoring-test-suites | Cuts a slow, bloated suite's time and test count while it keeps every bug the suite catches: speed fixes first, duplicates merged across layers, a planted bug for each deleted test, and the repo rules that grow the suite |

@@ -114,10 +114,10 @@ BEFORE writing the test body:
 
 ## Principle 2: Exercise the Real Thing
 
-**The mock earns no assertions.** A mock assertion passes when the mock
-is present and fails when it is absent — it says nothing about the
-component. Assert the real component's behavior; if the mock is what you
-are checking, unmock it or delete the assertion.
+**A mock's presence earns no assertion.** Such a check passes when the mock
+is there and says nothing about the component. Assert the real component's
+behavior. A call that your code must make, or must not make, is behavior:
+"a denied export queues no job" is a correct check on a queue spy.
 
 ```typescript
 // ✅ Real behavior
@@ -173,8 +173,9 @@ BEFORE adding a mock or test helper:
 
   A method only tests call lives in test utilities, not production.
 
-  About to assert on the mock itself?
+  About to assert that the mock exists, or returns its own canned value?
     Unmock it or delete the assertion.
+  Keep an assertion that your code made, or did not make, a call.
 ```
 
 ## Tests Ship With the Implementation
@@ -196,7 +197,10 @@ Look for these mistakes:
 - Missing validation for zero, empty, nil, unauthorized, or malformed input
 
 For each changed permission, billing or data-integrity rule, **run** one
-realistic fault against the final focused tests. Starting green, use the
+realistic fault against the final focused tests. For a bug fix, the original
+code is that fault: the recorded red run counts when the unchanged test failed
+on the intended assertion. Plant a fault for each changed rule that the red run
+did not show. Starting green, use the
 repo's mutation tool or a disposable local copy with the exact changes.
 For example, allow a denied action, round per line or omit a write. Never
 alter the working tree, shared services or live data for the experiment.
@@ -221,7 +225,7 @@ evidence and why. Never claim an unrun check passed.
 | Build a mock response | Mirror the real structure completely |
 | Need cleanup only tests use | Put it in test utilities |
 | Watch mock setup balloon | Switch to an integration test with real components |
-| Finish a test file | Run the mutation check |
+| Finish a test file | Name a plausible fault; run one for permissions, billing or data integrity |
 
 ## Warning Signs
 
@@ -232,7 +236,7 @@ evidence and why. Never claim an unrun check passed.
 - The test greps source text, or asserts a removed symbol stays removed
 - The test would still matter if only the framework remained
 - The test exists for coverage, checking no side effect or outcome
-- An assertion checks a `*-mock` test ID, or fails if you remove the mock
+- An assertion checks a `*-mock` test ID, or only that a mock is present
 - A method is called only from test files
 - Mock setup is more than half the test, or you can't explain why the mock is needed
 - Mocking "just to be safe"

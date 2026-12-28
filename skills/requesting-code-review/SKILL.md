@@ -16,7 +16,7 @@ After each implementer reports DONE in `razorback:subagent-driven-development` (
 **Code quality:**
 - Read the key modified symbols.
 - Search for their callers to verify dependents still work.
-- Tests check distinct outcomes. Check protected paths and any approved corrections. For permissions, billing or data integrity, verify a named test caught a planted bug for each changed rule and passed on clean code.
+- Tests check distinct outcomes. Check protected paths and any approved corrections. For permissions, billing or data integrity, verify a named test caught a planted bug, or failed on the original bug, for each changed rule and passed on clean code.
 - Reject the report if it relies on symbol names, function signatures, config shapes, route names, CLI flags, or public contracts without API-shape evidence from current source.
 - Compare the diff against the approved architecture, not just the symptom. When repeated findings show the same structural issue, route it through `razorback:architecture-quality` Candidate Mode instead of looping patches.
 
@@ -73,7 +73,7 @@ Read files at the selected revision with `git show <head>:<path>`. If the range 
 
 Use the [review checklist](code-reviewer.md) directly when delegation is unavailable or disallowed. Go to step 4.
 
-**2. Fill and redact the payload.** Fill [`code-reviewer.md`](code-reviewer.md) (placeholders `{WHAT_WAS_IMPLEMENTED}`, `{PLAN_OR_REQUIREMENTS}`, `{REVIEW_SCOPE}`, `{DESCRIPTION}`). Include the selected scope, paths, commands and resolved revisions when applicable. Write the completed dispatch message to `PAYLOAD_FILE`, and dispatch only `REDACTED_PAYLOAD_FILE`. The harness-native `spawn_agent` or `Task` call receives its contents; never interpolate the unredacted template, diff, or description. `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill; set it in the same shell command.
+**2. Fill and redact the payload.** Fill [`code-reviewer.md`](code-reviewer.md) (placeholders `{WHAT_WAS_IMPLEMENTED}`, `{PLAN_OR_REQUIREMENTS}`, `{REVIEW_SCOPE}`, `{DESCRIPTION}`). Include the selected scope, paths, commands and resolved revisions when applicable. Put protected test paths and fault-check evidence in `{DESCRIPTION}`, or say that there are none. Write the completed dispatch message to `PAYLOAD_FILE`, and dispatch only `REDACTED_PAYLOAD_FILE`. The harness-native `spawn_agent` or `Task` call receives its contents; never interpolate the unredacted template, diff, or description. `SKILL_DIR` is this skill's own directory, the base directory the host names when it loads the skill; set it in the same shell command.
 
 ```bash
 REDACTED_PAYLOAD_FILE=$(mktemp)

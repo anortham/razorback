@@ -65,7 +65,8 @@ Fresh implementer dispatch (delegation available):
 
        It must pass before you commit. Do not run broader scopes unassigned.
 
-    4. Commit mode: [serial-worker-commit | parallel-lead-commit].
+    4. Commit mode: [serial-worker-commit | parallel-lead-commit]. Lead: always choose
+       parallel-lead-commit when a separate author wrote the test, even for one worker.
        serial-worker-commit: stage only your files and commit as
        `fix(review): <finding short title>`, one commit per finding.
        parallel-lead-commit: do not run `git add` or `git commit`; the lead does.
@@ -77,7 +78,8 @@ Fresh implementer dispatch (delegation available):
     **Status:** DONE | BLOCKED
 
     - What you changed (file:line references)
-    - The new test's failing run before the fix: command and failure message
+    - The covering test's failing run before the fix: command and failure message
+    - Fault check for each changed permission, billing or data-integrity rule: fault (or the bug fix's red run), command, failed assertion, clean pass; or `not run, owner: lead`
     - Commit SHA (first 7 chars), or `uncommitted` in parallel-lead-commit
     - Verification scope, command, commit SHA, result, and timestamp
     - **API-shape evidence** - the search or file read that confirmed any symbol names, function signatures, config shapes, route names, CLI flags, or public contracts you relied on

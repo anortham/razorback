@@ -11,7 +11,7 @@ Read `references/harness-dispatch.md` before first dispatch for harness dispatch
 
 ## When to Use
 
-- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. An independent acceptance author can supply tests without taking over implementation.
+- One coherent task → the current agent does it: directly, or with `razorback:executing-plans` if a plan exists. `razorback:test-driven-development` says when a separate test author helps.
 - Ultracode on (Claude Code) → a Workflow script does the dispatch, also for one substantive task; this skill's ownership, review, and gate rules still apply: [`references/workflow-tool.md`](../using-razorback/references/workflow-tool.md).
 - Plan without delegation or single-agent selected → `razorback:executing-plans`.
 - Plan with independent tasks, or tasks whose separate context has a clear benefit, and delegation is available and permitted → this skill (2+ independent → parallel batch; dependent needing isolation → serialized lane).
@@ -29,7 +29,7 @@ Set `SKILL_DIR=<this skill's absolute directory>` at the start of every shell co
 
 ## Step 2: Dispatch Implementer Subagent
 
-Before dispatch, classify the change with `razorback:test-driven-development`. For public contracts, complex rules, permissions, billing and data integrity, follow its [independent acceptance handoff](../test-driven-development/independent-acceptance.md). Send the author only the contract and pre-change evidence, never the implementation brief. Record the red evidence and protected paths in the ledger. Exclude them from implementer and fix ownership. Include both sets of paths in the lead's review and commit. This ordering applies within a task, not across independent tasks.
+Before dispatch, classify the change with `razorback:test-driven-development`. For a delegated task that changes permissions, billing or data integrity, or that its other conditions cover, follow the [independent acceptance handoff](../test-driven-development/independent-acceptance.md). Send the author only the contract and pre-change evidence, never the implementation brief. Record the red evidence and protected paths in the ledger. Exclude them from implementer and fix ownership. Include both sets of paths in the lead's review and commit. This ordering applies within a task, not across independent tasks.
 
 Template: `./implementer-prompt.md`. Record `BASE=$(git rev-parse HEAD)` first (build review packages/fix diffs from `BASE`, never `HEAD~1`). Save every returned agent ID.
 
@@ -37,7 +37,7 @@ Template: `./implementer-prompt.md`. Record `BASE=$(git rev-parse HEAD)` first (
 
 Fill every template section: scene-setting, prior interfaces and lead rulings (no prior-task summaries), file ownership, evidence directives, the API-shape evidence requirement, gate invariant, TDD, verification scope, commit mode, architecture-quality context, and report path under `.razorback/sdd/<plan-key>/` (worker returns only status, commits, test summary, concerns).
 
-**Verification scopes** (`references/verification-scopes.md`, read before first dispatch): workers run `worker-red-green`/`worker-ceiling`; lead owns `affected-change`, `branch-gate`, `expensive-specialist`, and verification ledger. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. Passing ledger entries for the same HEAD + scope are reusable.
+**Verification scopes** (`references/verification-scopes.md`, read before first dispatch): workers run `worker-red-green`/`worker-ceiling`; lead owns `affected-change`, `branch-gate`, `expensive-specialist`, and verification ledger. The plan's slow tier (browser, E2E, real DB) runs once at the branch gate against all tasks, never per task. Passing ledger entries for the same HEAD + scope are reusable if no tested file changed since the run.
 
 ### Commit Mode Contract
 

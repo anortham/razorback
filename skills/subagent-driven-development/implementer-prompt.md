@@ -84,8 +84,7 @@ Dispatch one implementer subagent:
     their fixtures and setup. Send disputes to the lead with the contract evidence. Write a
     failing test for any uncovered change in an owned file. Extend existing coverage where
     possible. Verify the expected failure before coding. Keep unchanged refactors green.
-    For changed permissions, billing or data integrity, report the assigned fault check
-    (fault, focused command, failed assertion and clean pass), or name the lead as owner.
+    Fault check: [owner: worker / lead, with the rules to check, or not required]
     Verify with the assigned worker scope, apply the commit mode, self-review, report.
 
     No stubs, placeholders, fake data, or hard-coded happy paths standing in for real behavior.
@@ -149,6 +148,7 @@ Dispatch one implementer subagent:
 
     - What you implemented; files changed
     - Red evidence (test name, command and failure message), or green refactor evidence or stated exception
+    - Fault check for each changed permission, billing or data-integrity rule: fault (or the bug fix's red run), command, failed assertion, clean pass; or `not run, owner: lead`
     - Verification invariant, scope label, command, commit SHA if any, result, timestamp;
       hard-gate vs report-only metrics when relevant
     - **API-shape evidence** — the search or file read that confirmed each

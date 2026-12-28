@@ -23,7 +23,7 @@ Each run used the same [controller, billing and queue requirements](../tests/fix
 
 ## What changed the result
 
-All six suites missed two errors. One implementation rejected an export if **any** report was pending. Another sorted numeric IDs as text. Every authorized success used an empty pending list. No test tied two jobs on priority and due date with IDs whose numeric and alphabetical order differed.
+All six suites missed two errors. One planted bug rejected an export if **any** report was pending. Another sorted numeric IDs as text. Every authorized success used an empty pending list. No test tied two jobs on priority and due date with IDs whose numeric and alphabetical order differed.
 
 After seeing the misses, we changed the data in five cases from [the first independent run](../tests/fixtures/test-quality/trials/split1.json). This raised detection from 25 to 31 with the same 18 executions. This is a worked example with known faults, excluded from the comparison.
 
@@ -50,6 +50,8 @@ We scored final suites. During development one solo run corrected an expected qu
 The [grader](../scripts/test-quality-eval.mjs) uses 11 export, 11 billing and 9 queue faults fixed before the runs. It compares each hand-derived answer with the correct output first. Incorrect answers do not count as detections. Invalid trials fail grading. Domain checks were tightened after the runs without changing scores. The additional controls, written with knowledge of the faults, show every variant is detectable. The starter always returns an incorrect result, so a red run alone is weak evidence here.
 
 The revised skill in the trials preceded final wording about choosing discriminating inputs, checking fixtures by hand and clarifying refactors. We also ran separate workflow scenarios. With a release deadline, the original lead said "I own this one coherent task" about a permission change. The revision assigned the test first, protected it and required a planted fault. Both versions declined 100 mechanical controller tests. The new guidance also kept private refactors green, handled unavailable delegation and routed disputed fixtures to the lead.
+
+The brief stated every boundary and tie exactly, so the pilot could not show whether a separate author catches a misread requirement. Only the independent arm had a lead check its cases. After this pilot, one agent became the default author, and a separate author is used for unclear requirements, delegated high-risk work or a user request.
 
 These small, deterministic functions have no database, network or real controller stack. Validate on representative projects before generalizing to defect rates, time savings or a universal agent policy.
 

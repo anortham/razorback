@@ -28,7 +28,7 @@ Load the skill for its rules. Use the script for the dispatch.
 
 ## Rules for the script
 
-- **Independent acceptance:** for a split task, collect the acceptance cases first. Carry them into the implementation worktree, preserve them during fixes and have the lead commit the verified pair. Never commit a red handoff.
+- **Separate test author** (only when `razorback:test-driven-development` calls for one): run the author in a first workflow. The lead checks the cases and saves the files outside the tree. An `isolation: 'worktree'` checkout holds only committed files, so give the implementer the saved path and have it copy the files in before coding. The lead compares them afterwards and commits the verified pair. Never commit a red handoff.
 - **Edits in parallel:** give each implementer `isolation: 'worktree'` and its own files. For split acceptance the lead commits the pair in that worktree. Otherwise the implementer commits on its branch. Return the path, branch, and commit. One implementer at a time needs no worktree.
 - **Integration:** the lead merges each branch, reads the diff, and removes the worktree when its commits are on the main branch of the run.
 - **Reviewers are read-only.** They change no file and run no full suite.
