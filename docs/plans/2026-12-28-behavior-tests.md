@@ -25,7 +25,7 @@ Use fresh agent pressure scenarios before and after. Run focused Node guard test
 - [x] Record the current decisions on overlapping coverage, time pressure, exceptions and disputed expectations.
 - [x] Exercise ordinary, consequential, urgent, delegated and single-agent paths. Review prevents silent edits to acceptance tests and requires concrete fault evidence for high-risk changes.
 - [x] Compare the baseline, revised solo and split workflows on the same contracts with hidden faults, correct controls, case counts and timing. Disclose limits and preserve a replay path.
-- [ ] Verify the integrated change, review it and commit the checked files together.
+- [x] Verify the integrated change, review it and commit the checked files together.
 
 ## Trial protocol
 
