@@ -17,17 +17,20 @@ for (const [event, script] of events) {
     assert.equal(entry().timeout, 15);
   });
 
-  test(`${event} commandWindows prints hook JSON in pwsh`, { skip: process.platform !== 'win32' }, () => {
+  test(`${event} commandWindows prints hook JSON in PowerShell`, { skip: process.platform !== 'win32' }, () => {
     const { commandWindows } = entry();
     assert.ok(commandWindows, `${event} has no commandWindows`);
 
-    // Codex sets both roots to the plugin directory.
-    const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', commandWindows], {
+    const args = ['-NoProfile', '-NonInteractive', '-Command', commandWindows];
+    const options = {
       encoding: 'utf8',
       env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, PLUGIN_ROOT: root },
-    });
+    };
+    let result = spawnSync('pwsh', args, options);
+    if (result.error?.code === 'ENOENT') result = spawnSync('powershell.exe', args, options);
 
-    assert.equal(result.status, 0, `${result.error ?? ''}${result.stderr}`);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
     assert.match(hookPayload(event, result.stdout), /Read the code a change touches/);
   });
 }
