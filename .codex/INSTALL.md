@@ -14,6 +14,8 @@ codex plugin list --marketplace razorback
 
 The repository's [marketplace entry](../.agents/plugins/marketplace.json) lists the plugin as `razorback@razorback`. Look for **installed, enabled**. Restart Codex or ChatGPT desktop and check for `using-razorback` in a new session. Delegation is optional and depends on the session's available tools.
 
+On Windows, install Git for Windows with Git Bash. PowerShell starts the hooks, and Git Bash runs their scripts. Open `/hooks` in Codex to review and trust the razorback hooks after installation and updates.
+
 ## Skills only, without the CLI
 
 For local development or a desktop install without the CLI, link the clone's skills into your user skills directory. Check that the destination does not already exist.

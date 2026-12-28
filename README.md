@@ -47,6 +47,8 @@ codex plugin list --marketplace razorback
 
 Check for **installed, enabled**, then restart the CLI or desktop app and look for `using-razorback` in a new session. The [Codex guide](.codex/INSTALL.md) includes a skills-only alternative for macOS, Linux and Windows that works without the CLI. Choose one install method to avoid duplicate skills.
 
+On Windows, install Git for Windows with Git Bash. PowerShell starts the hooks, and Git Bash runs their scripts. Open `/hooks` in Codex to review and trust the razorback hooks after installation and updates.
+
 ### OpenCode
 
 For OpenCode 2.x, use [native skills](https://opencode.ai/docs/skills/) and [startup instructions](https://opencode.ai/docs/instructions/). The older plugin targets the 1.x API and fails to load on 2.5.1.
